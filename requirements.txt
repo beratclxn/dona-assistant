@@ -1,0 +1,24 @@
+# Core dependencies (Python 3.12 recommended on macOS: uv venv --python 3.12)
+numpy>=1.26.0
+scipy>=1.11.0
+pyserial>=3.5
+httpx>=0.27.0
+python-dotenv>=1.0.1
+soundfile>=0.12.1
+sounddevice>=0.4.6
+fastapi>=0.115.0
+uvicorn>=0.32.0
+websockets>=13.0
+
+# Reachy Mini SDK (install "reachy-mini[mujoco]" if running local 3D simulation)
+reachy-mini>=1.0.0
+
+# Apple Silicon MLX stack (M5 MacBook 16GB)
+mlx-lm>=0.22.0
+mlx-whisper>=0.4.0
+mlx-audio>=0.1.0
+misaki[en]>=0.9.0
+phonemizer>=3.3.0
+espeakng-loader>=0.2.4
+num2words>=0.5.14
+spacy>=3.8.0

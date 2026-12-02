@@ -1,0 +1,351 @@
+"""Unit tests for the Dona Web Admin Panel, TelemetryHub, and cross-platform factories."""
+
+from pathlib import Path
+import socket
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from starlette.testclient import TestClient
+
+from dona.audio.fillers import FILLER_SCRIPTS
+from dona.audio.stt import FasterWhisperSTT, MLXWhisperSTT, build_stt_engine
+from dona.audio.tts import KokoroOnnxTTS, MacOSSayTTS, WindowsSAPITTS, WoofTTS, build_tts_engine
+from dona.audio.wakeword import WakeWordGate
+from dona.brain.llm import MLXLocalLLM, OpenAICompatLLM, build_llm_backend
+from dona.brain.state import DonaStateMachine
+from dona.config import DonaConfig
+from dona.main import DonaReachyApp, DonaRuntime, _pick_free_port
+from dona.robot.controller import DesktopFallbackRobot, ReachyMiniRobot
+from dona.sensors.scenarios import SIMULATION_NOTICE, ScenarioManager
+from dona.sensors.serial_bridge import MockSensorBridge, detect_arduino_port
+from dona.sensors.weather import WeatherFetcher, parse_ip_geo_payload
+from dona.web.server import create_admin_app
+from dona.web.telemetry import TelemetryHub
+
+
+class TestWebAdminAndCrossPlatform(unittest.TestCase):
+    def _make_runtime(self) -> tuple[DonaRuntime, TelemetryHub]:
+        cfg = DonaConfig()
+        sensors = MockSensorBridge(warmup_samples=2)
+        sensors._emit_once()
+        sensors._emit_once()
+        robot = DesktopFallbackRobot()
+        weather = WeatherFetcher(lat=cfg.weather_lat, lon=cfg.weather_lon, city="Istanbul")
+        state = DonaStateMachine(config=cfg)
+        hub = TelemetryHub()
+        runtime = DonaRuntime(
+            config=cfg,
+            robot=robot,
+            sensors=sensors,
+            weather=weather,
+            state=state,
+            llm=None,
+            tts=None,
+            stt=None,
+            fillers=None,
+            hub=hub,
+            ui_only=True,
+        )
+        return runtime, hub
+
+    def test_telemetry_hub_records_history_and_snapshot(self) -> None:
+        runtime, hub = self._make_runtime()
+        r, iaq = runtime.sensors.get_latest()
+        hub.record_sample(r, iaq)
+        hub.add_chat("user", "Hello mom")
+        hub.add_event("smoke", "Test alert", level="warn")
+        hub.update_metrics(stt_ms=123.4, llm_ttft_ms=80.2, llm_tok_s=45.6, tts_ms=210.0, increment_turns=True)
+
+        snap = hub.build_snapshot(runtime.sensors, runtime.state, None, runtime.config)
+        self.assertTrue(snap["sensor"]["connected"])
+        self.assertIn("iaq_score", snap["iaq"])
+        self.assertEqual(len(snap["history"]), 1)
+        self.assertEqual(snap["metrics"]["total_turns"], 1)
+        self.assertEqual(snap["conversation"][0]["text"], "Hello mom")
+        self.assertEqual(snap["events"][0]["kind"], "smoke")
+
+    def test_admin_fastapi_endpoints(self) -> None:
+        runtime, hub = self._make_runtime()
+        app = create_admin_app(runtime, hub)
+        client = TestClient(app)
+
+        res_home = client.get("/")
+        self.assertEqual(res_home.status_code, 200)
+        self.assertIn("Dona", res_home.text)
+
+        res_state = client.get("/api/state")
+        self.assertEqual(res_state.status_code, 200)
+        data = res_state.json()
+        for key in ("sensor", "iaq", "brain", "thresholds", "metrics", "system"):
+            self.assertIn(key, data)
+
+        self.assertEqual(client.post("/api/hydration/reset").status_code, 200)
+
+        res_sched = client.post("/api/schedule", json={"title": "Robotics Lab", "in_minutes": 5})
+        self.assertEqual(res_sched.status_code, 200)
+        self.assertEqual(len(runtime.state.schedule), 1)
+
+        res_ack = client.post("/api/schedule/0/ack")
+        self.assertEqual(res_ack.status_code, 200)
+        self.assertTrue(runtime.state.schedule[0].acknowledged)
+
+        res_thresh = client.post("/api/thresholds", json={"temp_high_c": 28.0, "iaq_warn_threshold": 40.0})
+        self.assertEqual(res_thresh.status_code, 200)
+        self.assertEqual(runtime.config.temp_high_c, 28.0)
+        self.assertEqual(runtime.config.iaq_warn_threshold, 40.0)
+
+        res_mock = client.post("/api/mock", json={"action": "smoke_on"})
+        self.assertEqual(res_mock.status_code, 200)
+
+        res_mood = client.post("/api/mood", json={"mood": "worried"})
+        self.assertEqual(res_mood.status_code, 200)
+        self.assertEqual(runtime.state.current_mood, "worried")
+
+        res_chat = client.post("/api/chat", json={"text": "How is the room?"})
+        self.assertEqual(res_chat.status_code, 200)
+        self.assertTrue(res_chat.json()["ok"])
+        self.assertIn("Mama is watching", res_chat.json()["reply"])
+
+    def test_cross_platform_factories(self) -> None:
+        self.assertIsInstance(build_stt_engine("mlx", "mlx-community/whisper-large-v3-turbo", "en"), MLXWhisperSTT)
+        self.assertIsInstance(build_stt_engine("faster_whisper", "large-v3-turbo", "en"), FasterWhisperSTT)
+
+        self.assertIsInstance(build_tts_engine("woof", "LoyalAI/Underdog-Woof", "juno"), WoofTTS)
+        self.assertIsInstance(build_tts_engine("auto", "LoyalAI/Underdog-Woof", "mira"), WoofTTS)
+        self.assertIsInstance(build_tts_engine("macos_say", "x", "af_heart"), MacOSSayTTS)
+        self.assertIsInstance(build_tts_engine("windows_sapi", "x", "af_heart"), WindowsSAPITTS)
+        self.assertIsInstance(
+            build_tts_engine("kokoro_onnx", "x", "af_heart"),
+            (KokoroOnnxTTS, WindowsSAPITTS, MacOSSayTTS),
+        )
+
+        self.assertIsInstance(
+            build_llm_backend("openai_compat", "mlx-m", "http://127.0.0.1:11434/v1", "k", "qwen3:8b", 100, 0.7),
+            OpenAICompatLLM,
+        )
+        self.assertIsInstance(
+            build_llm_backend("mlx", "mlx-community/Qwen3-4B-4bit", "http://127.0.0.1:11434/v1", "k", "qwen3:8b", 100, 0.7),
+            MLXLocalLLM,
+        )
+
+        # Should not raise even when no Arduino is attached
+        port = detect_arduino_port()
+        self.assertTrue(port is None or isinstance(port, str))
+
+    def test_reachy_mini_app_plugin_and_external_robot(self) -> None:
+        self.assertEqual(DonaReachyApp.custom_app_url, "http://127.0.0.1:8765")
+        self.assertTrue(DonaReachyApp.dont_start_webserver)
+
+        calls: list[str] = []
+
+        class FakeMedia:
+            def start_recording(self) -> None:
+                calls.append("start_recording")
+
+            def start_playing(self) -> None:
+                calls.append("start_playing")
+
+            def stop_recording(self) -> None:
+                calls.append("stop_recording")
+
+            def stop_playing(self) -> None:
+                calls.append("stop_playing")
+
+            def get_input_audio_samplerate(self) -> int:
+                return 16000
+
+            def get_output_audio_samplerate(self) -> int:
+                return 16000
+
+        class FakeMini:
+            media = FakeMedia()
+
+            def __enter__(self):
+                calls.append("enter")
+                return self
+
+            def __exit__(self, *args):
+                calls.append("exit")
+
+            def goto_target(self, **kwargs) -> None:
+                calls.append("goto_target")
+
+        robot = ReachyMiniRobot(external_mini=FakeMini())
+        robot.connect()
+        robot.close()
+
+        self.assertIn("start_recording", calls)
+        self.assertIn("start_playing", calls)
+        self.assertIn("stop_recording", calls)
+        self.assertIn("stop_playing", calls)
+        self.assertNotIn("enter", calls)
+        self.assertNotIn("exit", calls)
+
+    def test_premade_scenarios_and_api_endpoints(self) -> None:
+        runtime, hub = self._make_runtime()
+        real_r, real_iaq = runtime.sensors.get_latest()
+
+        mgr = ScenarioManager()
+        mgr.start("room_colder", state=runtime.state, now_mono=100.0)
+        sim_r, _ = mgr.get_effective(real_r, real_iaq, now_mono=112.0)
+        assert sim_r is not None
+        self.assertLess(sim_r.temperature_c, 19.0)
+
+        mgr.start("room_hotter", state=runtime.state, now_mono=200.0)
+        hot_r, _ = mgr.get_effective(real_r, real_iaq, now_mono=212.0)
+        assert hot_r is not None
+        self.assertGreater(hot_r.temperature_c, 26.5)
+
+        mgr.start("smoking_curiosity", state=runtime.state, now_mono=300.0)
+        smoke_r, smoke_iaq = mgr.get_effective(real_r, real_iaq, now_mono=308.0)
+        assert smoke_r is not None and smoke_iaq is not None
+        self.assertTrue(smoke_iaq.smoke_alert)
+
+        mgr.stop(state=runtime.state)
+        restored_r, _ = mgr.get_effective(real_r, real_iaq, now_mono=320.0)
+        self.assertIs(restored_r, real_r)
+
+        app = create_admin_app(runtime, hub)
+        client = TestClient(app)
+
+        res_start = client.post("/api/scenario/start", json={"scenario_id": "smoking_curiosity"})
+        self.assertEqual(res_start.status_code, 200)
+        sim_info = res_start.json()["simulation"]
+        self.assertTrue(sim_info["active"])
+        self.assertEqual(sim_info["notice"], SIMULATION_NOTICE)
+
+        res_state = client.get("/api/state")
+        self.assertEqual(res_state.status_code, 200)
+        self.assertTrue(res_state.json()["simulation"]["active"])
+        self.assertIn("SIMULATION", res_state.json()["simulation"]["notice"])
+
+        res_stop = client.post("/api/scenario/stop")
+        self.assertEqual(res_stop.status_code, 200)
+        self.assertFalse(res_stop.json()["simulation"]["active"])
+
+    def test_ip_geo_payload_parsers(self) -> None:
+        # geojs.io / ipapi.co style (latitude/longitude as strings or floats)
+        self.assertEqual(
+            parse_ip_geo_payload({"latitude": "41.0082", "longitude": "28.9784", "city": "Istanbul"}),
+            (41.0082, 28.9784, "Istanbul"),
+        )
+        # ipwho.is style
+        self.assertEqual(
+            parse_ip_geo_payload({"success": True, "latitude": 38.7223, "longitude": -9.1393, "city": "Lisbon"}),
+            (38.7223, -9.1393, "Lisbon"),
+        )
+        # failed lookup or empty dict
+        self.assertIsNone(parse_ip_geo_payload({"success": False, "message": "reserved range"}))
+        self.assertIsNone(parse_ip_geo_payload({"error": True}))
+        self.assertIsNone(parse_ip_geo_payload({}))
+
+    def test_wake_word_gate_and_api(self) -> None:
+        # Strict mode by default (conversation_window_sec == 0.0)
+        strict_gate = WakeWordGate()
+        self.assertEqual(strict_gate.conversation_window_sec, 0.0)
+
+        # Rejects background chatter when sleeping
+        d0 = strict_gate.check("Let's grab coffee later", now_mono=100.0)
+        self.assertFalse(d0.accepted)
+        self.assertEqual(d0.reason, "no_wake_word")
+
+        # Accepts leading wake word + strips prefix cleanly
+        d1 = strict_gate.check("Hey Dona, what's the weather?", now_mono=101.0)
+        self.assertTrue(d1.accepted)
+        self.assertFalse(d1.wake_only)
+        self.assertEqual(d1.cleaned_text, "what's the weather?")
+
+        # mark_active() in strict mode keeps Dona asleep so she won't answer everything
+        strict_gate.mark_active(now_mono=101.5)
+        self.assertFalse(strict_gate.is_awake(now_mono=102.0))
+        self.assertFalse(strict_gate.check("Let's grab coffee later", now_mono=102.0).accepted)
+
+        # Accepts wake-only phrasing (including Whisper 'Donna' variant) and wakes for 1 request
+        d2 = strict_gate.check("Hey Donna!", now_mono=102.5)
+        self.assertTrue(d2.accepted)
+        self.assertTrue(d2.wake_only)
+        self.assertEqual(d2.cleaned_text, "")
+        strict_gate.mark_wake_only(now_mono=102.5)
+        self.assertTrue(strict_gate.is_awake(now_mono=105.0))
+        d2_followup = strict_gate.check("What is the room temperature?", now_mono=105.0)
+        self.assertTrue(d2_followup.accepted)
+        self.assertEqual(d2_followup.reason, "followup_window")
+        strict_gate.sleep()
+        self.assertFalse(strict_gate.is_awake(now_mono=106.0))
+
+        # Accepts mid/end-sentence wake word while keeping full question
+        d3 = strict_gate.check("Is it cold outside, Dona?", now_mono=103.0)
+        self.assertTrue(d3.accepted)
+        self.assertFalse(d3.wake_only)
+        self.assertEqual(d3.cleaned_text, "Is it cold outside, Dona?")
+
+        # Optional follow-up window mode works when explicitly configured
+        window_gate = WakeWordGate(conversation_window_sec=15.0)
+        window_gate.mark_active(now_mono=110.0)
+        d4 = window_gate.check("Should I wear a jacket?", now_mono=118.0)
+        self.assertTrue(d4.accepted)
+        self.assertEqual(d4.reason, "followup_window")
+
+        d5 = window_gate.check("Should I wear a jacket?", now_mono=130.0)
+        self.assertFalse(d5.accepted)
+
+        # Error fillers should not ask about drinking water
+        for _, text in FILLER_SCRIPTS["error"]:
+            self.assertNotIn("water", text.lower())
+
+        # Admin API wake endpoints
+        runtime, hub = self._make_runtime()
+        app = create_admin_app(runtime, hub)
+        client = TestClient(app)
+
+        st = client.get("/api/state").json()
+        self.assertIn("wake", st)
+        self.assertTrue(st["wake"]["enabled"])
+        self.assertFalse(st["brain"]["hydration_enabled"])
+
+        res_wake = client.post("/api/wake", json={"action": "wake"})
+        self.assertEqual(res_wake.status_code, 200)
+        self.assertTrue(res_wake.json()["wake"]["awake"])
+
+        res_off = client.post("/api/wake", json={"enabled": False})
+        self.assertEqual(res_off.status_code, 200)
+        self.assertFalse(res_off.json()["wake"]["enabled"])
+
+    def test_detect_arduino_port_ignores_macos_virtual_ports(self) -> None:
+        class FakePort:
+            def __init__(self, device: str, description: str = "n/a", manufacturer=None, vid=None) -> None:
+                self.device = device
+                self.description = description
+                self.manufacturer = manufacturer
+                self.vid = vid
+
+        virtual_only = [
+            FakePort("/dev/cu.debug-console"),
+            FakePort("/dev/cu.Bluetooth-Incoming-Port"),
+        ]
+        with patch("serial.tools.list_ports.comports", return_value=virtual_only):
+            with patch("glob.glob", return_value=[]):
+                self.assertIsNone(detect_arduino_port())
+
+        with_nano = virtual_only + [
+            FakePort("/dev/cu.usbserial-1410", description="USB Serial", manufacturer="wch.cn", vid=0x1A86),
+        ]
+        with patch("serial.tools.list_ports.comports", return_value=with_nano):
+            self.assertEqual(detect_arduino_port(), "/dev/cu.usbserial-1410")
+
+    def test_pick_free_port_skips_occupied_port(self) -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as occupied:
+            occupied.bind(("127.0.0.1", 0))
+            busy_port = occupied.getsockname()[1]
+            occupied.listen(1)
+            chosen = _pick_free_port("127.0.0.1", busy_port, attempts=5)
+            self.assertIsNotNone(chosen)
+            assert chosen is not None
+            self.assertGreater(chosen, busy_port)
+
+
+if __name__ == "__main__":
+    unittest.main()

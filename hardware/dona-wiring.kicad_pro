@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "filename": "dona-wiring.kicad_pro",
+    "version": 1
+  },
+  "schematic": {
+    "meta": {
+      "version": 1
+    },
+    "erc": {
+      "meta": {
+        "version": 1
+      },
+      "rule_severities": {}
+    }
+  },
+  "sheets": [
+    [
+      "d0a1b2c3-4455-6677-8899-000000000001",
+      "Root"
+    ]
+  ]
+}

@@ -1,0 +1,320 @@
+"""Cross-platform TTS engines: LoyalAI Underdog-Woof (default), Kokoro, macOS say, Windows SAPI."""
+
+from __future__ import annotations
+
+import logging
+import subprocess
+import sys
+import tempfile
+import threading
+from abc import ABC, abstractmethod
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+logger = logging.getLogger(__name__)
+
+# Dona talks slow & sweet when calm, faster when worried/anxious/mad (PDF p. 4)
+MOOD_SPEED_MAP: dict[str, float] = {
+    "calm": 0.88,
+    "worried": 0.96,
+    "anxious": 1.06,
+    "scolding": 1.15,
+    "smoke": 1.18,
+}
+
+
+def speed_for_mood(mood: str) -> float:
+    return MOOD_SPEED_MAP.get(mood.lower(), 0.92)
+
+
+class TTSEngine(ABC):
+    """Abstract Text-to-Speech interface returning 1D float32 audio + sample rate."""
+
+    @abstractmethod
+    def warmup(self) -> None:
+        """Pre-load TTS weights if applicable."""
+
+    @abstractmethod
+    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+        """Synthesize text into (float32 mono waveform, sample_rate)."""
+
+
+class WoofTTS(TTSEngine):
+    """Lightweight CPU/numpy-only LoyalAI Underdog-Woof TTS (macOS & Windows)."""
+
+    VALID_VOICES = ("juno", "mira")
+
+    def __init__(
+        self,
+        model_repo: str = "LoyalAI/Underdog-Woof",
+        voice: str = "juno",
+        cache_dir: Path | None = None,
+        seed: int | None = 0,
+    ) -> None:
+        self.model_repo = model_repo
+        clean_voice = voice.strip().lower()
+        self.voice = clean_voice if clean_voice in self.VALID_VOICES else "juno"
+        self.seed = seed
+        project_root = Path(__file__).resolve().parent.parent.parent
+        base_cache = cache_dir or (project_root / "cache")
+        self.model_dir = base_cache / "underdog-woof"
+        self._woof = None
+        self._lock = threading.Lock()
+
+    def _ensure_loaded(self) -> None:
+        if self._woof is not None:
+            return
+
+        weights_path = self.model_dir / "woof_int8.npz"
+        pkg_init = self.model_dir / "underdog_woof" / "__init__.py"
+        if not weights_path.exists() or not pkg_init.exists():
+            from huggingface_hub import snapshot_download
+
+            logger.info("Downloading LoyalAI Underdog-Woof (%s)...", self.model_repo)
+            self.model_dir.mkdir(parents=True, exist_ok=True)
+            snapshot_download(
+                repo_id=self.model_repo,
+                local_dir=str(self.model_dir),
+                allow_patterns=["underdog_woof/*", "woof_int8.npz", "LICENSE", "NOTICE"],
+            )
+
+        dir_str = str(self.model_dir)
+        if dir_str not in sys.path:
+            sys.path.insert(0, dir_str)
+
+        from underdog_woof import Woof  # type: ignore
+
+        logger.info("Loading Underdog-Woof TTS (voice=%s)...", self.voice)
+        self._woof = Woof(weights=str(weights_path), voice=self.voice)
+
+    def warmup(self) -> None:
+        self._ensure_loaded()
+        _ = self.synthesize("Hello honey.", mood="calm")
+        logger.info("Underdog-Woof TTS ready (voice=%s).", self.voice)
+
+    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:  # noqa: ARG002
+        clean = text.strip()
+        if not clean:
+            return np.empty(0, dtype=np.float32), 24000
+
+        with self._lock:
+            self._ensure_loaded()
+            assert self._woof is not None
+            audio = self._woof(clean, seed=self.seed)
+            return np.asarray(audio, dtype=np.float32).reshape(-1), int(getattr(self._woof, "sr", 24000))
+
+
+class KokoroMLXTTS(TTSEngine):
+    """High-speed Apple Silicon Kokoro-82M TTS via mlx-audio."""
+
+    def __init__(
+        self,
+        model_repo: str = "mlx-community/Kokoro-82M-bf16",
+        voice: str = "af_heart",
+    ) -> None:
+        self.model_repo = model_repo
+        self.voice = voice
+        self._model = None
+
+    def _ensure_loaded(self) -> None:
+        if self._model is None:
+            from mlx_audio.tts.utils import load_model
+
+            logger.info("Loading Kokoro MLX model (%s)...", self.model_repo)
+            self._model = load_model(self.model_repo)
+
+    def warmup(self) -> None:
+        self._ensure_loaded()
+        _ = self.synthesize("Hello honey.", mood="calm")
+        logger.info("Kokoro MLX TTS ready (voice=%s).", self.voice)
+
+    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+        clean = text.strip()
+        if not clean:
+            return np.empty(0, dtype=np.float32), 24000
+
+        self._ensure_loaded()
+        speed = speed_for_mood(mood)
+        chunks: list[np.ndarray] = []
+        sample_rate = 24000
+
+        for result in self._model.generate(clean, voice=self.voice, speed=speed, lang_code="a"):
+            audio = np.asarray(result.audio, dtype=np.float32).reshape(-1)
+            if len(audio) > 0:
+                chunks.append(audio)
+            if getattr(result, "sample_rate", None):
+                sample_rate = int(result.sample_rate)
+
+        if not chunks:
+            return np.empty(0, dtype=np.float32), sample_rate
+        return np.concatenate(chunks), sample_rate
+
+
+def _resolve_kokoro_onnx_paths(
+    model_name: str = "kokoro-v1.0.onnx",
+    voices_name: str = "voices-v1.0.bin",
+) -> tuple[Path, Path]:
+    """Locate Kokoro ONNX files in CWD or the project root."""
+    project_root = Path(__file__).resolve().parent.parent.parent
+    for base in (Path.cwd(), project_root, project_root / "models"):
+        m = base / model_name
+        v = base / voices_name
+        if m.exists() and v.exists():
+            return m, v
+    return project_root / model_name, project_root / voices_name
+
+
+class KokoroOnnxTTS(TTSEngine):
+    """Cross-platform Kokoro-82M ONNX TTS (Windows / Linux)."""
+
+    def __init__(
+        self,
+        model_path: str | Path | None = None,
+        voices_path: str | Path | None = None,
+        voice: str = "af_heart",
+    ) -> None:
+        default_model, default_voices = _resolve_kokoro_onnx_paths()
+        self.model_path = str(model_path or default_model)
+        self.voices_path = str(voices_path or default_voices)
+        self.voice = voice
+        self._kokoro = None
+
+    def _ensure_loaded(self) -> None:
+        if self._kokoro is None:
+            from kokoro_onnx import Kokoro
+
+            logger.info("Loading Kokoro ONNX (%s)...", self.model_path)
+            self._kokoro = Kokoro(self.model_path, self.voices_path)
+
+    def warmup(self) -> None:
+        self._ensure_loaded()
+        _ = self.synthesize("Hello honey.", mood="calm")
+        logger.info("Kokoro ONNX TTS ready (voice=%s).", self.voice)
+
+    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+        clean = text.strip()
+        if not clean:
+            return np.empty(0, dtype=np.float32), 24000
+        self._ensure_loaded()
+        samples, sr = self._kokoro.create(clean, voice=self.voice, speed=speed_for_mood(mood), lang="en-us")
+        return np.asarray(samples, dtype=np.float32).reshape(-1), int(sr)
+
+
+class MacOSSayTTS(TTSEngine):
+    """Zero-download macOS built-in `say` TTS fallback."""
+
+    def __init__(self, voice: str = "Samantha") -> None:
+        self.voice = voice
+
+    def warmup(self) -> None:
+        logger.info("Using macOS built-in `say` TTS (voice=%s).", self.voice)
+
+    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+        clean = text.strip()
+        if not clean:
+            return np.empty(0, dtype=np.float32), 24000
+
+        wpm = int(175 * speed_for_mood(mood))
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+            tmp_path = Path(tmp.name)
+
+        try:
+            subprocess.run(
+                [
+                    "say",
+                    "-v",
+                    self.voice,
+                    "-r",
+                    str(wpm),
+                    "-o",
+                    str(tmp_path),
+                    "--data-format=LEF32@24000",
+                    clean,
+                ],
+                check=True,
+                capture_output=True,
+            )
+            audio, sr = sf.read(str(tmp_path), dtype="float32")
+            return np.asarray(audio, dtype=np.float32).reshape(-1), int(sr)
+        finally:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+
+
+class WindowsSAPITTS(TTSEngine):
+    """Zero-download Windows SAPI TTS fallback via PowerShell SpeechSynthesizer."""
+
+    def __init__(self, rate_offset: int = 0) -> None:
+        self.rate_offset = rate_offset
+
+    def warmup(self) -> None:
+        logger.info("Using Windows built-in SAPI SpeechSynthesizer TTS.")
+
+    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+        clean = text.strip()
+        if not clean:
+            return np.empty(0, dtype=np.float32), 24000
+
+        speed = speed_for_mood(mood)
+        sapi_rate = max(-10, min(10, int(round((speed - 1.0) * 10)) + self.rate_offset))
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+            tmp_path = Path(tmp.name)
+
+        safe_text = clean.replace("'", "''")
+        ps_script = (
+            "Add-Type -AssemblyName System.Speech; "
+            "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+            "$s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Female); "
+            f"$s.Rate = {sapi_rate}; "
+            f"$s.SetOutputToWaveFile('{str(tmp_path)}'); "
+            f"$s.Speak('{safe_text}'); "
+            "$s.Dispose();"
+        )
+        try:
+            subprocess.run(
+                ["powershell", "-NoProfile", "-Command", ps_script],
+                check=True,
+                capture_output=True,
+            )
+            audio, sr = sf.read(str(tmp_path), dtype="float32")
+            arr = np.asarray(audio, dtype=np.float32)
+            if arr.ndim > 1:
+                arr = arr.mean(axis=-1)
+            return arr.reshape(-1), int(sr)
+        finally:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+
+
+def build_tts_engine(backend: str, model_repo: str, voice: str) -> TTSEngine:
+    """Create the requested TTS engine (defaults to LoyalAI Underdog-Woof across all OSes)."""
+    selected = backend.strip().lower()
+    if selected in ("auto", "woof"):
+        repo = model_repo if "woof" in model_repo.lower() else "LoyalAI/Underdog-Woof"
+        return WoofTTS(model_repo=repo, voice=voice)
+    if selected == "macos_say":
+        return MacOSSayTTS()
+    if selected == "windows_sapi":
+        return WindowsSAPITTS()
+    if selected == "kokoro_onnx":
+        try:
+            import kokoro_onnx  # noqa: F401
+
+            return KokoroOnnxTTS(voice=voice)
+        except ImportError:
+            logger.warning("kokoro-onnx not installed; falling back to Windows SAPI / macOS say.")
+            return WindowsSAPITTS() if sys.platform == "win32" else MacOSSayTTS()
+
+    try:
+        import mlx_audio  # noqa: F401
+
+        return KokoroMLXTTS(model_repo=model_repo, voice=voice)
+    except ImportError:
+        logger.warning("mlx-audio not installed; falling back to Underdog-Woof TTS.")
+        return WoofTTS()

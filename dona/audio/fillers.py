@@ -1,0 +1,73 @@
+"""Pre-generated latency-masking audio fillers (0s, 4s, 7s, error) from Dona design."""
+
+from __future__ import annotations
+
+import logging
+import random
+from pathlib import Path
+
+import soundfile as sf
+
+from dona.audio.tts import TTSEngine
+
+logger = logging.getLogger(__name__)
+
+FILLER_SCRIPTS: dict[str, list[tuple[str, str]]] = {
+    "0s": [
+        ("0s_1", "Oh, let me see, honey..."),
+        ("0s_2", "Hmm, just a moment, sweetheart..."),
+        ("0s_3", "Let Mama think for a second, dear..."),
+    ],
+    "4s": [
+        ("4s_1", "Hold on now, let me check that properly for you, darling..."),
+        ("4s_2", "You want Mama to look into that? Give me just one second, honey..."),
+    ],
+    "7s": [
+        ("7s_1", "Oh, this old head... Give me a second, sweetheart."),
+        ("7s_2", "My poor old memory is warming up, dear, bear with me..."),
+    ],
+    "error": [
+        ("err_1", "Oh goodness, my mind just slipped! Did you check the weather outside, honey?"),
+        ("err_2", "Never mind that, sweetheart — tell me, are you wearing warm socks?"),
+        ("err_3", "Oh dear, I lost my train of thought! Did you open a window today?"),
+    ],
+    "wake": [
+        ("wake_1", "Yes, honey? Dona is right here, listening!"),
+        ("wake_2", "I'm right here, sweetheart! What do you need from Dona?"),
+    ],
+}
+
+
+class FillerManager:
+    """Pre-generates and caches Dona's filler .wav files for 0-ms latency playback."""
+
+    def __init__(self, cache_dir: Path, tts: TTSEngine) -> None:
+        self.filler_dir = cache_dir / "fillers"
+        self.tts = tts
+        self._files: dict[str, list[Path]] = {tier: [] for tier in FILLER_SCRIPTS}
+
+    def prepare(self) -> None:
+        """Synthesize any missing filler clips once and store under cache/fillers/."""
+        self.filler_dir.mkdir(parents=True, exist_ok=True)
+        for tier, entries in FILLER_SCRIPTS.items():
+            paths: list[Path] = []
+            for clip_id, text in entries:
+                wav_path = self.filler_dir / f"{clip_id}.wav"
+                if not wav_path.exists():
+                    try:
+                        audio, sr = self.tts.synthesize(text, mood="calm")
+                        if len(audio) > 0:
+                            sf.write(str(wav_path), audio, sr)
+                    except Exception as exc:
+                        logger.warning("Failed generating filler %s: %s", clip_id, exc)
+                if wav_path.exists():
+                    paths.append(wav_path)
+            self._files[tier] = paths
+        logger.info(
+            "Pre-generated filler cache ready (%s).",
+            ", ".join(f"{k}:{len(v)}" for k, v in self._files.items()),
+        )
+
+    def get_random_wav(self, tier: str) -> Path | None:
+        choices = self._files.get(tier, [])
+        return random.choice(choices) if choices else None

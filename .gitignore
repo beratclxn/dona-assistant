@@ -1,0 +1,17 @@
+# Python / virtualenv / packaging
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Local environment & runtime model/audio caches
+.env
+cache/
+
+# OS & KiCad local state
+.DS_Store
+*.kicad_prl
+*-backups/
