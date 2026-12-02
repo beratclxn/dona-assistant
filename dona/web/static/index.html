@@ -502,6 +502,22 @@
           <button onclick="mockAction('back')">Return</button>
           <button onclick="mockAction('smoke_off'); mockAction('hot_off');">Clear Hazards</button>
         </div>
+
+        <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);">
+          <div class="card-title" style="margin-bottom: 6px;">
+            <span>
+              Arduino Serial Bridge &amp; Built-in Monitor
+              <span id="badge-serial" class="badge badge-neutral" style="margin-left: 6px;">--</span>
+            </span>
+            <div class="btn-row" style="margin-top: 0;">
+              <span class="metric-sub" id="serial-port-label" style="margin-top:0; align-self:center;">Port: -</span>
+              <button id="btn-serial-toggle" onclick="toggleSerialPause()">Pause Serial (Release COM)</button>
+            </div>
+          </div>
+          <div id="serial-error-box" class="event-item danger" style="display:none; margin-bottom:6px;"></div>
+          <div id="serial-console" style="background:#1E1015; color:#FBE8EA; font-family:var(--mono); font-size:0.74rem; line-height:1.35; padding:8px 10px; border-radius:8px; height:96px; overflow-y:auto;"></div>
+          <div class="metric-sub" style="margin-top:4px;">COM conflict fix: release COM here before uploading in Arduino IDE, or share data via GET /api/sensor/latest &amp; POST /api/sensor/ingest.</div>
+        </div>
       </div>
 
       <div class="card">
@@ -720,6 +736,49 @@
 
       document.getElementById("mock-panel").style.display = s.is_mock ? "flex" : "none";
 
+      // Arduino Serial Bridge & Built-in Monitor
+      const ser = d.serial || { port: null, requested_port: "auto", paused: false, connected: false, last_error: null, raw_lines: [] };
+      window._serialPaused = !!ser.paused;
+      const serBadge = document.getElementById("badge-serial");
+      const serBtn = document.getElementById("btn-serial-toggle");
+      const serErrBox = document.getElementById("serial-error-box");
+      document.getElementById("serial-port-label").textContent = ser.is_mock
+        ? "Mode: Mock"
+        : `Port: ${ser.port || ser.requested_port || "auto"}`;
+      if (ser.is_mock) {
+        serBadge.className = "badge badge-neutral";
+        serBadge.textContent = "Mock Sensors";
+        serBtn.style.display = "none";
+      } else if (ser.paused) {
+        serBadge.className = "badge badge-warn";
+        serBadge.textContent = "Paused (COM Free)";
+        serBtn.style.display = "inline-block";
+        serBtn.textContent = "Resume Serial";
+      } else if (ser.connected) {
+        serBadge.className = "badge badge-ok";
+        serBadge.textContent = "Streaming";
+        serBtn.style.display = "inline-block";
+        serBtn.textContent = "Pause Serial (Release COM)";
+      } else {
+        serBadge.className = "badge badge-danger";
+        serBadge.textContent = "Disconnected";
+        serBtn.style.display = "inline-block";
+        serBtn.textContent = "Pause Serial (Release COM)";
+      }
+      if (ser.last_error) {
+        serErrBox.style.display = "block";
+        serErrBox.textContent = ser.last_error;
+      } else {
+        serErrBox.style.display = "none";
+      }
+      const serConsole = document.getElementById("serial-console");
+      const serAtBottom = serConsole.scrollTop + serConsole.clientHeight >= serConsole.scrollHeight - 20;
+      const lines = ser.raw_lines || [];
+      serConsole.innerHTML = lines.length
+        ? lines.map(item => `<div><span style="opacity:0.6;">[${esc(item.time)}]</span> ${esc(item.line)}</div>`).join("")
+        : '<div style="opacity:0.65;">Waiting for Arduino Nano serial lines (115200 baud)...</div>';
+      if (serAtBottom) serConsole.scrollTop = serConsole.scrollHeight;
+
       // IAQ
       const iaq = d.iaq;
       const iaqBadge = document.getElementById("badge-iaq");
@@ -875,6 +934,9 @@
     async function stopScenario() { await apiPost("/api/scenario/stop"); }
     async function toggleWakeEnabled() { await apiPost("/api/wake", { enabled: !window._wakeEnabled }); }
     async function wakeAction(action) { await apiPost("/api/wake", { action }); }
+    async function toggleSerialPause() {
+      await apiPost("/api/serial/control", { action: window._serialPaused ? "resume" : "pause" });
+    }
     async function ackSchedule(id) { await apiPost(`/api/schedule/${id}/ack`); }
 
     async function addSchedule() {

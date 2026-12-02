@@ -60,6 +60,19 @@ class WakePayload(BaseModel):
     action: str | None = None
 
 
+class SerialControlPayload(BaseModel):
+    action: str | None = None  # pause | resume
+    port: str | None = None
+
+
+class SensorIngestPayload(BaseModel):
+    t: float
+    h: float
+    p: float = 1013.2
+    gas: float = 185000.0
+    present: int | bool = 1
+
+
 def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
     """Build the FastAPI admin application bound to a live DonaRuntime."""
     app = FastAPI(title="Dona Care Station Admin", version="0.2.0")
@@ -222,5 +235,38 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
             else:
                 raise HTTPException(status_code=400, detail=f"Unknown wake action: {act}")
         return {"ok": True, "wake": gate.status_dict()}
+
+    @app.get("/api/sensor/latest")
+    async def get_sensor_latest() -> dict[str, Any]:
+        snap = _snapshot()
+        return {"sensor": snap["sensor"], "iaq": snap["iaq"], "serial": snap["serial"]}
+
+    @app.post("/api/sensor/ingest")
+    async def ingest_sensor_reading(payload: SensorIngestPayload) -> dict[str, Any]:
+        reading = runtime.sensors.ingest_external(payload.model_dump())
+        r, iaq = runtime.sensors.get_latest()
+        hub.record_sample(r, iaq)
+        return {
+            "ok": True,
+            "temperature_c": reading.temperature_c,
+            "serial": runtime.sensors.get_serial_status(),
+        }
+
+    @app.post("/api/serial/control")
+    async def control_serial(payload: SerialControlPayload) -> dict[str, Any]:
+        if payload.port is not None:
+            runtime.sensors.set_port(payload.port)
+            hub.add_event("serial", f"Arduino serial target port set to {payload.port}")
+        if payload.action:
+            act = payload.action.strip().lower()
+            if act == "pause":
+                runtime.sensors.pause()
+                hub.add_event("serial", "Arduino serial paused — COM port released.", level="warn")
+            elif act == "resume":
+                runtime.sensors.resume()
+                hub.add_event("serial", "Arduino serial resumed.")
+            else:
+                raise HTTPException(status_code=400, detail=f"Unknown serial action: {act}")
+        return {"ok": True, "serial": runtime.sensors.get_serial_status()}
 
     return app

@@ -227,6 +227,7 @@ class TelemetryHub:
                 "timestamp": now_dt.strftime("%Y-%m-%d %H:%M:%S"),
                 "uptime_sec": round(time.time() - self.started_at, 0),
                 "sensor": sensor_dict,
+                "serial": sensors.get_serial_status(),
                 "iaq": iaq_dict,
                 "weather": weather_dict,
                 "brain": {

@@ -20,7 +20,7 @@ from dona.config import DonaConfig
 from dona.main import DonaReachyApp, DonaRuntime, _pick_free_port
 from dona.robot.controller import DesktopFallbackRobot, ReachyMiniRobot
 from dona.sensors.scenarios import SIMULATION_NOTICE, ScenarioManager
-from dona.sensors.serial_bridge import MockSensorBridge, detect_arduino_port
+from dona.sensors.serial_bridge import ArduinoSerialBridge, MockSensorBridge, detect_arduino_port
 from dona.sensors.weather import WeatherFetcher, parse_ip_geo_payload
 from dona.web.server import create_admin_app
 from dona.web.telemetry import TelemetryHub
@@ -345,6 +345,41 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
             self.assertIsNotNone(chosen)
             assert chosen is not None
             self.assertGreater(chosen, busy_port)
+
+    def test_serial_control_and_http_sensor_ingest(self) -> None:
+        runtime, hub = self._make_runtime()
+        app = create_admin_app(runtime, hub)
+        client = TestClient(app)
+
+        res_ing = client.post(
+            "/api/sensor/ingest",
+            json={"t": 24.5, "h": 48.0, "p": 1012.0, "gas": 180000.0, "present": 1},
+        )
+        self.assertEqual(res_ing.status_code, 200)
+        self.assertTrue(res_ing.json()["ok"])
+
+        res_latest = client.get("/api/sensor/latest")
+        self.assertEqual(res_latest.status_code, 200)
+        latest = res_latest.json()
+        self.assertTrue(latest["sensor"]["connected"])
+        self.assertEqual(latest["sensor"]["temperature_c"], 24.5)
+        self.assertGreaterEqual(len(latest["serial"]["raw_lines"]), 1)
+
+        res_pause = client.post("/api/serial/control", json={"action": "pause"})
+        self.assertEqual(res_pause.status_code, 200)
+        self.assertTrue(res_pause.json()["serial"]["paused"])
+
+        res_resume = client.post("/api/serial/control", json={"action": "resume"})
+        self.assertEqual(res_resume.status_code, 200)
+        self.assertFalse(res_resume.json()["serial"]["paused"])
+
+        bridge = ArduinoSerialBridge(port="auto")
+        bridge.pause()
+        self.assertTrue(bridge.is_paused())
+        bridge.resume()
+        self.assertFalse(bridge.is_paused())
+        bridge.set_port("COM6")
+        self.assertEqual(bridge.requested_port, "COM6")
 
 
 if __name__ == "__main__":
