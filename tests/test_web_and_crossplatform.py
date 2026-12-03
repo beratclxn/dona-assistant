@@ -381,6 +381,14 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         bridge.set_port("COM6")
         self.assertEqual(bridge.requested_port, "COM6")
 
+        bridge._parse_json_line('{"error":"bme680_not_found","i2c":[],"present":1,"uptime_ms":1000}')
+        self.assertTrue(bridge.get_latest_present())
+        self.assertIn("I2C bus empty", bridge.get_last_error() or "")
+
+        bridge._parse_json_line('{"error":"bme680_not_found","i2c":["0x76"],"chip_id":"0x60","present":0,"uptime_ms":2000}')
+        self.assertFalse(bridge.get_latest_present())
+        self.assertIn("BME280", bridge.get_last_error() or "")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -170,7 +170,7 @@ class TelemetryHub:
                 "humidity_pct": None,
                 "pressure_hpa": None,
                 "gas_resistance_ohm": None,
-                "present": None,
+                "present": sensors.get_latest_present(),
                 "age_sec": None,
                 "last_error": last_err,
             }

@@ -722,7 +722,11 @@
         document.getElementById("sub-baseline").textContent = d.iaq.gas_baseline_ohm
           ? `Baseline: ${(d.iaq.gas_baseline_ohm / 1000).toFixed(1)} kΩ`
           : "Baseline: calibrating…";
+      } else {
+        document.getElementById("sub-age").textContent = s.last_error || "Waiting for Arduino…";
+      }
 
+      if (s.present !== null && s.present !== undefined) {
         const rBadge = document.getElementById("badge-radar");
         document.getElementById("val-radar").textContent = s.present ? "PRESENT" : "EMPTY";
         rBadge.className = s.present ? "badge badge-ok" : "badge badge-warn";
@@ -730,8 +734,6 @@
         document.getElementById("sub-away").textContent = s.present
           ? "Active presence detected"
           : `Empty for ${d.brain.away_sec}s (callout @ ${th.empty_room_callout_sec}s)`;
-      } else {
-        document.getElementById("sub-age").textContent = s.last_error || "Waiting for Arduino…";
       }
 
       document.getElementById("mock-panel").style.display = s.is_mock ? "flex" : "none";

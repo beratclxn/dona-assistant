@@ -112,7 +112,7 @@ void handleSerialCommand() {
 }
 
 bool initBME680() {
-  if (bme.begin(0x77) || bme.begin(0x76)) {
+  if (bme.begin(0x76) || bme.begin(0x77)) {
     bme.setTemperatureOversampling(BME680_OS_8X);
     bme.setHumidityOversampling(BME680_OS_2X);
     bme.setPressureOversampling(BME680_OS_4X);
@@ -123,10 +123,71 @@ bool initBME680() {
   return false;
 }
 
+uint8_t readReg(uint8_t addr, uint8_t reg) {
+  Wire.beginTransmission(addr);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) {
+    return 0;
+  }
+  if (Wire.requestFrom(addr, (uint8_t)1) < 1) {
+    return 0;
+  }
+  return Wire.read();
+}
+
+void printBmeNotFoundJson(int present, unsigned long now) {
+  uint8_t foundAddrs[8];
+  uint8_t foundCount = 0;
+  uint8_t detectedAddr = 0;
+
+  for (uint8_t addr = 1; addr < 127; addr++) {
+    Wire.beginTransmission(addr);
+    if (Wire.endTransmission() == 0) {
+      if (foundCount < 8) {
+        foundAddrs[foundCount++] = addr;
+      }
+      if (addr == 0x76 || addr == 0x77) {
+        detectedAddr = addr;
+      }
+    }
+  }
+
+  Serial.print(F("{\"error\":\"bme680_not_found\",\"i2c\":["));
+  for (uint8_t i = 0; i < foundCount; i++) {
+    if (i > 0) {
+      Serial.print(',');
+    }
+    Serial.print(F("\"0x"));
+    if (foundAddrs[i] < 16) {
+      Serial.print('0');
+    }
+    Serial.print(foundAddrs[i], HEX);
+    Serial.print('"');
+  }
+  Serial.print(']');
+
+  if (detectedAddr != 0) {
+    uint8_t chipId = readReg(detectedAddr, 0xD0);
+    Serial.print(F(",\"chip_id\":\"0x"));
+    if (chipId < 16) {
+      Serial.print('0');
+    }
+    Serial.print(chipId, HEX);
+    Serial.print('"');
+  }
+
+  Serial.print(F(",\"present\":"));
+  Serial.print(present);
+  Serial.print(F(",\"uptime_ms\":"));
+  Serial.print(now);
+  Serial.println(F("}"));
+}
+
 void setup() {
   Serial.begin(SERIAL_BAUD);
   pinMode(RADAR_OUT_PIN, INPUT);
   Wire.begin();
+  Wire.setClock(100000UL);
 
 #if ENABLE_LED_RING
   ring.begin();
@@ -134,9 +195,10 @@ void setup() {
   setRingColor(255, 175, 130);
 #endif
 
+  int present = (digitalRead(RADAR_OUT_PIN) == HIGH) ? 1 : 0;
   bmeReady = initBME680();
   if (!bmeReady) {
-    Serial.println(F("{\"error\":\"bme680_not_found\"}"));
+    printBmeNotFoundJson(present, millis());
   }
 }
 
@@ -154,11 +216,7 @@ void loop() {
   if (!bmeReady) {
     bmeReady = initBME680();
     if (!bmeReady) {
-      Serial.print(F("{\"error\":\"bme680_not_found\",\"present\":"));
-      Serial.print(present);
-      Serial.print(F(",\"uptime_ms\":"));
-      Serial.print(now);
-      Serial.println(F("}"));
+      printBmeNotFoundJson(present, now);
       return;
     }
   }

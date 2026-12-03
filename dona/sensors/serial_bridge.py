@@ -70,6 +70,7 @@ class SensorBridge(ABC):
         self._raw_lines: deque[dict[str, str]] = deque(maxlen=40)
         self._paused: bool = False
         self._active_port: Optional[str] = None
+        self._latest_present: Optional[bool] = None
 
     @abstractmethod
     def start(self) -> None:
@@ -158,11 +159,18 @@ class SensorBridge(ABC):
         with self._lock:
             return self._last_error
 
+    def get_latest_present(self) -> Optional[bool]:
+        with self._lock:
+            if self._latest_reading is not None:
+                return bool(self._latest_reading.present)
+            return self._latest_present
+
     def _ingest_reading(self, reading: SensorReading) -> None:
         iaq = self.iaq_processor.update(reading)
         with self._lock:
             self._latest_reading = reading
             self._latest_iaq = iaq
+            self._latest_present = bool(reading.present)
             self._last_error = None
 
 
@@ -333,9 +341,28 @@ class ArduinoSerialBridge(SensorBridge):
             return
 
         if "error" in data:
+            present_val = data.get("present")
+            err_msg = str(data["error"])
+            i2c_list = data.get("i2c")
+            chip_id = str(data.get("chip_id") or "").lower()
+            if chip_id == "0x60":
+                err_msg = f"{err_msg} — Detected BME280 (chip_id 0x60) on I2C, not BME680 (0x61)"
+            elif chip_id == "0x58":
+                err_msg = f"{err_msg} — Detected BMP280 (chip_id 0x58) on I2C, not BME680 (0x61)"
+            elif isinstance(i2c_list, list) and len(i2c_list) == 0:
+                err_msg = (
+                    f"{err_msg} — I2C bus empty (check A4=SDA, A5=SCL, header soldering, "
+                    "VCC=5V if module has regulator, and CS=3.3V)"
+                )
+            elif isinstance(i2c_list, list):
+                addrs = ", ".join(str(a) for a in i2c_list)
+                chip_note = f", chip_id={chip_id}" if chip_id else ""
+                err_msg = f"{err_msg} (I2C found: [{addrs}]{chip_note})"
             with self._lock:
-                self._last_error = str(data["error"])
-            logger.warning("Arduino sensor error: %s", data["error"])
+                if present_val is not None:
+                    self._latest_present = bool(int(present_val))
+                self._last_error = err_msg
+            logger.warning("Arduino sensor error: %s", err_msg)
             return
 
         try:
