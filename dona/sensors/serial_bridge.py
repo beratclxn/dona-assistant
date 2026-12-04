@@ -18,32 +18,67 @@ from dona.sensors.iaq import BME680IAQProcessor, IAQAssessment, SensorReading
 logger = logging.getLogger(__name__)
 
 
-def detect_arduino_port() -> Optional[str]:
-    """Find likely Arduino Nano USB serial devices across Windows (COM*), macOS, and Linux."""
+def _is_reachy_motor_port(port: Any) -> bool:
+    """Detect Reachy Mini's USB motor-bus port (CH343 1A86:55D3 / USB Single Serial)."""
+    vid = getattr(port, "vid", None)
+    pid = getattr(port, "pid", None)
+    if vid == 0x1A86 and pid == 0x55D3:
+        return True
+    desc = str(getattr(port, "description", "") or "").lower()
+    dev = str(getattr(port, "device", "") or "").lower()
+    return "usbmodem" in dev and "usb single serial" in desc
+
+
+def list_arduino_candidates() -> list[str]:
+    """Return likely Arduino Nano serial ports ordered best-first across OSes."""
     excluded = ("bluetooth", "debug-console", "wlan-debug", "airpods")
-    keywords = ("arduino", "ch340", "wch", "cp210", "ftdi", "usb serial", "usb-serial", "usbserial", "usbmodem", "ttyusb", "ttyacm")
+    tier1_keywords = (
+        "arduino",
+        "ft232",
+        "ftdi",
+        "ch340",
+        "cp210",
+        "usbserial",
+        "wchusbserial",
+        "usb-serial",
+    )
+    tier2_keywords = ("usbmodem", "ttyusb", "ttyacm", "usb serial")
+    tier1: list[str] = []
+    tier2: list[str] = []
+    seen: set[str] = set()
+
     try:
         from serial.tools import list_ports
 
-        ports = list(list_ports.comports())
-        usb_ports = [
-            p
-            for p in ports
-            if not any(ex in f"{p.device} {p.description}".lower() for ex in excluded)
-        ]
-        preferred = [
-            p.device
-            for p in usb_ports
-            if any(k in f"{p.device} {p.description} {p.manufacturer}".lower() for k in keywords)
-        ]
-        if preferred:
-            return sorted(preferred)[0]
-        # On Windows (COM*) or Linux, allow ports with an actual USB VID
-        vid_ports = [p.device for p in usb_ports if getattr(p, "vid", None) is not None]
-        if vid_ports:
-            return sorted(vid_ports)[0]
+        for p in list_ports.comports():
+            dev = str(getattr(p, "device", "") or "")
+            if not dev or dev in seen:
+                continue
+            desc = str(getattr(p, "description", "") or "")
+            mfr = str(getattr(p, "manufacturer", "") or "")
+            meta = f"{dev} {desc} {mfr}".lower()
+            if any(ex in meta for ex in excluded) or _is_reachy_motor_port(p):
+                continue
+
+            vid = getattr(p, "vid", None)
+            pid = getattr(p, "pid", None)
+            is_tier1 = (
+                vid in (0x0403, 0x2341, 0x2A03, 0x10C4)
+                or (vid == 0x1A86 and pid == 0x7523)
+                or any(k in meta for k in tier1_keywords)
+            )
+            if is_tier1:
+                tier1.append(dev)
+                seen.add(dev)
+            elif vid is not None or any(k in meta for k in tier2_keywords):
+                tier2.append(dev)
+                seen.add(dev)
     except Exception:
         pass
+
+    ranked = sorted(tier1) + sorted(tier2)
+    if ranked:
+        return ranked
 
     patterns = [
         "/dev/cu.usbserial*",
@@ -55,6 +90,12 @@ def detect_arduino_port() -> Optional[str]:
     candidates: list[str] = []
     for pattern in patterns:
         candidates.extend(sorted(glob.glob(pattern)))
+    return candidates
+
+
+def detect_arduino_port() -> Optional[str]:
+    """Find the best matching Arduino Nano USB serial port across Windows, macOS, and Linux."""
+    candidates = list_arduino_candidates()
     return candidates[0] if candidates else None
 
 
@@ -247,10 +288,13 @@ class ArduinoSerialBridge(SensorBridge):
         except Exception as exc:
             logger.debug("Failed writing LED mood to Arduino: %s", exc)
 
-    def _resolve_port(self) -> Optional[str]:
+    def _resolve_port(self, attempt_idx: int = 0) -> Optional[str]:
         if self.requested_port and self.requested_port != "auto":
             return self.requested_port
-        return detect_arduino_port()
+        candidates = list_arduino_candidates()
+        if not candidates:
+            return None
+        return candidates[attempt_idx % len(candidates)]
 
     def _run_loop(self) -> None:
         try:
@@ -262,14 +306,16 @@ class ArduinoSerialBridge(SensorBridge):
             return
 
         waiting_logged = False
+        attempt_idx = 0
         while not self._stop_event.is_set():
             if self.is_paused():
                 self._close_serial()
                 self._stop_event.wait(0.3)
                 continue
 
-            port = self._resolve_port()
+            port = self._resolve_port(attempt_idx)
             if not port:
+                attempt_idx = 0
                 with self._lock:
                     self._active_port = None
                     self._last_error = "No Arduino USB serial port detected"
@@ -284,6 +330,7 @@ class ArduinoSerialBridge(SensorBridge):
                 logger.info("Connecting to Arduino Nano on %s @ %d baud", port, self.baud)
                 ser = serial.Serial(port, self.baud, timeout=1.0)
                 self._serial = ser
+                attempt_idx = 0
                 with self._lock:
                     self._active_port = port
                     if self._latest_reading is None:
@@ -313,6 +360,7 @@ class ArduinoSerialBridge(SensorBridge):
                 self._close_serial()
                 if self._stop_event.is_set() or self.is_paused():
                     continue
+                attempt_idx += 1
                 exc_str = str(exc)
                 low = exc_str.lower()
                 is_busy = (

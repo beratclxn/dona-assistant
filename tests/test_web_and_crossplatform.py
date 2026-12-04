@@ -316,25 +316,27 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
 
     def test_detect_arduino_port_ignores_macos_virtual_ports(self) -> None:
         class FakePort:
-            def __init__(self, device: str, description: str = "n/a", manufacturer=None, vid=None) -> None:
+            def __init__(self, device: str, description: str = "n/a", manufacturer=None, vid=None, pid=None) -> None:
                 self.device = device
                 self.description = description
                 self.manufacturer = manufacturer
                 self.vid = vid
+                self.pid = pid
 
         virtual_only = [
             FakePort("/dev/cu.debug-console"),
             FakePort("/dev/cu.Bluetooth-Incoming-Port"),
+            FakePort("/dev/cu.usbmodem5B900432101", description="USB Single Serial", vid=0x1A86, pid=0x55D3),
         ]
         with patch("serial.tools.list_ports.comports", return_value=virtual_only):
             with patch("glob.glob", return_value=[]):
                 self.assertIsNone(detect_arduino_port())
 
         with_nano = virtual_only + [
-            FakePort("/dev/cu.usbserial-1410", description="USB Serial", manufacturer="wch.cn", vid=0x1A86),
+            FakePort("/dev/cu.usbserial-A106PYXV", description="FT232R USB UART", manufacturer="FTDI", vid=0x0403, pid=0x6001),
         ]
         with patch("serial.tools.list_ports.comports", return_value=with_nano):
-            self.assertEqual(detect_arduino_port(), "/dev/cu.usbserial-1410")
+            self.assertEqual(detect_arduino_port(), "/dev/cu.usbserial-A106PYXV")
 
     def test_pick_free_port_skips_occupied_port(self) -> None:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as occupied:

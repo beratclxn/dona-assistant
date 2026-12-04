@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import sys
 import threading
 import time
 from abc import ABC, abstractmethod
@@ -68,6 +69,71 @@ class RobotInterface(ABC):
         return None
 
 
+def _reboot_respeaker_xmos(wait_sec: float = 4.0) -> bool:
+    """Work around macOS XMOS XVF3800 UAC2 zero-audio bug (#770/#820) via USB reboot."""
+    try:
+        from reachy_mini.media.audio_control_utils import init_respeaker_usb
+
+        dev = init_respeaker_usb()
+        if dev is None:
+            return False
+        try:
+            dev.write("REBOOT", [1])
+        finally:
+            try:
+                dev.close()
+            except Exception:
+                pass
+        time.sleep(wait_sec)
+        return True
+    except Exception as exc:
+        logger.warning("Could not reboot Reachy Mini XMOS audio chip: %s", exc)
+        return False
+
+
+def _sample_reachy_max_abs(media: Any, attempts: int = 15, sleep_sec: float = 0.04) -> float:
+    """Sample Reachy Mini audio frames briefly and return peak absolute amplitude."""
+    max_abs = 0.0
+    for _ in range(attempts):
+        sample = media.get_audio_sample()
+        if sample is not None and len(sample) > 0:
+            val = float(np.max(np.abs(sample)))
+            if val > max_abs:
+                max_abs = val
+            if max_abs >= 1e-4:
+                return max_abs
+        time.sleep(sleep_sec)
+    return max_abs
+
+
+def _open_host_mic_stream(
+    audio_q: queue.Queue[np.ndarray],
+    sample_rate: int = 16000,
+    blocksize: int = 512,
+    device: Optional[int] = None,
+) -> Any:
+    """Open a mono float32 sounddevice InputStream pushing chunks into audio_q."""
+    import sounddevice as sd
+
+    def _callback(indata, frames, time_info, status):  # noqa: ARG001
+        chunk = np.asarray(indata[:, 0], dtype=np.float32).copy()
+        try:
+            audio_q.put_nowait(chunk)
+        except queue.Full:
+            pass
+
+    stream = sd.InputStream(
+        samplerate=sample_rate,
+        channels=1,
+        dtype="float32",
+        blocksize=blocksize,
+        device=device,
+        callback=_callback,
+    )
+    stream.start()
+    return stream
+
+
 class ReachyMiniRobot(RobotInterface):
     """Controls Reachy Mini (physical, --sim, or ReachyMiniApp host) via reachy_mini SDK."""
 
@@ -79,6 +145,8 @@ class ReachyMiniRobot(RobotInterface):
         self._motor_lock = threading.Lock()
         self._in_rate: int = 16000
         self._out_rate: int = 16000
+        self._fallback_mic_stream = None
+        self._fallback_mic_q: queue.Queue[np.ndarray] = queue.Queue(maxsize=200)
 
     def connect(self) -> None:
         if self._owns_mini:
@@ -99,12 +167,87 @@ class ReachyMiniRobot(RobotInterface):
 
         self._mini.media.start_recording()
         self._mini.media.start_playing()
+        self._recover_macos_silent_mic()
         self._in_rate = int(self._mini.media.get_input_audio_samplerate())
         self._out_rate = int(self._mini.media.get_output_audio_samplerate())
         logger.info("Reachy Mini ready (mic=%d Hz, speaker=%d Hz).", self._in_rate, self._out_rate)
         self.gesture("calm_idle")
 
+    def _start_host_mic_fallback(self) -> bool:
+        try:
+            import sounddevice as sd
+
+            devices = sd.query_devices()
+            chosen_idx: Optional[int] = None
+            chosen_name = "default"
+            default_in = sd.default.device[0] if sd.default.device else None
+            if default_in is not None and int(default_in) >= 0:
+                info = sd.query_devices(int(default_in))
+                if int(info.get("max_input_channels", 0)) > 0 and "reachy" not in str(info.get("name", "")).lower():
+                    chosen_idx = int(default_in)
+                    chosen_name = str(info.get("name", "default"))
+
+            if chosen_idx is None:
+                for idx, info in enumerate(devices):
+                    if int(info.get("max_input_channels", 0)) > 0 and "reachy" not in str(info.get("name", "")).lower():
+                        chosen_idx = idx
+                        chosen_name = str(info.get("name", f"device {idx}"))
+                        break
+
+            if chosen_idx is None:
+                return False
+
+            self._fallback_mic_stream = _open_host_mic_stream(
+                self._fallback_mic_q,
+                sample_rate=16000,
+                blocksize=512,
+                device=chosen_idx,
+            )
+            logger.warning("Using host microphone fallback: %s (index=%d) @ 16000 Hz.", chosen_name, chosen_idx)
+            return True
+        except Exception as exc:
+            logger.warning("Host microphone fallback failed: %s", exc)
+            return False
+
+    def _recover_macos_silent_mic(self) -> None:
+        if sys.platform != "darwin" or self._mini is None:
+            return
+        media = getattr(self._mini, "media", None)
+        if media is None or not hasattr(media, "get_audio_sample"):
+            return
+
+        if _sample_reachy_max_abs(media) >= 1e-4:
+            return
+
+        logger.warning(
+            "Reachy Mini microphone returned digital silence (known macOS XMOS XVF3800 issue #770/#820); rebooting XMOS chip..."
+        )
+        for fn_name in ("stop_recording", "stop_playing"):
+            try:
+                getattr(media, fn_name)()
+            except Exception:
+                pass
+        if _reboot_respeaker_xmos(wait_sec=4.0):
+            logger.info("Reachy Mini XMOS chip rebooted; restarting audio streams...")
+        media.start_recording()
+        media.start_playing()
+
+        if _sample_reachy_max_abs(media) < 1e-4:
+            logger.warning(
+                "Reachy Mini microphone is still silent (0.0) after XMOS reboot "
+                "(check Reachy mic FPC cable or macOS Sound Input); falling back to host microphone "
+                "while keeping Reachy motors & speaker active."
+            )
+            self._start_host_mic_fallback()
+
     def close(self) -> None:
+        if self._fallback_mic_stream is not None:
+            try:
+                self._fallback_mic_stream.stop()
+                self._fallback_mic_stream.close()
+            except Exception:
+                pass
+            self._fallback_mic_stream = None
         if self._mini is None:
             return
         try:
@@ -124,6 +267,11 @@ class ReachyMiniRobot(RobotInterface):
         self._mini = None
 
     def read_mic_16k(self) -> Optional[np.ndarray]:
+        if self._fallback_mic_stream is not None:
+            try:
+                return self._fallback_mic_q.get(timeout=0.05)
+            except queue.Empty:
+                return None
         if self._mini is None:
             return None
         samples = self._mini.media.get_audio_sample()
@@ -179,13 +327,6 @@ class DesktopFallbackRobot(RobotInterface):
     def connect(self) -> None:
         import sounddevice as sd
 
-        def _callback(indata, frames, time_info, status):  # noqa: ARG001
-            chunk = np.asarray(indata[:, 0], dtype=np.float32).copy()
-            try:
-                self._audio_q.put_nowait(chunk)
-            except queue.Full:
-                pass
-
         try:
             out_idx = sd.default.device[1]
             if out_idx is not None and int(out_idx) >= 0:
@@ -196,14 +337,11 @@ class DesktopFallbackRobot(RobotInterface):
         except Exception:
             self._out_rate = None
 
-        self._stream = sd.InputStream(
-            samplerate=self.sample_rate,
-            channels=1,
-            dtype="float32",
+        self._stream = _open_host_mic_stream(
+            self._audio_q,
+            sample_rate=self.sample_rate,
             blocksize=self.blocksize,
-            callback=_callback,
         )
-        self._stream.start()
         logger.info(
             "Desktop fallback audio started (mic=%d Hz, speaker=%s Hz).",
             self.sample_rate,
