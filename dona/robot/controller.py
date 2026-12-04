@@ -220,25 +220,10 @@ class ReachyMiniRobot(RobotInterface):
             return
 
         logger.warning(
-            "Reachy Mini microphone returned digital silence (known macOS XMOS XVF3800 issue #770/#820); rebooting XMOS chip..."
+            "Reachy Mini microphone returned digital silence (0.0); falling back to host microphone "
+            "without rebooting USB audio (preserves Reachy Mini Control volume control)."
         )
-        for fn_name in ("stop_recording", "stop_playing"):
-            try:
-                getattr(media, fn_name)()
-            except Exception:
-                pass
-        if _reboot_respeaker_xmos(wait_sec=4.0):
-            logger.info("Reachy Mini XMOS chip rebooted; restarting audio streams...")
-        media.start_recording()
-        media.start_playing()
-
-        if _sample_reachy_max_abs(media) < 1e-4:
-            logger.warning(
-                "Reachy Mini microphone is still silent (0.0) after XMOS reboot "
-                "(check Reachy mic FPC cable or macOS Sound Input); falling back to host microphone "
-                "while keeping Reachy motors & speaker active."
-            )
-            self._start_host_mic_fallback()
+        self._start_host_mic_fallback()
 
     def close(self) -> None:
         if self._fallback_mic_stream is not None:
