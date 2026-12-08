@@ -1,15 +1,55 @@
-"""PC-side IAQ & smoke detection from raw BME680 gas resistance and humidity."""
+"""PC-side IAQ & smoke detection from ENS160+AHT21 or raw BME680 sensor telemetry."""
 
 from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
 import time
+from typing import Optional
+
+_ENS_VALIDITY_LABELS: dict[int, str] = {
+    0: "normal",
+    1: "warm-up",
+    2: "initial_startup",
+    3: "invalid",
+}
+_UBA_AQI_SCORES: dict[int, float] = {
+    1: 95.0,
+    2: 78.0,
+    3: 55.0,
+    4: 32.0,
+    5: 12.0,
+}
+_TVOC_SEGMENTS: tuple[tuple[float, float, float, float], ...] = (
+    (0.0, 65.0, 100.0, 85.0),
+    (65.0, 220.0, 85.0, 65.0),
+    (220.0, 660.0, 65.0, 40.0),
+    (660.0, 2200.0, 40.0, 15.0),
+    (2200.0, 5000.0, 15.0, 0.0),
+)
+_ECO2_SEGMENTS: tuple[tuple[float, float, float, float], ...] = (
+    (400.0, 600.0, 100.0, 85.0),
+    (600.0, 1000.0, 85.0, 65.0),
+    (1000.0, 1500.0, 65.0, 40.0),
+    (1500.0, 2500.0, 40.0, 15.0),
+    (2500.0, 5000.0, 15.0, 0.0),
+)
+
+
+def _piecewise_score(value: float, segments: tuple[tuple[float, float, float, float], ...]) -> float:
+    """Linearly interpolate a 0..100 score across piecewise pollutant concentration bands."""
+    if value <= segments[0][0]:
+        return segments[0][2]
+    for lo, hi, s_lo, s_hi in segments:
+        if value <= hi:
+            ratio = (value - lo) / max(hi - lo, 1e-6)
+            return max(0.0, min(100.0, s_lo + ratio * (s_hi - s_lo)))
+    return max(0.0, min(100.0, segments[-1][3]))
 
 
 @dataclass
 class SensorReading:
-    """Single telemetry packet from Arduino Nano (BME680 + HLK-LD2410C)."""
+    """Single telemetry packet from Arduino Nano (ENS160+AHT21 or BME680 + HLK-LD2410C)."""
 
     temperature_c: float
     humidity_pct: float
@@ -17,6 +57,11 @@ class SensorReading:
     gas_resistance_ohm: float
     present: bool
     timestamp: float
+    sensor_type: str = "bme680"
+    aqi: Optional[int] = None
+    tvoc_ppb: Optional[int] = None
+    eco2_ppm: Optional[int] = None
+    ens_validity: Optional[int] = None
 
 
 @dataclass
@@ -28,6 +73,10 @@ class IAQAssessment:
     gas_baseline_ohm: float
     smoke_alert: bool
     is_calibrated: bool
+    tvoc_ppb: Optional[int] = None
+    eco2_ppm: Optional[int] = None
+    aqi_uba: Optional[int] = None
+    validity_label: Optional[str] = None
 
 
 class BME680IAQProcessor:
@@ -54,6 +103,7 @@ class BME680IAQProcessor:
 
         self._warmup_buffer: list[float] = []
         self._recent_gas: deque[float] = deque(maxlen=15)
+        self._recent_tvoc: deque[float] = deque(maxlen=15)
         self._baseline_samples: int = 0
         self.gas_baseline: float = 0.0
         self._hum_weighting: float = 0.25
@@ -62,8 +112,57 @@ class BME680IAQProcessor:
     def is_calibrated(self) -> bool:
         return len(self._warmup_buffer) >= self.warmup_samples and self.gas_baseline > 0
 
+    def _update_ens160(self, reading: SensorReading) -> IAQAssessment:
+        tvoc = max(0, int(reading.tvoc_ppb or 0))
+        eco2 = max(400, int(reading.eco2_ppm if reading.eco2_ppm is not None else 400))
+        aqi = int(reading.aqi) if reading.aqi is not None else None
+        v_code = reading.ens_validity
+        v_label = _ENS_VALIDITY_LABELS.get(v_code, "normal") if v_code is not None else "normal"
+
+        if v_code == 3 or (v_code in (1, 2) and tvoc <= 0 and eco2 <= 400 and not aqi):
+            return IAQAssessment(
+                iaq_score=75.0,
+                label="calibrating",
+                gas_baseline_ohm=0.0,
+                smoke_alert=False,
+                is_calibrated=False,
+                tvoc_ppb=tvoc,
+                eco2_ppm=eco2,
+                aqi_uba=aqi,
+                validity_label=v_label,
+            )
+
+        tvoc_score = _piecewise_score(float(tvoc), _TVOC_SEGMENTS)
+        eco2_score = _piecewise_score(float(eco2), _ECO2_SEGMENTS)
+        if aqi in _UBA_AQI_SCORES:
+            iaq_score = round(0.50 * tvoc_score + 0.30 * eco2_score + 0.20 * _UBA_AQI_SCORES[aqi], 1)
+        else:
+            iaq_score = round(0.62 * tvoc_score + 0.38 * eco2_score, 1)
+
+        self._recent_tvoc.append(float(tvoc))
+        smoke_alert = (tvoc >= 1200) or (
+            len(self._recent_tvoc) >= 4
+            and (tvoc - min(self._recent_tvoc)) >= 500
+            and tvoc >= 750
+        )
+        is_calibrated = (v_code in (None, 0)) or smoke_alert
+        label = self._classify(iaq_score, smoke_alert)
+        return IAQAssessment(
+            iaq_score=iaq_score,
+            label=label,
+            gas_baseline_ohm=0.0,
+            smoke_alert=smoke_alert,
+            is_calibrated=is_calibrated,
+            tvoc_ppb=tvoc,
+            eco2_ppm=eco2,
+            aqi_uba=aqi,
+            validity_label=v_label,
+        )
+
     def update(self, reading: SensorReading) -> IAQAssessment:
         """Ingest a new SensorReading and return updated IAQAssessment."""
+        if reading.sensor_type == "ens160_aht21" or reading.tvoc_ppb is not None:
+            return self._update_ens160(reading)
         gas = max(float(reading.gas_resistance_ohm), 1.0)
         hum = float(reading.humidity_pct)
 
@@ -141,10 +240,16 @@ class BME680IAQProcessor:
 def make_reading(
     temperature_c: float,
     humidity_pct: float,
-    pressure_hpa: float,
-    gas_resistance_ohm: float,
+    pressure_hpa: float = 1013.2,
+    gas_resistance_ohm: float = 185_000.0,
     present: bool = True,
     timestamp: float | None = None,
+    *,
+    sensor_type: str = "bme680",
+    aqi: Optional[int] = None,
+    tvoc_ppb: Optional[int] = None,
+    eco2_ppm: Optional[int] = None,
+    ens_validity: Optional[int] = None,
 ) -> SensorReading:
     """Convenience factory for tests and mock sensors."""
     return SensorReading(
@@ -154,4 +259,12 @@ def make_reading(
         gas_resistance_ohm=gas_resistance_ohm,
         present=present,
         timestamp=time.time() if timestamp is None else timestamp,
+        sensor_type=sensor_type,
+        aqi=aqi,
+        tvoc_ppb=tvoc_ppb,
+        eco2_ppm=eco2_ppm,
+        ens_validity=ens_validity,
     )
+
+
+IAQProcessor = BME680IAQProcessor

@@ -239,13 +239,13 @@
       </div>
 
       <div class="card">
-        <div class="card-title">Pressure</div>
+        <div class="card-title" id="title-card3">Pressure</div>
         <div class="metric-val" id="val-pres">-- hPa</div>
         <div class="metric-sub" id="sub-age">Waiting for Arduino…</div>
       </div>
 
       <div class="card">
-        <div class="card-title">Gas Resistance</div>
+        <div class="card-title" id="title-card4">Gas Resistance</div>
         <div class="metric-val" id="val-gas">-- kΩ</div>
         <div class="metric-sub" id="sub-baseline">Baseline: --</div>
       </div>
@@ -300,7 +300,7 @@
               <svg id="svg-hum" viewBox="0 0 360 105" preserveAspectRatio="none"></svg>
             </div>
             <div class="chart-box">
-              <div class="card-title">Gas Resistance (kΩ) <span id="chart-gas-now">--</span></div>
+              <div class="card-title"><span id="chart-gas-title">Gas Resistance (kΩ)</span> <span id="chart-gas-now">--</span></div>
               <svg id="svg-gas" viewBox="0 0 360 105" preserveAspectRatio="none"></svg>
             </div>
           </div>
@@ -684,10 +684,11 @@
       document.getElementById("pill-os").textContent = `OS: ${d.system.os}`;
       document.getElementById("pill-llm").textContent = `LLM: ${d.system.llm_backend} (${d.system.llm_model})`;
       document.getElementById("pill-tts").textContent = `TTS: ${aud.tts_backend || "-"} (${aud.tts_voice || "-"})`;
-      document.getElementById("pill-sensor").textContent = sim.active ? "Sensors: SIMULATED" : `Sensors: ${d.system.sensor_mode}`;
-
       const s = d.sensor;
       const th = d.thresholds;
+      document.getElementById("pill-sensor").textContent = sim.active
+        ? "Sensors: SIMULATED"
+        : (s.sensor_type === "ens160_aht21" ? "Sensors: ENS160+AHT21" : `Sensors: ${d.system.sensor_mode}`);
       if (s.connected) {
         document.getElementById("val-temp").textContent = `${s.temperature_c.toFixed(1)} °C`;
         document.getElementById("sub-temp").textContent = `Range: ${th.temp_low_c}–${th.temp_high_c} °C`;
@@ -711,12 +712,22 @@
           hBadge.textContent = "OK";
         }
 
-        document.getElementById("val-pres").textContent = `${s.pressure_hpa.toFixed(0)} hPa`;
-        document.getElementById("sub-age").textContent = `Updated ${s.age_sec}s ago`;
-        document.getElementById("val-gas").textContent = `${(s.gas_resistance_ohm / 1000).toFixed(1)} kΩ`;
-        document.getElementById("sub-baseline").textContent = d.iaq.gas_baseline_ohm
-          ? `Baseline: ${(d.iaq.gas_baseline_ohm / 1000).toFixed(1)} kΩ`
-          : "Baseline: calibrating…";
+        const isEns = s.sensor_type === "ens160_aht21";
+        document.getElementById("title-card3").textContent = isEns ? "eCO2" : "Pressure";
+        document.getElementById("title-card4").textContent = isEns ? "TVOC" : "Gas Resistance";
+        if (isEns) {
+          document.getElementById("val-pres").textContent = s.eco2_ppm !== null && s.eco2_ppm !== undefined ? `${s.eco2_ppm} ppm` : "-- ppm";
+          document.getElementById("sub-age").textContent = `Updated ${s.age_sec}s ago`;
+          document.getElementById("val-gas").textContent = s.tvoc_ppb !== null && s.tvoc_ppb !== undefined ? `${s.tvoc_ppb} ppb` : "-- ppb";
+          document.getElementById("sub-baseline").textContent = `UBA AQI: ${s.aqi ?? "--"}/5 · ${d.iaq.validity_label || "ok"}`;
+        } else {
+          document.getElementById("val-pres").textContent = `${s.pressure_hpa.toFixed(0)} hPa`;
+          document.getElementById("sub-age").textContent = `Updated ${s.age_sec}s ago`;
+          document.getElementById("val-gas").textContent = `${(s.gas_resistance_ohm / 1000).toFixed(1)} kΩ`;
+          document.getElementById("sub-baseline").textContent = d.iaq.gas_baseline_ohm
+            ? `Baseline: ${(d.iaq.gas_baseline_ohm / 1000).toFixed(1)} kΩ`
+            : "Baseline: calibrating…";
+        }
       } else {
         document.getElementById("sub-age").textContent = s.last_error || "Waiting for Arduino…";
       }
@@ -775,8 +786,12 @@
         iaqBadge.textContent = iaq.label;
         iaqBadge.className = iaq.smoke_alert || iaq.iaq_score < 35
           ? "badge badge-danger" : (iaq.iaq_score < th.iaq_warn_threshold ? "badge badge-warn" : "badge badge-ok");
+        const vLabel = iaq.validity_label;
         document.getElementById("sub-smoke").textContent = iaq.smoke_alert
-          ? "SMOKE / VOC SPIKE DETECTED!" : (iaq.is_calibrated ? "Air clean & calibrated" : "Calibrating baseline…");
+          ? "SMOKE / VOC SPIKE DETECTED!"
+          : (vLabel && vLabel !== "normal"
+            ? `ENS160 ${vLabel.replace("_", " ")}…`
+            : (iaq.is_calibrated ? "Air clean & calibrated" : "Calibrating baseline…"));
       }
       if (d.weather) {
         document.getElementById("val-weather").textContent = `${d.weather.temperature_c} °C`;
@@ -788,15 +803,21 @@
       const iaqHist = d.history.map(p => p.iaq);
       const tempHist = d.history.map(p => p.t);
       const humHist = d.history.map(p => p.h);
-      const gasHist = d.history.map(p => p.gas !== null && p.gas !== undefined ? p.gas / 1000 : null);
+      const isEnsHist = d.history.length > 0 && d.history[d.history.length - 1].tvoc !== null && d.history[d.history.length - 1].tvoc !== undefined;
+      document.getElementById("chart-gas-title").textContent = isEnsHist ? "TVOC (ppb)" : "Gas Resistance (kΩ)";
+      const gasHist = isEnsHist
+        ? d.history.map(p => p.tvoc)
+        : d.history.map(p => p.gas !== null && p.gas !== undefined ? p.gas / 1000 : null);
       document.getElementById("chart-iaq-now").textContent = iaqHist.length ? `${iaqHist[iaqHist.length - 1]}` : "--";
       document.getElementById("chart-temp-now").textContent = tempHist.length ? `${tempHist[tempHist.length - 1]} °C` : "--";
       document.getElementById("chart-hum-now").textContent = humHist.length ? `${humHist[humHist.length - 1]} %` : "--";
-      document.getElementById("chart-gas-now").textContent = gasHist.length ? `${gasHist[gasHist.length - 1]?.toFixed(1)} kΩ` : "--";
+      document.getElementById("chart-gas-now").textContent = gasHist.length
+        ? (isEnsHist ? `${gasHist[gasHist.length - 1]} ppb` : `${gasHist[gasHist.length - 1]?.toFixed(1)} kΩ`)
+        : "--";
       renderSparkline("svg-iaq", iaqHist, 0, 100, "#1E7E52");
       renderSparkline("svg-temp", tempHist, 12, 42, "#5C0A24");
       renderSparkline("svg-hum", humHist, 15, 85, "#0B6E99");
-      renderSparkline("svg-gas", gasHist, 20, 250, "#B26A00");
+      renderSparkline("svg-gas", gasHist, isEnsHist ? 0 : 20, isEnsHist ? Math.max(1500, ...gasHist.filter(v => v !== null)) : 250, "#B26A00");
 
       // Brain, Wake & Schedule
       const moodBadge = document.getElementById("badge-mood");

@@ -207,7 +207,7 @@ class DonaStateMachine:
                     target_mood=mood,
                     escalation_level=lvl,
                     prompt_hint=(
-                        "URGENT: The BME680 gas sensor just detected a sudden smoke or VOC spike! "
+                        "URGENT: The air quality gas sensor just detected a sudden smoke or VOC spike! "
                         "React like an overprotective mom catching someone smoking or leaving something burning. "
                         "Demand they open a window immediately."
                     ),

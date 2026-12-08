@@ -69,6 +69,9 @@ class TelemetryHub:
                     "h": round(reading.humidity_pct, 2),
                     "p": round(reading.pressure_hpa, 2),
                     "gas": round(reading.gas_resistance_ohm, 1),
+                    "tvoc": reading.tvoc_ppb,
+                    "eco2": reading.eco2_ppm,
+                    "aqi": reading.aqi,
                     "iaq": round(iaq.iaq_score, 1) if iaq is not None else None,
                     "present": bool(reading.present),
                 }
@@ -158,10 +161,15 @@ class TelemetryHub:
             sensor_dict = {
                 "connected": True,
                 "is_mock": isinstance(sensors, MockSensorBridge),
+                "sensor_type": reading.sensor_type,
                 "temperature_c": round(reading.temperature_c, 2),
                 "humidity_pct": round(reading.humidity_pct, 2),
                 "pressure_hpa": round(reading.pressure_hpa, 2),
                 "gas_resistance_ohm": round(reading.gas_resistance_ohm, 1),
+                "aqi": reading.aqi,
+                "tvoc_ppb": reading.tvoc_ppb,
+                "eco2_ppm": reading.eco2_ppm,
+                "ens_validity": reading.ens_validity,
                 "present": bool(reading.present),
                 "age_sec": round(max(0.0, time.time() - reading.timestamp), 1),
                 "last_error": last_err,
@@ -170,10 +178,15 @@ class TelemetryHub:
             sensor_dict = {
                 "connected": False,
                 "is_mock": isinstance(sensors, MockSensorBridge),
+                "sensor_type": None,
                 "temperature_c": None,
                 "humidity_pct": None,
                 "pressure_hpa": None,
                 "gas_resistance_ohm": None,
+                "aqi": None,
+                "tvoc_ppb": None,
+                "eco2_ppm": None,
+                "ens_validity": None,
                 "present": sensors.get_latest_present(),
                 "age_sec": None,
                 "last_error": last_err,
@@ -187,6 +200,10 @@ class TelemetryHub:
                 "gas_baseline_ohm": iaq.gas_baseline_ohm,
                 "smoke_alert": iaq.smoke_alert,
                 "is_calibrated": iaq.is_calibrated,
+                "tvoc_ppb": iaq.tvoc_ppb,
+                "eco2_ppm": iaq.eco2_ppm,
+                "aqi_uba": iaq.aqi_uba,
+                "validity_label": iaq.validity_label,
             }
         else:
             iaq_dict = {
@@ -195,6 +212,10 @@ class TelemetryHub:
                 "gas_baseline_ohm": None,
                 "smoke_alert": False,
                 "is_calibrated": False,
+                "tvoc_ppb": None,
+                "eco2_ppm": None,
+                "aqi_uba": None,
+                "validity_label": None,
             }
 
         weather_dict: Optional[dict[str, Any]] = None
