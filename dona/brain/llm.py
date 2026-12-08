@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import logging
 import platform
@@ -9,6 +10,8 @@ import re
 import sys
 from abc import ABC, abstractmethod
 from typing import Callable, Iterable, Iterator, Optional
+
+from dona.mlx_worker import run_in_mlx_thread, stream_in_mlx_thread
 
 logger = logging.getLogger(__name__)
 
@@ -240,17 +243,20 @@ class MLXLocalLLM(LLMBackend):
         self._model = None
         self._tokenizer = None
 
-    def _ensure_loaded(self) -> None:
+    def _ensure_loaded_on_mlx_thread(self) -> None:
         if self._model is None:
             from mlx_lm import load
 
             logger.info("Loading MLX LLM (%s)...", self.model_repo)
             self._model, self._tokenizer = load(self.model_repo)
 
-    def warmup(self) -> None:
-        self._ensure_loaded()
+    def _ensure_loaded(self) -> None:
+        run_in_mlx_thread(self._ensure_loaded_on_mlx_thread)
+
+    def _warmup_impl(self) -> None:
+        self._ensure_loaded_on_mlx_thread()
         list(
-            self.stream_tokens(
+            self._stream_tokens_impl(
                 [
                     {"role": "system", "content": "Reply with OK."},
                     {"role": "user", "content": "Hi"},
@@ -258,6 +264,9 @@ class MLXLocalLLM(LLMBackend):
             )
         )
         logger.info("MLX LLM warmed up (%s).", self.model_repo)
+
+    def warmup(self) -> None:
+        run_in_mlx_thread(self._warmup_impl)
 
     def _format_prompt(self, messages: list[dict[str, str]]) -> str:
         assert self._tokenizer is not None
@@ -277,11 +286,11 @@ class MLXLocalLLM(LLMBackend):
                 tokenize=False,
             )
 
-    def stream_tokens(self, messages: list[dict[str, str]]) -> Iterator[str]:
+    def _stream_tokens_impl(self, messages: list[dict[str, str]]) -> Iterator[str]:
         from mlx_lm import stream_generate
         from mlx_lm.sample_utils import make_logits_processors, make_sampler
 
-        self._ensure_loaded()
+        self._ensure_loaded_on_mlx_thread()
         prompt = self._format_prompt(messages)
         sampler = make_sampler(temp=self.temperature, top_p=0.85)
         logits_processors = make_logits_processors(
@@ -298,6 +307,9 @@ class MLXLocalLLM(LLMBackend):
         ):
             if resp.text:
                 yield resp.text
+
+    def stream_tokens(self, messages: list[dict[str, str]]) -> Iterator[str]:
+        yield from stream_in_mlx_thread(self._stream_tokens_impl, messages)
 
 
 class OpenAICompatLLM(LLMBackend):
@@ -369,12 +381,7 @@ def build_llm_backend(
     if selected == "auto":
         is_apple_silicon = sys.platform == "darwin" and platform.machine() == "arm64"
         if is_apple_silicon:
-            try:
-                import mlx_lm  # noqa: F401
-
-                selected = "mlx"
-            except ImportError:
-                selected = "openai_compat"
+            selected = "mlx" if importlib.util.find_spec("mlx_lm") is not None else "openai_compat"
         else:
             selected = "openai_compat"
 

@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+import importlib.util
 import logging
 import platform
 import sys
 import numpy as np
+
+from dona.mlx_worker import run_in_mlx_thread
 
 logger = logging.getLogger(__name__)
 
@@ -34,15 +37,18 @@ class MLXWhisperSTT(STTEngine):
         self.model_repo = model_repo
         self.language = language
 
-    def warmup(self) -> None:
+    def _warmup_impl(self) -> None:
         silence = np.zeros(8000, dtype=np.float32)
         try:
-            self.transcribe(silence)
+            self._transcribe_impl(silence)
             logger.info("MLX Whisper warmed up (%s).", self.model_repo)
         except Exception as exc:
             logger.warning("MLX Whisper warmup failed: %s", exc)
 
-    def transcribe(self, audio_16k: np.ndarray) -> str:
+    def warmup(self) -> None:
+        run_in_mlx_thread(self._warmup_impl)
+
+    def _transcribe_impl(self, audio_16k: np.ndarray) -> str:
         import mlx_whisper
 
         audio = np.asarray(audio_16k, dtype=np.float32)
@@ -55,6 +61,9 @@ class MLXWhisperSTT(STTEngine):
             condition_on_previous_text=False,
         )
         return str(result.get("text", "")).strip()
+
+    def transcribe(self, audio_16k: np.ndarray) -> str:
+        return run_in_mlx_thread(self._transcribe_impl, audio_16k)
 
 
 class FasterWhisperSTT(STTEngine):
@@ -111,12 +120,7 @@ def build_stt_engine(
     if selected == "auto":
         is_apple_silicon = sys.platform == "darwin" and platform.machine() == "arm64"
         if is_apple_silicon:
-            try:
-                import mlx_whisper  # noqa: F401
-
-                selected = "mlx"
-            except ImportError:
-                selected = "faster_whisper"
+            selected = "mlx" if importlib.util.find_spec("mlx_whisper") is not None else "faster_whisper"
         else:
             selected = "faster_whisper"
 

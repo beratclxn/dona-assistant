@@ -654,10 +654,16 @@ class DonaRuntime:
                 token_stats["count"] += 1
                 yield tok
 
+        max_sentences = max(1, int(getattr(self.config, "llm_max_sentences", 2)))
+
         def _producer() -> None:
+            emitted = 0
             try:
                 for sentence in parse_mood_and_stream_sentences(_counted_tokens(), on_mood=_on_mood):
                     loop.call_soon_threadsafe(sentence_q.put_nowait, sentence)
+                    emitted += 1
+                    if emitted >= max_sentences:
+                        break
             except Exception as exc:
                 logger.error("LLM streaming error: %s", exc)
                 self.hub.add_event("llm", f"Streaming error: {exc}", level="danger")
@@ -670,7 +676,6 @@ class DonaRuntime:
         tts_total_ms = 0.0
 
         self.vad.set_speaking(True)
-        max_sentences = max(1, int(getattr(self.config, "llm_max_sentences", 2)))
         try:
             while True:
                 sentence = await sentence_q.get()

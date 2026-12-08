@@ -496,6 +496,102 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         self.assertNotIn("Wake Up Motors", html)
         self.assertIn("Diagnostics &amp; Export", html)
 
+    def test_mlx_worker_single_thread_and_streaming(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+
+        from dona.mlx_worker import is_mlx_thread, run_in_mlx_thread, stream_in_mlx_thread
+
+        self.assertFalse(is_mlx_thread())
+
+        def _check_worker() -> tuple[int, bool]:
+            # Re-entrant run_in_mlx_thread must also succeed without deadlock
+            nested = run_in_mlx_thread(lambda: (threading.get_ident(), is_mlx_thread()))
+            return nested
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(lambda _: run_in_mlx_thread(_check_worker), range(8)))
+
+        worker_ids = {tid for tid, inside in results}
+        self.assertEqual(len(worker_ids), 1)
+        self.assertTrue(all(inside for _, inside in results))
+        self.assertNotIn(threading.get_ident(), worker_ids)
+        worker_id = next(iter(worker_ids))
+
+        # Stream across caller threads & test early break cleanup + re-entrancy
+        closed = False
+
+        def _gen(n: int):
+            nonlocal closed
+            try:
+                for i in range(n):
+                    self.assertEqual(threading.get_ident(), worker_id)
+                    yield i
+            finally:
+                closed = True
+
+        collected: list[int] = []
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            def _consume_partial() -> list[int]:
+                out = []
+                for x in stream_in_mlx_thread(_gen, 10):
+                    out.append(x)
+                    if x == 2:
+                        break
+                return out
+
+            collected = pool.submit(_consume_partial).result()
+
+        self.assertEqual(collected, [0, 1, 2])
+        self.assertTrue(closed)
+
+        # Re-entrant stream inside run_in_mlx_thread
+        reentrant_items = run_in_mlx_thread(lambda: list(stream_in_mlx_thread(_gen, 3)))
+        self.assertEqual(reentrant_items, [0, 1, 2])
+
+        # Exception propagation
+        def _boom_fn() -> None:
+            raise ValueError("worker-boom")
+
+        with self.assertRaises(ValueError):
+            run_in_mlx_thread(_boom_fn)
+
+        def _boom_gen():
+            yield "ok"
+            raise RuntimeError("stream-boom")
+
+        it = stream_in_mlx_thread(_boom_gen)
+        self.assertEqual(next(it), "ok")
+        with self.assertRaises(RuntimeError):
+            next(it)
+
+    def test_mlx_cross_thread_gpu_stream_eval(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        from dona.mlx_worker import run_in_mlx_thread
+
+        def _try_make_array():
+            try:
+                import mlx.core as mx
+            except ImportError:
+                return None
+            return mx.zeros((4, 4)) + 1.0
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            arr = pool.submit(run_in_mlx_thread, _try_make_array).result()
+            if arr is None:
+                self.skipTest("mlx not available on this platform")
+
+            def _eval_array(x):
+                import mlx.core as mx
+
+                mx.eval(x)
+                return float(x[0, 0].item())
+
+            val = pool.submit(run_in_mlx_thread, _eval_array, arr).result()
+
+        self.assertEqual(val, 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()

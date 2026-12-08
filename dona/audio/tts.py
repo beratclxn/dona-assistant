@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import subprocess
 import sys
@@ -12,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+
+from dona.mlx_worker import run_in_mlx_thread
 
 logger = logging.getLogger(__name__)
 
@@ -124,31 +127,37 @@ class KokoroMLXTTS(TTSEngine):
         self.voice = voice
         self._model = None
 
-    def _ensure_loaded(self) -> None:
+    def _ensure_loaded_on_mlx_thread(self) -> None:
         if self._model is None:
             from mlx_audio.tts.utils import load_model
 
             logger.info("Loading Kokoro MLX model (%s)...", self.model_repo)
             self._model = load_model(self.model_repo)
 
-    def warmup(self) -> None:
-        self._ensure_loaded()
-        _ = self.synthesize("Hello honey.", mood="calm")
+    def _ensure_loaded(self) -> None:
+        run_in_mlx_thread(self._ensure_loaded_on_mlx_thread)
+
+    def _warmup_impl(self) -> None:
+        self._ensure_loaded_on_mlx_thread()
+        _ = self._synthesize_impl("Hello honey.", mood="calm")
         logger.info("Kokoro MLX TTS ready (voice=%s).", self.voice)
 
-    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+    def warmup(self) -> None:
+        run_in_mlx_thread(self._warmup_impl)
+
+    def _synthesize_impl(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
         clean = text.strip()
         if not clean:
             return np.empty(0, dtype=np.float32), 24000
 
-        self._ensure_loaded()
+        self._ensure_loaded_on_mlx_thread()
         speed = speed_for_mood(mood)
         lang_code = _kokoro_lang_code(self.voice)
         chunks: list[np.ndarray] = []
         sample_rate = 24000
 
         for result in self._model.generate(clean, voice=self.voice, speed=speed, lang_code=lang_code):
-            audio = np.asarray(result.audio, dtype=np.float32).reshape(-1)
+            audio = np.array(result.audio, dtype=np.float32, copy=True).reshape(-1)
             if len(audio) > 0:
                 chunks.append(audio)
             if getattr(result, "sample_rate", None):
@@ -157,6 +166,9 @@ class KokoroMLXTTS(TTSEngine):
         if not chunks:
             return np.empty(0, dtype=np.float32), sample_rate
         return np.concatenate(chunks), sample_rate
+
+    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+        return run_in_mlx_thread(self._synthesize_impl, text, mood)
 
 
 def _resolve_kokoro_onnx_paths(
@@ -323,14 +335,11 @@ def build_tts_engine(backend: str, model_repo: str, voice: str) -> TTSEngine:
     import platform
 
     if sys.platform == "darwin" and platform.machine() == "arm64":
-        try:
-            import mlx_audio  # noqa: F401
-
+        if importlib.util.find_spec("mlx_audio") is not None:
             kokoro_repo = model_repo if "kokoro" in model_repo.lower() else "mlx-community/Kokoro-82M-bf16"
             return KokoroMLXTTS(model_repo=kokoro_repo, voice=voice)
-        except ImportError:
-            logger.warning("mlx-audio not installed; falling back to Underdog-Woof TTS.")
-            return WoofTTS()
+        logger.warning("mlx-audio not installed; falling back to Underdog-Woof TTS.")
+        return WoofTTS()
 
     m_path, v_path = _resolve_kokoro_onnx_paths()
     if m_path.exists() and v_path.exists():
