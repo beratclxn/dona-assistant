@@ -12,9 +12,10 @@ from starlette.testclient import TestClient
 
 from dona.audio.fillers import FILLER_SCRIPTS
 from dona.audio.stt import FasterWhisperSTT, MLXWhisperSTT, build_stt_engine
-from dona.audio.tts import KokoroOnnxTTS, MacOSSayTTS, WindowsSAPITTS, WoofTTS, build_tts_engine
+from dona.audio.tts import KokoroMLXTTS, KokoroOnnxTTS, MacOSSayTTS, WindowsSAPITTS, WoofTTS, _kokoro_lang_code, build_tts_engine
 from dona.audio.wakeword import WakeWordGate
 from dona.brain.llm import MLXLocalLLM, OpenAICompatLLM, build_llm_backend
+from dona.brain.persona import DONA_CORE_PROMPT
 from dona.brain.state import DonaStateMachine
 from dona.config import DonaConfig
 from dona.main import DonaReachyApp, DonaRuntime, _pick_free_port
@@ -114,13 +115,20 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         self.assertIsInstance(build_stt_engine("faster_whisper", "large-v3-turbo", "en"), FasterWhisperSTT)
 
         self.assertIsInstance(build_tts_engine("woof", "LoyalAI/Underdog-Woof", "juno"), WoofTTS)
-        self.assertIsInstance(build_tts_engine("auto", "LoyalAI/Underdog-Woof", "mira"), WoofTTS)
+        self.assertEqual(_kokoro_lang_code("bf_isabella"), "b")
+        self.assertEqual(_kokoro_lang_code("af_heart"), "a")
+        auto_tts = build_tts_engine("auto", "mlx-community/Kokoro-82M-bf16", "bf_isabella")
+        self.assertIsInstance(auto_tts, (KokoroMLXTTS, KokoroOnnxTTS, WoofTTS))
+        if isinstance(auto_tts, KokoroMLXTTS):
+            self.assertEqual(auto_tts.voice, "bf_isabella")
         self.assertIsInstance(build_tts_engine("macos_say", "x", "af_heart"), MacOSSayTTS)
         self.assertIsInstance(build_tts_engine("windows_sapi", "x", "af_heart"), WindowsSAPITTS)
         self.assertIsInstance(
             build_tts_engine("kokoro_onnx", "x", "af_heart"),
             (KokoroOnnxTTS, WindowsSAPITTS, MacOSSayTTS),
         )
+        self.assertIn("CANNOT turn on or adjust ventilation", DONA_CORE_PROMPT)
+        self.assertIn("CANNOT count people", DONA_CORE_PROMPT)
 
         self.assertIsInstance(
             build_llm_backend("openai_compat", "mlx-m", "http://127.0.0.1:11434/v1", "k", "qwen3:8b", 100, 0.7),
@@ -192,12 +200,12 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         mgr.start("room_colder", state=runtime.state, now_mono=100.0)
         sim_r, _ = mgr.get_effective(real_r, real_iaq, now_mono=112.0)
         assert sim_r is not None
-        self.assertLess(sim_r.temperature_c, 19.0)
+        self.assertLess(sim_r.temperature_c, 14.0)
 
         mgr.start("room_hotter", state=runtime.state, now_mono=200.0)
         hot_r, _ = mgr.get_effective(real_r, real_iaq, now_mono=212.0)
         assert hot_r is not None
-        self.assertGreater(hot_r.temperature_c, 26.5)
+        self.assertGreater(hot_r.temperature_c, 40.0)
 
         mgr.start("smoking_curiosity", state=runtime.state, now_mono=300.0)
         smoke_r, smoke_iaq = mgr.get_effective(real_r, real_iaq, now_mono=308.0)

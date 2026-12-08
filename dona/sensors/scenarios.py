@@ -28,13 +28,13 @@ SCENARIO_CATALOG: list[ScenarioSpec] = [
     ScenarioSpec(
         id="room_colder",
         name="Room Gets Colder",
-        description="Temperature drops from 22.5 C to 16.0 C so Dona worries you'll catch a cold.",
+        description="Temperature drops from 22.5 C to 12.0 C (< 14 C) so Dona worries you'll catch a cold.",
         duration_sec=30.0,
     ),
     ScenarioSpec(
         id="room_hotter",
         name="Room Gets Hotter",
-        description="Temperature climbs from 22.5 C to 30.5 C so Dona tells you to cool down.",
+        description="Temperature climbs from 22.5 C to 42.5 C (> 40 C) so Dona tells you to cool down.",
         duration_sec=30.0,
     ),
     ScenarioSpec(
@@ -46,7 +46,7 @@ SCENARIO_CATALOG: list[ScenarioSpec] = [
     ScenarioSpec(
         id="stale_air",
         name="Gradual Stuffy Room",
-        description="Air quality degrades to poor and humidity climbs to 71% without a smoke spike.",
+        description="Air quality degrades below 35 and humidity climbs to 84% without a smoke spike.",
         duration_sec=30.0,
     ),
     ScenarioSpec(
@@ -77,6 +77,8 @@ class ScenarioManager:
         self._started_mono: float = 0.0
         self._iaq_proc: Optional[BME680IAQProcessor] = None
         self._saved_empty_sec: Optional[float] = None
+        self._saved_persist_sec: Optional[float] = None
+        self._saved_global_cooldown_sec: Optional[float] = None
         self._state_ref: Optional["DonaStateMachine"] = None
         self._last_step_mono: float = -1.0
         self._cached_reading: Optional[SensorReading] = None
@@ -115,9 +117,15 @@ class ScenarioManager:
             self._cached_iaq = None
 
             if state is not None:
-                # Reset cooldowns so Dona reacts promptly during the demo
+                # Reset cooldowns & shorten debounce temporarily so Dona reacts promptly during the demo
                 for key in ("temperature", "humidity", "smoke", "air_quality", "empty_room", "punctuality"):
                     state.last_triggered.pop(key, None)
+                state.last_any_alert_monotonic = None
+                state.condition_since.clear()
+                self._saved_persist_sec = state.config.alert_persist_sec
+                self._saved_global_cooldown_sec = state.config.global_alert_cooldown_sec
+                state.config.alert_persist_sec = 2.0
+                state.config.global_alert_cooldown_sec = 5.0
 
                 if spec.id == "empty_room":
                     self._saved_empty_sec = state.config.empty_room_callout_sec
@@ -145,10 +153,19 @@ class ScenarioManager:
     def _cleanup_state_locked(self, state: Optional["DonaStateMachine"]) -> None:
         if state is None:
             self._saved_empty_sec = None
+            self._saved_persist_sec = None
+            self._saved_global_cooldown_sec = None
             return
         if self._saved_empty_sec is not None:
             state.config.empty_room_callout_sec = self._saved_empty_sec
             self._saved_empty_sec = None
+        if self._saved_persist_sec is not None:
+            state.config.alert_persist_sec = self._saved_persist_sec
+            self._saved_persist_sec = None
+        if self._saved_global_cooldown_sec is not None:
+            state.config.global_alert_cooldown_sec = self._saved_global_cooldown_sec
+            self._saved_global_cooldown_sec = None
+        state.condition_since.clear()
         state.schedule = [item for item in state.schedule if not item.title.endswith(_SIM_SCHEDULE_TAG)]
 
     def _synthesize_reading_locked(self, spec: ScenarioSpec, elapsed: float) -> SensorReading:
@@ -163,10 +180,10 @@ class ScenarioManager:
         present = True
 
         if spec.id == "room_colder":
-            temp = 22.5 - 6.5 * alpha  # -> 16.0 C
+            temp = 22.5 - 10.5 * alpha  # -> 12.0 C (< 14 C)
             hum = 43.0 + 5.0 * alpha
         elif spec.id == "room_hotter":
-            temp = 22.5 + 8.0 * alpha  # -> 30.5 C
+            temp = 22.5 + 20.0 * alpha  # -> 42.5 C (> 40 C)
             hum = 43.0 - 6.0 * alpha
         elif spec.id == "smoking_curiosity":
             if elapsed < 1.5:
@@ -177,8 +194,8 @@ class ScenarioManager:
             temp = 22.5 + 0.6 * alpha
         elif spec.id == "stale_air":
             slow_alpha = max(0.0, min(1.0, elapsed / 18.0))
-            gas = 190_000.0 - 95_000.0 * slow_alpha  # -> 95,000 Ohm (poor IAQ without tripping sudden smoke plunge)
-            hum = 43.0 + 31.0 * slow_alpha  # -> 74% RH
+            gas = 190_000.0 - 145_000.0 * slow_alpha  # -> 45,000 Ohm (poor IAQ < 35 without tripping sudden smoke plunge)
+            hum = 43.0 + 41.0 * slow_alpha  # -> 84% RH (> 80%)
         elif spec.id == "empty_room":
             present = False
 

@@ -23,11 +23,11 @@ echo.
 set /p MODE="Enter choice [1-4] (default 2): "
 if "%MODE%"=="" set "MODE=2"
 
-set "ARGS=--no-robot --mock-sensors --demo-fast"
-if "%MODE%"=="1" set "ARGS=--no-robot --demo-fast"
-if "%MODE%"=="2" set "ARGS=--no-robot --mock-sensors --demo-fast"
-if "%MODE%"=="3" set "ARGS=--ui-only --mock-sensors --demo-fast"
-if "%MODE%"=="4" set "ARGS=--demo-fast"
+set "ARGS=--no-robot --mock-sensors"
+if "%MODE%"=="1" set "ARGS=--no-robot"
+if "%MODE%"=="2" set "ARGS=--no-robot --mock-sensors"
+if "%MODE%"=="3" set "ARGS=--ui-only --mock-sensors"
+if "%MODE%"=="4" set "ARGS="
 
 echo.
 echo Starting Dona (%ARGS%) ...

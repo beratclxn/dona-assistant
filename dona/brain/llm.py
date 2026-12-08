@@ -201,6 +201,10 @@ class LLMBackend(ABC):
         if len(self.history) > max_msgs:
             self.history = self.history[-max_msgs:]
 
+    def record_proactive(self, assistant_text: str) -> None:
+        """Store a proactive sensor/schedule alert so follow-up replies stay coherent."""
+        self.record_turn("[Proactive sensor/schedule alert triggered]", assistant_text)
+
     def build_messages(self, system_prompt: str, user_prompt: str) -> list[dict[str, str]]:
         return [{"role": "system", "content": system_prompt}, *self.history, {"role": "user", "content": user_prompt}]
 
@@ -268,17 +272,22 @@ class MLXLocalLLM(LLMBackend):
 
     def stream_tokens(self, messages: list[dict[str, str]]) -> Iterator[str]:
         from mlx_lm import stream_generate
-        from mlx_lm.sample_utils import make_sampler
+        from mlx_lm.sample_utils import make_logits_processors, make_sampler
 
         self._ensure_loaded()
         prompt = self._format_prompt(messages)
-        sampler = make_sampler(temp=self.temperature, top_p=0.9)
+        sampler = make_sampler(temp=self.temperature, top_p=0.85)
+        logits_processors = make_logits_processors(
+            repetition_penalty=1.08,
+            repetition_context_size=32,
+        )
         for resp in stream_generate(
             model=self._model,
             tokenizer=self._tokenizer,
             prompt=prompt,
             max_tokens=self.max_tokens,
             sampler=sampler,
+            logits_processors=logits_processors,
         ):
             if resp.text:
                 yield resp.text
@@ -318,6 +327,7 @@ class OpenAICompatLLM(LLMBackend):
             "messages": messages,
             "max_tokens": self.max_tokens,
             "temperature": self.temperature,
+            "top_p": 0.85,
             "stream": True,
         }
         with httpx.Client(timeout=30.0) as client:

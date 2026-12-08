@@ -450,6 +450,7 @@ class DonaRuntime:
         tts_total_ms = 0.0
 
         self.vad.set_speaking(True)
+        max_sentences = max(1, int(getattr(self.config, "llm_max_sentences", 2)))
         try:
             while True:
                 sentence = await sentence_q.get()
@@ -461,6 +462,9 @@ class DonaRuntime:
                         if err_wav is not None:
                             await asyncio.to_thread(self.robot.play_wav, err_wav)
                     break
+
+                if len(spoken_sentences) >= max_sentences:
+                    continue
 
                 spoken_sentences.append(sentence)
                 t_tts = time.monotonic()
@@ -490,8 +494,10 @@ class DonaRuntime:
         full_reply = " ".join(spoken_sentences)
         if full_reply:
             self.hub.add_chat("dona", full_reply, mood=active_mood)
-        if record_user_text and full_reply:
-            self.llm.record_turn(record_user_text, f"[MOOD:{active_mood}] {full_reply}")
+            if record_user_text:
+                self.llm.record_turn(record_user_text, f"[MOOD:{active_mood}] {full_reply}")
+            else:
+                self.llm.record_proactive(f"[MOOD:{active_mood}] {full_reply}")
         return full_reply
 
     async def _text_loop(self) -> None:

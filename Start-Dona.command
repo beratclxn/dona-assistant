@@ -32,10 +32,10 @@ cleanup() {
 trap cleanup EXIT
 
 case "${MODE}" in
-  1) ARGS=(--no-robot --demo-fast) ;;
-  2) ARGS=(--no-robot --mock-sensors --demo-fast) ;;
-  3) ARGS=(--ui-only --mock-sensors --demo-fast) ;;
-  4) ARGS=(--demo-fast) ;;
+  1) ARGS=(--no-robot) ;;
+  2) ARGS=(--no-robot --mock-sensors) ;;
+  3) ARGS=(--ui-only --mock-sensors) ;;
+  4) ARGS=() ;;
   5)
     echo "Launching Reachy Mini MuJoCo simulation daemon in background..."
     .venv/bin/mjpython -m reachy_mini.daemon.app.main --sim >/tmp/reachy-sim.log 2>&1 &
@@ -47,9 +47,9 @@ case "${MODE}" in
       fi
       sleep 0.5
     done
-    ARGS=(--mock-sensors --demo-fast)
+    ARGS=(--mock-sensors)
     ;;
-  *) ARGS=(--no-robot --mock-sensors --demo-fast) ;;
+  *) ARGS=(--no-robot --mock-sensors) ;;
 esac
 
 (sleep 2 && open "http://127.0.0.1:8765") &

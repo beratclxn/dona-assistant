@@ -52,8 +52,9 @@ class DonaConfig:
     openai_base_url: str = "http://127.0.0.1:11434/v1"
     openai_api_key: str = "local"
     openai_model: str = "qwen3:8b"
-    llm_max_tokens: int = 180
-    llm_temperature: float = 0.75
+    llm_max_tokens: int = 90
+    llm_temperature: float = 0.52
+    llm_max_sentences: int = 2
 
     # STT ("auto", "mlx", or "faster_whisper")
     stt_backend: str = "auto"
@@ -65,10 +66,10 @@ class DonaConfig:
     wake_words: tuple[str, ...] = ("dona", "donna", "doña")
     wake_conversation_window_sec: float = 0.0
 
-    # TTS ("woof", "auto", "kokoro", "kokoro_onnx", "macos_say", or "windows_sapi")
-    tts_backend: str = "woof"
-    tts_model: str = "LoyalAI/Underdog-Woof"
-    tts_voice: str = "juno"
+    # TTS ("kokoro", "auto", "woof", "kokoro_onnx", "macos_say", or "windows_sapi")
+    tts_backend: str = "kokoro"
+    tts_model: str = "mlx-community/Kokoro-82M-bf16"
+    tts_voice: str = "bf_isabella"
 
     # Web Admin Panel
     web_host: str = "127.0.0.1"
@@ -87,11 +88,13 @@ class DonaConfig:
     hydration_enabled: bool = False
     hydration_interval_min: float = 45.0
     empty_room_callout_sec: float = 60.0
-    temp_low_c: float = 19.0
-    temp_high_c: float = 26.5
-    humidity_low: float = 30.0
-    humidity_high: float = 65.0
-    iaq_warn_threshold: float = 50.0
+    temp_low_c: float = 14.0
+    temp_high_c: float = 40.0
+    humidity_low: float = 20.0
+    humidity_high: float = 80.0
+    iaq_warn_threshold: float = 35.0
+    alert_persist_sec: float = 30.0
+    global_alert_cooldown_sec: float = 120.0
 
     # Latency-masking fillers
     filler_0s_delay_sec: float = 0.25
@@ -118,8 +121,9 @@ class DonaConfig:
             openai_base_url=_env_str("OPENAI_BASE_URL", "http://127.0.0.1:11434/v1"),
             openai_api_key=_env_str("OPENAI_API_KEY", "local"),
             openai_model=_env_str("OPENAI_MODEL", "qwen3:8b"),
-            llm_max_tokens=_env_int("LLM_MAX_TOKENS", 180),
-            llm_temperature=_env_float("LLM_TEMPERATURE", 0.75),
+            llm_max_tokens=_env_int("LLM_MAX_TOKENS", 90),
+            llm_temperature=_env_float("LLM_TEMPERATURE", 0.52),
+            llm_max_sentences=_env_int("LLM_MAX_SENTENCES", 2),
             stt_backend=_env_str("STT_BACKEND", "auto"),
             stt_model=_env_str("STT_MODEL", "mlx-community/whisper-large-v3-turbo"),
             stt_language=_env_str("STT_LANGUAGE", "en"),
@@ -130,9 +134,9 @@ class DonaConfig:
                 if w.strip()
             ),
             wake_conversation_window_sec=_env_float("WAKE_CONVERSATION_WINDOW_SEC", 0.0),
-            tts_backend=_env_str("TTS_BACKEND", "woof"),
-            tts_model=_env_str("TTS_MODEL", "LoyalAI/Underdog-Woof"),
-            tts_voice=_env_str("TTS_VOICE", "juno"),
+            tts_backend=_env_str("TTS_BACKEND", "kokoro"),
+            tts_model=_env_str("TTS_MODEL", "mlx-community/Kokoro-82M-bf16"),
+            tts_voice=_env_str("TTS_VOICE", "bf_isabella"),
             web_host=_env_str("WEB_HOST", "127.0.0.1"),
             web_port=_env_int("WEB_PORT", 8765),
             enable_web_ui=_env_bool("ENABLE_WEB_UI", True),
@@ -143,11 +147,13 @@ class DonaConfig:
             hydration_enabled=_env_bool("HYDRATION_ENABLED", False),
             hydration_interval_min=_env_float("HYDRATION_INTERVAL_MIN", 45.0),
             empty_room_callout_sec=_env_float("EMPTY_ROOM_CALLOUT_SEC", 60.0),
-            temp_low_c=_env_float("TEMP_LOW_C", 19.0),
-            temp_high_c=_env_float("TEMP_HIGH_C", 26.5),
-            humidity_low=_env_float("HUMIDITY_LOW", 30.0),
-            humidity_high=_env_float("HUMIDITY_HIGH", 65.0),
-            iaq_warn_threshold=_env_float("IAQ_WARN_THRESHOLD", 50.0),
+            temp_low_c=_env_float("TEMP_LOW_C", 14.0),
+            temp_high_c=_env_float("TEMP_HIGH_C", 40.0),
+            humidity_low=_env_float("HUMIDITY_LOW", 20.0),
+            humidity_high=_env_float("HUMIDITY_HIGH", 80.0),
+            iaq_warn_threshold=_env_float("IAQ_WARN_THRESHOLD", 35.0),
+            alert_persist_sec=_env_float("ALERT_PERSIST_SEC", 30.0),
+            global_alert_cooldown_sec=_env_float("GLOBAL_ALERT_COOLDOWN_SEC", 120.0),
             filler_0s_delay_sec=_env_float("FILLER_0S_DELAY_SEC", 0.25),
             filler_4s_delay_sec=_env_float("FILLER_4S_DELAY_SEC", 4.0),
             filler_7s_delay_sec=_env_float("FILLER_7S_DELAY_SEC", 7.0),
@@ -157,3 +163,5 @@ class DonaConfig:
         """Shorten timers for classroom/live demos."""
         self.hydration_interval_min = 2.0
         self.empty_room_callout_sec = 15.0
+        self.alert_persist_sec = 4.0
+        self.global_alert_cooldown_sec = 15.0

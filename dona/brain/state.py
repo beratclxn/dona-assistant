@@ -52,17 +52,19 @@ class DonaStateMachine:
     schedule: list[ScheduleItem] = field(default_factory=list)
     escalation_levels: dict[str, int] = field(default_factory=dict)
     last_triggered: dict[str, float] = field(default_factory=dict)
+    last_any_alert_monotonic: Optional[float] = None
+    condition_since: dict[str, float] = field(default_factory=dict)
 
     # Default cooldowns (seconds) between proactive nagging for the same obsession
     cooldowns: dict[str, float] = field(
         default_factory=lambda: {
-            "smoke": 20.0,
-            "air_quality": 180.0,
-            "punctuality": 180.0,
-            "temperature": 300.0,
-            "humidity": 360.0,
+            "smoke": 60.0,
+            "air_quality": 900.0,
+            "punctuality": 300.0,
+            "temperature": 1800.0,
+            "humidity": 1800.0,
             "hydration": 900.0,
-            "empty_room": 300.0,
+            "empty_room": 900.0,
         }
     )
 
@@ -102,18 +104,35 @@ class DonaStateMachine:
         return "; ".join(parts)
 
     def _can_trigger(self, kind: str, now_mono: float) -> bool:
+        if (
+            kind != "smoke"
+            and self.last_any_alert_monotonic is not None
+            and (now_mono - self.last_any_alert_monotonic) < self.config.global_alert_cooldown_sec
+        ):
+            return False
         last = self.last_triggered.get(kind)
         if last is None:
             return True
-        return (now_mono - last) >= self.cooldowns.get(kind, 180.0)
+        return (now_mono - last) >= self.cooldowns.get(kind, 900.0)
 
     def _record_trigger(self, kind: str, now_mono: float, base_mood_idx: int) -> tuple[int, str]:
         lvl = self.escalation_levels.get(kind, 0) + 1
         self.escalation_levels[kind] = lvl
         self.last_triggered[kind] = now_mono
+        self.last_any_alert_monotonic = now_mono
         mood = escalated_mood(base_mood_idx, lvl)
         self.current_mood = mood
         return lvl, mood
+
+    def _is_sustained(self, kind: str, active: bool, now_mono: float, required_sec: float) -> bool:
+        """Require abnormal ambient readings to persist before raising a proactive alert."""
+        if not active:
+            self.condition_since.pop(kind, None)
+            return False
+        if required_sec <= 0.0:
+            return True
+        since = self.condition_since.setdefault(kind, now_mono)
+        return (now_mono - since) >= required_sec
 
     def evaluate(
         self,
@@ -171,8 +190,25 @@ class DonaStateMachine:
                     )
             return None
 
+        # Track sustained abnormal ambient conditions cleanly across ticks
+        persist_sec = self.config.alert_persist_sec
+        iaq_poor = bool(
+            iaq is not None and iaq.is_calibrated and iaq.iaq_score < self.config.iaq_warn_threshold
+        )
+        temp_bad = bool(
+            reading is not None
+            and (reading.temperature_c < self.config.temp_low_c or reading.temperature_c > self.config.temp_high_c)
+        )
+        hum_bad = bool(
+            reading is not None
+            and (reading.humidity_pct < self.config.humidity_low or reading.humidity_pct > self.config.humidity_high)
+        )
+        iaq_sustained = self._is_sustained("air_quality", iaq_poor, now_m, persist_sec)
+        temp_sustained = self._is_sustained("temperature", temp_bad, now_m, persist_sec)
+        hum_sustained = self._is_sustained("humidity", hum_bad, now_m, persist_sec)
+
         # 3. Sustained poor IAQ
-        if iaq is not None and iaq.is_calibrated and iaq.iaq_score < self.config.iaq_warn_threshold:
+        if iaq_sustained and iaq is not None:
             if self._can_trigger("air_quality", now_m):
                 lvl, mood = self._record_trigger("air_quality", now_m, base_mood_idx=1)
                 return ProactiveEvent(
@@ -181,8 +217,8 @@ class DonaStateMachine:
                     target_mood=mood,
                     escalation_level=lvl,
                     prompt_hint=(
-                        f"Room air quality dropped to {iaq.iaq_score:.0f}/100 ({iaq.label}). "
-                        f"Nag them (escalation level {lvl}) to crack a window for fresh air."
+                        f"Room air quality has stayed low at {iaq.iaq_score:.0f}/100 ({iaq.label}). "
+                        f"Gently suggest opening a window for fresh air (you cannot open it yourself)."
                     ),
                 )
 
@@ -196,7 +232,7 @@ class DonaStateMachine:
                 lvl, mood = self._record_trigger("punctuality", now_m, base_mood_idx=base_idx)
                 status = f"OVERDUE by {abs(mins_left):.0f} minutes" if mins_left <= 0 else f"in {mins_left:.0f} minutes"
                 weather_tip = (
-                    f" Also remind them about outdoor weather ({weather.condition}, {weather.temperature_c:.0f} C)."
+                    f" Also mention outdoor weather ({weather.condition}, {weather.temperature_c:.0f} C)."
                     if weather is not None
                     else ""
                 )
@@ -206,49 +242,48 @@ class DonaStateMachine:
                     target_mood=mood,
                     escalation_level=lvl,
                     prompt_hint=(
-                        f"Punctuality emergency! '{item.title}' is {status} and they are STILL sitting in the room! "
-                        f"Scold them lovingly/anxiously to get moving.{weather_tip}"
+                        f"Punctuality reminder: '{item.title}' is {status}. "
+                        f"Warn them briefly to head out.{weather_tip}"
                     ),
                 )
 
-        # 5. Temperature discomfort
-        if reading is not None:
-            if reading.temperature_c < self.config.temp_low_c or reading.temperature_c > self.config.temp_high_c:
-                if self._can_trigger("temperature", now_m):
-                    lvl, mood = self._record_trigger("temperature", now_m, base_mood_idx=1)
-                    if reading.temperature_c < self.config.temp_low_c:
-                        hint = (
-                            f"The room is chilly ({reading.temperature_c:.1f} C). "
-                            "Worry they will catch a cold and tell them to put on a sweater or warm socks."
-                        )
-                    else:
-                        hint = (
-                            f"The room is getting too warm ({reading.temperature_c:.1f} C). "
-                            "Tell them to open a window or cool down."
-                        )
-                    return ProactiveEvent(
-                        kind="temperature",
-                        priority=70,
-                        target_mood=mood,
-                        escalation_level=lvl,
-                        prompt_hint=hint,
+        # 5. Sustained temperature discomfort (extreme threshold)
+        if temp_sustained and reading is not None:
+            if self._can_trigger("temperature", now_m):
+                lvl, mood = self._record_trigger("temperature", now_m, base_mood_idx=1)
+                if reading.temperature_c < self.config.temp_low_c:
+                    hint = (
+                        f"The room has been cold ({reading.temperature_c:.1f} C) for a while. "
+                        "Suggest putting on a sweater or turning on heating."
                     )
+                else:
+                    hint = (
+                        f"The room has been very hot ({reading.temperature_c:.1f} C) for a while. "
+                        "Suggest opening a window or cooling the room down."
+                    )
+                return ProactiveEvent(
+                    kind="temperature",
+                    priority=70,
+                    target_mood=mood,
+                    escalation_level=lvl,
+                    prompt_hint=hint,
+                )
 
-            # 6. Humidity discomfort
-            if reading.humidity_pct < self.config.humidity_low or reading.humidity_pct > self.config.humidity_high:
-                if self._can_trigger("humidity", now_m):
-                    lvl, mood = self._record_trigger("humidity", now_m, base_mood_idx=1)
-                    dry_or_damp = "too dry" if reading.humidity_pct < self.config.humidity_low else "too damp"
-                    return ProactiveEvent(
-                        kind="humidity",
-                        priority=65,
-                        target_mood=mood,
-                        escalation_level=lvl,
-                        prompt_hint=(
-                            f"Room humidity is {reading.humidity_pct:.0f}%, which is {dry_or_damp}. "
-                            "Fuss over their throat/skin or ventilation."
-                        ),
-                    )
+        # 6. Sustained humidity discomfort
+        if hum_sustained and reading is not None:
+            if self._can_trigger("humidity", now_m):
+                lvl, mood = self._record_trigger("humidity", now_m, base_mood_idx=1)
+                dry_or_damp = "too dry" if reading.humidity_pct < self.config.humidity_low else "too damp"
+                return ProactiveEvent(
+                    kind="humidity",
+                    priority=65,
+                    target_mood=mood,
+                    escalation_level=lvl,
+                    prompt_hint=(
+                        f"Room humidity has stayed at {reading.humidity_pct:.0f}% ({dry_or_damp}). "
+                        "Mention it briefly and suggest ventilating or adjusting moisture."
+                    ),
+                )
 
         # 7. Hydration obsession (only when explicitly enabled)
         if self.config.hydration_enabled and self.minutes_since_hydration(now_m) >= self.config.hydration_interval_min:

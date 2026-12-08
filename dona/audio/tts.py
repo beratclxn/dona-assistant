@@ -29,6 +29,12 @@ def speed_for_mood(mood: str) -> float:
     return MOOD_SPEED_MAP.get(mood.lower(), 0.92)
 
 
+def _kokoro_lang_code(voice: str) -> str:
+    """Select British ('b') for bf_/bm_ Kokoro voices, else American ('a')."""
+    v = voice.strip().lower()
+    return "b" if v.startswith(("bf_", "bm_")) else "a"
+
+
 class TTSEngine(ABC):
     """Abstract Text-to-Speech interface returning 1D float32 audio + sample rate."""
 
@@ -112,7 +118,7 @@ class KokoroMLXTTS(TTSEngine):
     def __init__(
         self,
         model_repo: str = "mlx-community/Kokoro-82M-bf16",
-        voice: str = "af_heart",
+        voice: str = "bf_isabella",
     ) -> None:
         self.model_repo = model_repo
         self.voice = voice
@@ -137,10 +143,11 @@ class KokoroMLXTTS(TTSEngine):
 
         self._ensure_loaded()
         speed = speed_for_mood(mood)
+        lang_code = _kokoro_lang_code(self.voice)
         chunks: list[np.ndarray] = []
         sample_rate = 24000
 
-        for result in self._model.generate(clean, voice=self.voice, speed=speed, lang_code="a"):
+        for result in self._model.generate(clean, voice=self.voice, speed=speed, lang_code=lang_code):
             audio = np.asarray(result.audio, dtype=np.float32).reshape(-1)
             if len(audio) > 0:
                 chunks.append(audio)
@@ -173,7 +180,7 @@ class KokoroOnnxTTS(TTSEngine):
         self,
         model_path: str | Path | None = None,
         voices_path: str | Path | None = None,
-        voice: str = "af_heart",
+        voice: str = "bf_isabella",
     ) -> None:
         default_model, default_voices = _resolve_kokoro_onnx_paths()
         self.model_path = str(model_path or default_model)
@@ -198,7 +205,8 @@ class KokoroOnnxTTS(TTSEngine):
         if not clean:
             return np.empty(0, dtype=np.float32), 24000
         self._ensure_loaded()
-        samples, sr = self._kokoro.create(clean, voice=self.voice, speed=speed_for_mood(mood), lang="en-us")
+        onnx_lang = "en-gb" if _kokoro_lang_code(self.voice) == "b" else "en-us"
+        samples, sr = self._kokoro.create(clean, voice=self.voice, speed=speed_for_mood(mood), lang=onnx_lang)
         return np.asarray(samples, dtype=np.float32).reshape(-1), int(sr)
 
 
@@ -293,9 +301,9 @@ class WindowsSAPITTS(TTSEngine):
 
 
 def build_tts_engine(backend: str, model_repo: str, voice: str) -> TTSEngine:
-    """Create the requested TTS engine (defaults to LoyalAI Underdog-Woof across all OSes)."""
+    """Create the requested TTS engine (defaults to Kokoro on Apple Silicon / ONNX or Woof cross-platform)."""
     selected = backend.strip().lower()
-    if selected in ("auto", "woof"):
+    if selected == "woof":
         repo = model_repo if "woof" in model_repo.lower() else "LoyalAI/Underdog-Woof"
         return WoofTTS(model_repo=repo, voice=voice)
     if selected == "macos_say":
@@ -311,10 +319,26 @@ def build_tts_engine(backend: str, model_repo: str, voice: str) -> TTSEngine:
             logger.warning("kokoro-onnx not installed; falling back to Windows SAPI / macOS say.")
             return WindowsSAPITTS() if sys.platform == "win32" else MacOSSayTTS()
 
-    try:
-        import mlx_audio  # noqa: F401
+    # "auto" or "kokoro": prefer KokoroMLXTTS on Apple Silicon, KokoroOnnxTTS if weights exist, else WoofTTS
+    import platform
 
-        return KokoroMLXTTS(model_repo=model_repo, voice=voice)
-    except ImportError:
-        logger.warning("mlx-audio not installed; falling back to Underdog-Woof TTS.")
-        return WoofTTS()
+    if sys.platform == "darwin" and platform.machine() == "arm64":
+        try:
+            import mlx_audio  # noqa: F401
+
+            kokoro_repo = model_repo if "kokoro" in model_repo.lower() else "mlx-community/Kokoro-82M-bf16"
+            return KokoroMLXTTS(model_repo=kokoro_repo, voice=voice)
+        except ImportError:
+            logger.warning("mlx-audio not installed; falling back to Underdog-Woof TTS.")
+            return WoofTTS()
+
+    m_path, v_path = _resolve_kokoro_onnx_paths()
+    if m_path.exists() and v_path.exists():
+        try:
+            import kokoro_onnx  # noqa: F401
+
+            return KokoroOnnxTTS(model_path=m_path, voices_path=v_path, voice=voice)
+        except ImportError:
+            pass
+
+    return WoofTTS()

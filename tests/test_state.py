@@ -54,6 +54,7 @@ class TestDonaStateMachine(unittest.TestCase):
     def test_hydration_escalation_and_reset(self) -> None:
         cfg = self._cfg()
         cfg.hydration_enabled = True
+        cfg.global_alert_cooldown_sec = 30.0
         state = DonaStateMachine(config=cfg, last_hydrated_monotonic=100.0)
         state.cooldowns["hydration"] = 60.0
         reading = make_reading(22.0, 45.0, 1013.0, 190_000.0, present=True)
@@ -111,6 +112,40 @@ class TestDonaStateMachine(unittest.TestCase):
         assert ev is not None
         self.assertEqual(ev.kind, "punctuality")
         self.assertEqual(ev.target_mood, "scolding")
+
+    def test_ambient_alert_debounce_and_global_cooldown(self) -> None:
+        cfg = DonaConfig()
+        state = DonaStateMachine(config=cfg)
+        iaq = IAQAssessment(95.0, "excellent", 190_000.0, False, True)
+
+        # Warm room (28 C) is comfortably below the 40 C extreme threshold -> no alert
+        warm = make_reading(28.0, 45.0, 1013.0, 190_000.0, present=True)
+        self.assertIsNone(state.evaluate(warm, iaq, now_mono=100.0))
+        self.assertIsNone(state.evaluate(warm, iaq, now_mono=200.0))
+
+        # Momentary spike above 40 C (10s) then back to normal -> debounced, no alert
+        hot = make_reading(42.0, 45.0, 1013.0, 190_000.0, present=True)
+        normal = make_reading(22.0, 45.0, 1013.0, 190_000.0, present=True)
+        self.assertIsNone(state.evaluate(hot, iaq, now_mono=300.0))
+        self.assertIsNone(state.evaluate(hot, iaq, now_mono=310.0))
+        self.assertIsNone(state.evaluate(normal, iaq, now_mono=312.0))
+
+        # Sustained > 40 C for >= 30s -> triggers temperature alert once
+        self.assertIsNone(state.evaluate(hot, iaq, now_mono=400.0))
+        self.assertIsNone(state.evaluate(hot, iaq, now_mono=420.0))
+        ev_temp = state.evaluate(hot, iaq, now_mono=431.0)
+        self.assertIsNotNone(ev_temp)
+        assert ev_temp is not None
+        self.assertEqual(ev_temp.kind, "temperature")
+
+        # Sustained high humidity right after -> blocked during 120s global cooldown, fires after
+        damp = make_reading(22.0, 85.0, 1013.0, 190_000.0, present=True)
+        self.assertIsNone(state.evaluate(damp, iaq, now_mono=440.0))
+        self.assertIsNone(state.evaluate(damp, iaq, now_mono=475.0))  # 44s < 120s global cooldown
+        ev_hum = state.evaluate(damp, iaq, now_mono=560.0)  # 129s >= 120s global cooldown
+        self.assertIsNotNone(ev_hum)
+        assert ev_hum is not None
+        self.assertEqual(ev_hum.kind, "humidity")
 
 
 if __name__ == "__main__":
