@@ -19,8 +19,9 @@ echo "  [2] Voice + Mock Sensors + Admin Panel (No Arduino needed)"
 echo "  [3] Admin Panel Only (Instant Dashboard, no AI weights)"
 echo "  [4] Physical Reachy Mini + Live Arduino Nano + Admin Panel"
 echo "  [5] Reachy Mini 3D Simulation (--sim) + Mock Sensors + Admin Panel"
+echo "  [6] Reachy Mini 3D Simulation (--sim) + Live Arduino Nano + Admin Panel"
 echo
-read -r -p "Enter choice [1-5] (default 2): " MODE
+read -r -p "Enter choice [1-6] (default 2): " MODE
 MODE="${MODE:-2}"
 
 SIM_PID=""
@@ -31,23 +32,31 @@ cleanup() {
 }
 trap cleanup EXIT
 
+start_sim_daemon() {
+  echo "Launching Reachy Mini MuJoCo simulation daemon in background..."
+  .venv/bin/mjpython -m reachy_mini.daemon.app.main --sim >/tmp/reachy-sim.log 2>&1 &
+  SIM_PID=$!
+  echo "Waiting for Reachy Mini daemon on http://127.0.0.1:8000 ..."
+  for _ in $(seq 1 30); do
+    if curl -sf http://127.0.0.1:8000/docs >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.5
+  done
+}
+
 case "${MODE}" in
   1) ARGS=(--no-robot) ;;
   2) ARGS=(--no-robot --mock-sensors) ;;
   3) ARGS=(--ui-only --mock-sensors) ;;
   4) ARGS=() ;;
   5)
-    echo "Launching Reachy Mini MuJoCo simulation daemon in background..."
-    .venv/bin/mjpython -m reachy_mini.daemon.app.main --sim >/tmp/reachy-sim.log 2>&1 &
-    SIM_PID=$!
-    echo "Waiting for Reachy Mini daemon on http://127.0.0.1:8000 ..."
-    for _ in $(seq 1 30); do
-      if curl -sf http://127.0.0.1:8000/docs >/dev/null 2>&1; then
-        break
-      fi
-      sleep 0.5
-    done
+    start_sim_daemon
     ARGS=(--mock-sensors)
+    ;;
+  6)
+    start_sim_daemon
+    ARGS=()
     ;;
   *) ARGS=(--no-robot --mock-sensors) ;;
 esac
