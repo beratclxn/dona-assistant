@@ -275,7 +275,7 @@
       <button class="tab-btn active" onclick="switchTab('overview', this)">Overview &amp; Chat</button>
       <button class="tab-btn" onclick="switchTab('audio', this)">Audio &amp; Puppet</button>
       <button class="tab-btn" onclick="switchTab('brain', this)">Brain &amp; LLM X-Ray</button>
-      <button class="tab-btn" onclick="switchTab('robot', this)">Robot &amp; Export</button>
+      <button class="tab-btn" onclick="switchTab('robot', this)">Diagnostics &amp; Export</button>
     </nav>
 
     <!-- TAB 1: OVERVIEW & CHAT -->
@@ -456,30 +456,24 @@
           <div style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border);">
             <div class="card-title">Active Voice / TTS Engine <span id="tts-active-pill" class="badge badge-neutral">-</span></div>
             <div class="threshold-grid">
-              <div class="threshold-field">
-                <label>Backend</label>
-                <select id="tts-backend-select">
-                  <option value="kokoro">kokoro (MLX / ONNX)</option>
-                  <option value="woof">woof (Underdog Woof)</option>
-                  <option value="macos_say">macos_say</option>
-                  <option value="windows_sapi">windows_sapi</option>
-                </select>
-              </div>
-              <div class="threshold-field">
-                <label>Voice ID</label>
-                <select id="tts-voice-select">
-                  <option value="bf_isabella">bf_isabella (Kokoro UK)</option>
-                  <option value="af_heart">af_heart (Kokoro US)</option>
-                  <option value="bf_emma">bf_emma (Kokoro UK)</option>
-                  <option value="juno">juno (Woof)</option>
-                  <option value="mira">mira (Woof)</option>
+              <div class="threshold-field" style="grid-column: span 2;">
+                <label>Voice Preset</label>
+                <select id="tts-preset-select">
+                  <option value="kokoro|bf_isabella">Kokoro-82M: Isabella (British Female)</option>
+                  <option value="kokoro|af_heart">Kokoro-82M: Heart (US Female)</option>
+                  <option value="kokoro|bf_emma">Kokoro-82M: Emma (British Female)</option>
+                  <option value="woof|juno">Underdog Woof: Juno (CPU)</option>
+                  <option value="woof|mira">Underdog Woof: Mira (CPU)</option>
+                  <option value="macos_say|Samantha">macOS Built-in Say (Samantha)</option>
+                  <option value="windows_sapi|default">Windows SAPI</option>
                 </select>
               </div>
               <div class="threshold-field" style="display:flex; align-items:flex-end; gap:6px;">
-                <button type="button" class="primary" onclick="applyTTSSwitch()">Apply Voice</button>
+                <button type="button" id="btn-tts-switch" class="primary" onclick="applyTTSSwitch()">Apply Voice</button>
                 <button type="button" onclick="testCurrentVoice()">Test</button>
               </div>
             </div>
+            <div class="metric-sub" id="tts-switch-status">Ready</div>
           </div>
         </div>
       </div>
@@ -526,9 +520,16 @@
 
         <div class="card">
           <div class="card-title">
-            LLM Live Parameters &amp; Brain Inspector
+            LLM Model Switcher &amp; Brain Inspector
             <span class="metric-sub" id="llm-history-turns">0 turns in RAM</span>
           </div>
+          <div class="form-inline" style="margin-top:0; margin-bottom:8px;">
+            <select id="llm-model-select" style="flex:1; min-width:200px; font-family:var(--mono); font-size:0.78rem;"></select>
+            <button type="button" id="btn-llm-switch" class="primary" onclick="applyLLMSwitch()">Switch Model</button>
+            <button type="button" onclick="refreshLLMModels()">Refresh</button>
+          </div>
+          <div class="metric-sub" id="llm-switch-status" style="margin-bottom:10px;">Active model: -</div>
+
           <div class="threshold-grid">
             <div class="threshold-field"><label>Temperature</label><input type="number" step="0.05" min="0" max="1.5" id="llm-temp" /></div>
             <div class="threshold-field"><label>Max Tokens</label><input type="number" step="10" min="20" max="512" id="llm-max-tokens" /></div>
@@ -552,69 +553,40 @@
       </div>
     </section>
 
-    <!-- TAB 4: ROBOT & EXPORT -->
+    <!-- TAB 4: DIAGNOSTICS & EXPORT -->
     <section id="tab-robot" class="tab-pane">
       <div class="grid-equal">
         <div class="card">
           <div class="card-title">
-            Reachy Mini Hardware &amp; Pose Sliders
+            Sound Direction (DoA) &amp; Live Reachy Camera
             <span id="badge-robot" class="badge badge-neutral">Desktop</span>
           </div>
-          <div class="btn-row" style="margin-top:0;">
-            <button class="primary" onclick="robotPower('wake_up')">Wake Up Motors</button>
-            <button onclick="robotPower('sleep')">Go to Sleep</button>
-            <button onclick="centerPose()">Center Pose</button>
-          </div>
-
-          <div style="margin-top:12px;">
-            <div class="slider-row"><span>Pitch (deg)</span><input type="range" id="pose-pitch" min="-25" max="25" value="0" oninput="updatePoseVal('pitch')" /><span id="val-pose-pitch">0°</span></div>
-            <div class="slider-row"><span>Yaw (deg)</span><input type="range" id="pose-yaw" min="-45" max="45" value="0" oninput="updatePoseVal('yaw')" /><span id="val-pose-yaw">0°</span></div>
-            <div class="slider-row"><span>Roll (deg)</span><input type="range" id="pose-roll" min="-25" max="25" value="0" oninput="updatePoseVal('roll')" /><span id="val-pose-roll">0°</span></div>
-            <div class="slider-row"><span>Left Ant</span><input type="range" id="pose-lant" min="-60" max="60" value="8" oninput="updatePoseVal('lant')" /><span id="val-pose-lant">8°</span></div>
-            <div class="slider-row"><span>Right Ant</span><input type="range" id="pose-rant" min="-60" max="60" value="8" oninput="updatePoseVal('rant')" /><span id="val-pose-rant">8°</span></div>
-            <div class="btn-row">
-              <button class="primary" onclick="applyPose()">Apply Head &amp; Antennas</button>
+          <div style="display:flex; gap:18px; align-items:center; flex-wrap:wrap;">
+            <div style="text-align:center;">
+              <svg id="svg-doa" width="120" height="120" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="50" fill="#FFF9FA" stroke="#E7CCD0" stroke-width="2" />
+                <circle cx="60" cy="60" r="5" fill="#5C0A24" />
+                <line id="doa-needle" x1="60" y1="60" x2="60" y2="16" stroke="#5C0A24" stroke-width="3.5" stroke-linecap="round" />
+              </svg>
+              <div class="metric-sub" id="doa-label">DoA: --</div>
             </div>
-          </div>
-
-          <div style="margin-top:14px; padding-top:10px; border-top:1px dashed var(--border);">
-            <div class="card-title">Quick Expressive Gestures</div>
-            <div class="btn-row">
-              <button onclick="triggerGesture('attentive_listen')">Attentive</button>
-              <button onclick="triggerGesture('thinking')">Thinking</button>
-              <button onclick="triggerGesture('calm_idle')">Calm Idle</button>
-              <button onclick="triggerGesture('worried')">Worried</button>
-              <button onclick="triggerGesture('anxious')">Anxious</button>
-              <button onclick="triggerGesture('scolding')">Scolding</button>
-              <button class="danger" onclick="triggerGesture('smoke_alarm')">Smoke Alarm</button>
-              <button onclick="triggerGesture('empty_room_callout')">Empty Room</button>
+            <div style="flex:1; min-width:220px;">
+              <div class="btn-row" style="margin-top:0; margin-bottom:8px;">
+                <button id="btn-cam-toggle" onclick="toggleCameraPreview()">Start Camera Preview</button>
+                <span class="metric-sub" id="cam-status" style="margin-top:0;">Camera idle</span>
+              </div>
+              <div style="border:1px solid var(--border); border-radius:10px; background:#1E1015; min-height:135px; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+                <img id="reachy-cam-img" alt="Reachy camera feed" style="display:none; width:100%; max-height:220px; object-fit:contain;" />
+                <span id="reachy-cam-empty" style="color:#FBE8EA; opacity:0.65; font-family:var(--mono); font-size:0.76rem;">Camera preview off or unavailable</span>
+              </div>
             </div>
           </div>
         </div>
 
         <div style="display:flex; flex-direction:column; gap:16px;">
           <div class="card">
-            <div class="card-title">Sound Direction (DoA) &amp; Live Reachy Camera</div>
-            <div style="display:flex; gap:18px; align-items:center; flex-wrap:wrap;">
-              <div style="text-align:center;">
-                <svg id="svg-doa" width="120" height="120" viewBox="0 0 120 120">
-                  <circle cx="60" cy="60" r="50" fill="#FFF9FA" stroke="#E7CCD0" stroke-width="2" />
-                  <circle cx="60" cy="60" r="5" fill="#5C0A24" />
-                  <line id="doa-needle" x1="60" y1="60" x2="60" y2="16" stroke="#5C0A24" stroke-width="3.5" stroke-linecap="round" />
-                </svg>
-                <div class="metric-sub" id="doa-label">DoA: --</div>
-              </div>
-              <div style="flex:1; min-width:220px;">
-                <div class="btn-row" style="margin-top:0; margin-bottom:8px;">
-                  <button id="btn-cam-toggle" onclick="toggleCameraPreview()">Start Camera Preview</button>
-                  <span class="metric-sub" id="cam-status" style="margin-top:0;">Camera idle</span>
-                </div>
-                <div style="border:1px solid var(--border); border-radius:10px; background:#1E1015; min-height:135px; display:flex; align-items:center; justify-content:center; overflow:hidden;">
-                  <img id="reachy-cam-img" alt="Reachy camera feed" style="display:none; width:100%; max-height:220px; object-fit:contain;" />
-                  <span id="reachy-cam-empty" style="color:#FBE8EA; opacity:0.65; font-family:var(--mono); font-size:0.76rem;">Camera preview off or unavailable</span>
-                </div>
-              </div>
-            </div>
+            <div class="card-title">System &amp; Backend Health</div>
+            <table class="sys-table" id="diag-system-table"></table>
           </div>
 
           <div class="card">
@@ -633,6 +605,8 @@
   <script>
     let thresholdsLoaded = false;
     let llmLoaded = false;
+    let llmModelsLoaded = false;
+    let ttsPresetSynced = false;
     let portsLoaded = false;
     let camTimer = null;
 
@@ -648,7 +622,10 @@
       document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
       document.getElementById(`tab-${tabId}`).classList.add("active");
       if (btn) btn.classList.add("active");
-      if (tabId === "brain") refreshLLMInspector();
+      if (tabId === "brain") {
+        if (!llmModelsLoaded) refreshLLMModels();
+        refreshLLMInspector();
+      }
       if (tabId === "overview" && !portsLoaded) refreshSerialPorts();
     }
 
@@ -879,6 +856,8 @@
       }
       if (d.llm) {
         document.getElementById("llm-history-turns").textContent = `${d.llm.history_turns} turns in RAM`;
+        document.getElementById("llm-switch-status").textContent =
+          `Active: ${d.system.llm_backend} · ${d.llm.model || d.system.llm_model}`;
       }
 
       // Proactive State Machine X-Ray
@@ -927,6 +906,29 @@
       document.getElementById("last-stt-meta").textContent = stt.time ? `Last heard @ ${stt.time} · decision=${stt.decision}` : "Waiting for voice input…";
       document.getElementById("last-stt-text").textContent = stt.text || "(no speech captured yet)";
       document.getElementById("tts-active-pill").textContent = `${aud.tts_backend || "-"} / ${aud.tts_voice || "-"}`;
+      if (!ttsPresetSynced && aud.tts_backend && aud.tts_voice) {
+        const presetSel = document.getElementById("tts-preset-select");
+        const val = `${aud.tts_backend}|${aud.tts_voice}`;
+        if ([...presetSel.options].some(o => o.value === val)) {
+          presetSel.value = val;
+        }
+        ttsPresetSynced = true;
+      }
+
+      // System Diagnostics Table
+      const diagTbl = document.getElementById("diag-system-table");
+      if (diagTbl) {
+        diagTbl.innerHTML = [
+          ["OS / Python", `${d.system.os} · Py ${d.system.python}`],
+          ["LLM Backend / Model", `${d.system.llm_backend} (${d.system.llm_model})`],
+          ["STT Backend", d.system.stt_backend],
+          ["TTS Backend", `${d.system.tts_backend} (${aud.tts_voice || "-"})`],
+          ["Robot Mode", d.system.robot_mode],
+          ["Active Mic Source", aud.mic_source || "-"],
+          ["Sensor Mode", d.system.sensor_mode],
+          ["Uptime", `${d.uptime_sec}s`],
+        ].map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${esc(v)}</td></tr>`).join("");
+      }
 
       // Robot status & DoA Compass
       const rob = d.robot || {};
@@ -969,7 +971,11 @@
 
     async function apiPost(url, body = {}) {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      return res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: data.detail || res.statusText || `HTTP ${res.status}` };
+      }
+      return data;
     }
 
     async function sendChat(e) {
@@ -980,7 +986,6 @@
       inp.value = "";
       await apiPost("/api/chat", { text: txt });
     }
-    async function triggerGesture(name) { await apiPost("/api/gesture", { name }); }
     async function setMood(mood) { await apiPost("/api/mood", { mood }); }
     async function resetHydration() { await apiPost("/api/hydration/reset"); }
     async function mockAction(action) { await apiPost("/api/mock", { action }); }
@@ -1047,13 +1052,64 @@
       });
     }
     async function applyTTSSwitch() {
-      await apiPost("/api/tts/switch", {
-        backend: document.getElementById("tts-backend-select").value,
-        voice: document.getElementById("tts-voice-select").value,
-      });
+      const val = document.getElementById("tts-preset-select").value;
+      const [backend, voice] = val.split("|");
+      const btn = document.getElementById("btn-tts-switch");
+      const status = document.getElementById("tts-switch-status");
+      btn.disabled = true;
+      status.style.color = "var(--muted)";
+      status.textContent = `Loading ${backend} (${voice})…`;
+      try {
+        const res = await apiPost("/api/tts/switch", { backend, voice });
+        if (res.ok) {
+          status.style.color = "var(--sage)";
+          status.textContent = `Active: ${res.class || res.backend} (${res.voice})`;
+        } else {
+          status.style.color = "var(--red)";
+          status.textContent = `Switch failed: ${res.error || "Unknown error"}`;
+        }
+      } finally {
+        btn.disabled = false;
+      }
     }
     async function testCurrentVoice() {
       await apiPost("/api/puppet/speak", { text: "Hello sweetheart, this is Dona speaking with my active voice.", mood: "calm" });
+    }
+
+    async function refreshLLMModels() {
+      const data = await fetch("/api/llm/models").then(r => r.json());
+      const sel = document.getElementById("llm-model-select");
+      const activeModel = (data.active && data.active.model) || "";
+      sel.innerHTML = (data.models || []).map(m =>
+        `<option value="${esc(m.backend)}|${esc(m.model)}">${esc(m.label)}</option>`
+      ).join("");
+      const match = [...sel.options].find(o => o.value.endsWith(`|${activeModel}`));
+      if (match) sel.value = match.value;
+      llmModelsLoaded = true;
+    }
+
+    async function applyLLMSwitch() {
+      const val = document.getElementById("llm-model-select").value;
+      if (!val || !val.includes("|")) return;
+      const [backend, model] = val.split("|");
+      const btn = document.getElementById("btn-llm-switch");
+      const status = document.getElementById("llm-switch-status");
+      btn.disabled = true;
+      status.style.color = "var(--muted)";
+      status.textContent = `Loading ${model}… (may take a few seconds)`;
+      try {
+        const res = await apiPost("/api/llm/switch", { backend, model });
+        if (res.ok) {
+          status.style.color = "var(--sage)";
+          status.textContent = `Switched to ${res.class || res.backend} (${res.model})`;
+          await refreshLLMInspector();
+        } else {
+          status.style.color = "var(--red)";
+          status.textContent = `Switch failed: ${res.error || "Unknown error"}`;
+        }
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function refreshLLMInspector() {
@@ -1074,28 +1130,6 @@
       await apiPost("/api/llm/clear", {});
       await refreshLLMInspector();
     }
-
-    function updatePoseVal(axis) {
-      document.getElementById(`val-pose-${axis}`).textContent = `${document.getElementById(`pose-${axis}`).value}°`;
-    }
-    function centerPose() {
-      const defaults = { pitch: 0, yaw: 0, roll: 0, lant: 8, rant: 8 };
-      for (const [k, v] of Object.entries(defaults)) {
-        document.getElementById(`pose-${k}`).value = v;
-        updatePoseVal(k);
-      }
-      applyPose();
-    }
-    async function applyPose() {
-      await apiPost("/api/robot/pose", {
-        pitch: parseFloat(document.getElementById("pose-pitch").value),
-        yaw: parseFloat(document.getElementById("pose-yaw").value),
-        roll: parseFloat(document.getElementById("pose-roll").value),
-        left_ant: parseFloat(document.getElementById("pose-lant").value),
-        right_ant: parseFloat(document.getElementById("pose-rant").value),
-      });
-    }
-    async function robotPower(action) { await apiPost("/api/robot/power", { action }); }
 
     function toggleCameraPreview() {
       const btn = document.getElementById("btn-cam-toggle");

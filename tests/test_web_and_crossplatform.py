@@ -469,6 +469,33 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         self.assertEqual(res_json.status_code, 200)
         self.assertIn("sensor", res_json.json())
 
+        # Model discovery + live TTS/LLM switches + no robot movement UI controls
+        res_models = client.get("/api/llm/models")
+        self.assertEqual(res_models.status_code, 200)
+        self.assertGreaterEqual(len(res_models.json()["models"]), 2)
+
+        res_llm_sw = client.post(
+            "/api/llm/switch",
+            json={"backend": "mlx", "model": "mlx-community/Qwen2.5-3B-Instruct-4bit"},
+        )
+        self.assertEqual(res_llm_sw.status_code, 200)
+        self.assertEqual(runtime.config.llm_model, "mlx-community/Qwen2.5-3B-Instruct-4bit")
+
+        res_tts_sw1 = client.post("/api/tts/switch", json={"backend": "woof", "voice": "juno"})
+        self.assertEqual(res_tts_sw1.status_code, 200)
+        self.assertEqual(runtime.config.tts_backend, "woof")
+        self.assertEqual(runtime.config.tts_voice, "juno")
+
+        res_tts_sw2 = client.post("/api/tts/switch", json={"backend": "kokoro", "voice": "bf_isabella"})
+        self.assertEqual(res_tts_sw2.status_code, 200)
+        self.assertEqual(runtime.config.tts_backend, "kokoro")
+        self.assertEqual(runtime.config.tts_voice, "bf_isabella")
+
+        html = client.get("/").text
+        self.assertNotIn("pose-pitch", html)
+        self.assertNotIn("Wake Up Motors", html)
+        self.assertIn("Diagnostics &amp; Export", html)
+
 
 if __name__ == "__main__":
     unittest.main()

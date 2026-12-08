@@ -93,6 +93,11 @@ class TTSSwitchPayload(BaseModel):
     voice: str
 
 
+class LLMSwitchPayload(BaseModel):
+    backend: str
+    model: str
+
+
 class LLMConfigPayload(BaseModel):
     temperature: float | None = None
     max_tokens: int | None = None
@@ -340,7 +345,24 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
 
     @app.post("/api/tts/switch")
     async def switch_tts(payload: TTSSwitchPayload) -> dict[str, Any]:
-        return await runtime.switch_tts(payload.backend, payload.voice)
+        res = await runtime.switch_tts(payload.backend, payload.voice)
+        if not res.get("ok"):
+            raise HTTPException(status_code=400, detail=res.get("error", "TTS switch failed"))
+        return res
+
+    @app.get("/api/llm/models")
+    async def list_llm_models() -> dict[str, Any]:
+        from dona.main import discover_local_llm_models
+
+        models = await asyncio.to_thread(discover_local_llm_models, runtime.config)
+        return {"models": models, "active": runtime.get_llm_inspection()["config"]}
+
+    @app.post("/api/llm/switch")
+    async def switch_llm(payload: LLMSwitchPayload) -> dict[str, Any]:
+        res = await runtime.switch_llm(payload.backend, payload.model)
+        if not res.get("ok"):
+            raise HTTPException(status_code=400, detail=res.get("error", "LLM switch failed"))
+        return res
 
     @app.get("/api/llm/inspect")
     async def inspect_llm() -> dict[str, Any]:

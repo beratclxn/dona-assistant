@@ -6,6 +6,7 @@ import argparse
 import asyncio
 from datetime import datetime, timedelta
 import logging
+from pathlib import Path
 import re
 import socket
 import threading
@@ -79,6 +80,60 @@ def parse_schedule_arg(spec: str, now: Optional[datetime] = None) -> tuple[str, 
         return title, due
 
     return spec.strip(), now + timedelta(minutes=10)
+
+
+def discover_local_llm_models(config: DonaConfig) -> list[dict[str, Any]]:
+    """List completely cached HuggingFace MLX/chat LLMs plus preset local/Ollama choices."""
+    hub_dir = Path.home() / ".cache" / "huggingface" / "hub"
+    cached_repos: set[str] = set()
+    skip_tokens = ("whisper", "kokoro", "tts", "woof", "gestures", "moonshine", "sentence-transformers", "cactus", "needle", "whistle")
+    if hub_dir.is_dir():
+        for entry in hub_dir.iterdir():
+            if not entry.is_dir() or not entry.name.startswith("models--"):
+                continue
+            repo_id = entry.name[len("models--") :].replace("--", "/", 1)
+            if any(tok in repo_id.lower() for tok in skip_tokens):
+                continue
+            snaps = entry / "snapshots"
+            blobs = entry / "blobs"
+            has_snap = snaps.is_dir() and any(p.is_dir() for p in snaps.iterdir())
+            has_incomplete = blobs.is_dir() and any(blobs.glob("*.incomplete"))
+            if has_snap and not has_incomplete:
+                cached_repos.add(repo_id)
+
+    presets = [
+        config.llm_model,
+        "mlx-community/Qwen3-4B-4bit",
+        "mlx-community/Qwen2.5-3B-Instruct-4bit",
+        "mlx-community/Qwen3-8B-4bit",
+    ]
+    seen_mlx: set[str] = set()
+    models: list[dict[str, Any]] = []
+    for repo in [*presets, *sorted(cached_repos)]:
+        clean = repo.strip()
+        if not clean or clean in seen_mlx:
+            continue
+        seen_mlx.add(clean)
+        is_cached = clean in cached_repos
+        suffix = " [cached]" if is_cached else " [download]"
+        models.append(
+            {
+                "backend": "mlx",
+                "model": clean,
+                "cached": is_cached,
+                "label": f"MLX: {clean}{suffix}",
+            }
+        )
+
+    models.append(
+        {
+            "backend": "openai_compat",
+            "model": config.openai_model,
+            "cached": True,
+            "label": f"Ollama / OpenAI-compat: {config.openai_model}",
+        }
+    )
+    return models
 
 
 class DonaRuntime:
@@ -485,21 +540,86 @@ class DonaRuntime:
     async def switch_tts(self, backend: str, voice: str) -> dict[str, Any]:
         clean_backend = backend.strip().lower() or self.config.tts_backend
         clean_voice = voice.strip() or self.config.tts_voice
-        self.config.tts_backend = clean_backend
-        self.config.tts_voice = clean_voice
+        target_model = (
+            "LoyalAI/Underdog-Woof"
+            if clean_backend == "woof"
+            else "mlx-community/Kokoro-82M-bf16"
+            if clean_backend in ("kokoro", "auto")
+            else self.config.tts_model
+        )
 
         if self.ui_only or self.tts is None:
+            self.config.tts_backend = clean_backend
+            self.config.tts_model = target_model
+            self.config.tts_voice = clean_voice
             self.hub.set_system_info(tts_backend=f"{clean_backend} (ui-only)")
             self.hub.add_event("tts", f"TTS preset set to {clean_backend}/{clean_voice}")
-            return {"ok": True, "backend": clean_backend, "voice": clean_voice}
+            return {"ok": True, "backend": clean_backend, "voice": clean_voice, "model": target_model}
 
-        new_tts = build_tts_engine(clean_backend, self.config.tts_model, clean_voice)
-        await asyncio.to_thread(new_tts.warmup)
+        try:
+            new_tts = build_tts_engine(clean_backend, target_model, clean_voice)
+            await asyncio.to_thread(new_tts.warmup)
+        except Exception as exc:
+            logger.exception("Failed switching TTS to %s/%s: %s", clean_backend, clean_voice, exc)
+            self.hub.add_event("tts", f"TTS switch failed ({clean_backend}/{clean_voice}): {exc}", level="danger")
+            return {"ok": False, "error": str(exc)}
+
         async with self.speech_lock:
             self.tts = new_tts
-        self.hub.set_system_info(tts_backend=type(new_tts).__name__)
-        self.hub.add_event("tts", f"Switched TTS engine to {type(new_tts).__name__} ({clean_voice})")
-        return {"ok": True, "backend": clean_backend, "voice": clean_voice, "class": type(new_tts).__name__}
+            self.config.tts_backend = clean_backend
+            self.config.tts_model = target_model
+            self.config.tts_voice = clean_voice
+        cls_name = type(new_tts).__name__
+        self.hub.set_system_info(tts_backend=cls_name)
+        self.hub.add_event("tts", f"Switched TTS engine to {cls_name} ({clean_voice})")
+        return {"ok": True, "backend": clean_backend, "voice": clean_voice, "model": target_model, "class": cls_name}
+
+    async def switch_llm(self, backend: str, model: str) -> dict[str, Any]:
+        clean_backend = backend.strip().lower() or self.config.llm_backend
+        if clean_backend not in ("auto", "mlx", "openai_compat"):
+            return {"ok": False, "error": f"Unsupported LLM backend: {clean_backend}"}
+        clean_model = model.strip()
+        if not clean_model:
+            return {"ok": False, "error": "Model name cannot be empty"}
+
+        next_mlx_model = clean_model if clean_backend in ("auto", "mlx") else self.config.llm_model
+        next_openai_model = clean_model if clean_backend == "openai_compat" else self.config.openai_model
+
+        if self.ui_only or self.llm is None:
+            self.config.llm_backend = clean_backend
+            self.config.llm_model = next_mlx_model
+            self.config.openai_model = next_openai_model
+            self.hub.set_system_info(llm_backend=f"{clean_backend} (ui-only)", llm_model=clean_model)
+            self.hub.add_event("llm", f"LLM preset set to {clean_backend}/{clean_model}")
+            return {"ok": True, "backend": clean_backend, "model": clean_model}
+
+        try:
+            new_llm = build_llm_backend(
+                backend=clean_backend,
+                mlx_model=next_mlx_model,
+                openai_base_url=self.config.openai_base_url,
+                openai_api_key=self.config.openai_api_key,
+                openai_model=next_openai_model,
+                max_tokens=self.config.llm_max_tokens,
+                temperature=self.config.llm_temperature,
+            )
+            await asyncio.to_thread(new_llm.warmup)
+        except Exception as exc:
+            logger.exception("Failed switching LLM to %s/%s: %s", clean_backend, clean_model, exc)
+            self.hub.add_event("llm", f"LLM switch failed ({clean_backend}/{clean_model}): {exc}", level="danger")
+            return {"ok": False, "error": str(exc)}
+
+        async with self.speech_lock:
+            if self.llm is not None:
+                new_llm.history = self.llm.get_history()
+            self.llm = new_llm
+            self.config.llm_backend = clean_backend
+            self.config.llm_model = next_mlx_model
+            self.config.openai_model = next_openai_model
+        cls_name = type(new_llm).__name__
+        self.hub.set_system_info(llm_backend=cls_name, llm_model=clean_model)
+        self.hub.add_event("llm", f"Switched LLM engine to {cls_name} ({clean_model})")
+        return {"ok": True, "backend": clean_backend, "model": clean_model, "class": cls_name}
 
     async def _generate_and_speak(
         self,

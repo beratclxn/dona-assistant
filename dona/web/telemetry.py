@@ -289,6 +289,8 @@ class TelemetryHub:
                 "audio": audio_dict,
                 "robot": robot_dict,
                 "llm": {
+                    "backend": config.llm_backend,
+                    "model": config.openai_model if config.llm_backend == "openai_compat" else config.llm_model,
                     "temperature": config.llm_temperature,
                     "max_tokens": config.llm_max_tokens,
                     "max_sentences": config.llm_max_sentences,
