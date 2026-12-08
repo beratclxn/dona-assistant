@@ -789,9 +789,11 @@
         const vLabel = iaq.validity_label;
         document.getElementById("sub-smoke").textContent = iaq.smoke_alert
           ? "SMOKE / VOC SPIKE DETECTED!"
-          : (vLabel && vLabel !== "normal"
-            ? `ENS160 ${vLabel.replace("_", " ")}…`
-            : (iaq.is_calibrated ? "Air clean & calibrated" : "Calibrating baseline…"));
+          : (vLabel === "invalid"
+            ? "ENS160 not responding (AHT21 active)"
+            : (vLabel && vLabel !== "normal"
+              ? `ENS160 ${vLabel.replace("_", " ")}…`
+              : (iaq.is_calibrated ? "Air clean & calibrated" : "Calibrating baseline…")));
       }
       if (d.weather) {
         document.getElementById("val-weather").textContent = `${d.weather.temperature_c} °C`;

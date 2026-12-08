@@ -2,12 +2,15 @@
  * Standalone ENS160 + AHT21 Bench Test (Arduino Nano)
  *
  * Uses ONLY built-in <Wire.h> — open Serial Monitor at 115200 baud.
+ * Disables Nano's internal 5V I2C pull-ups so the 3.3V ENS160 bus isn't pulled to 5V.
  *
  * Wiring:
  *   VIN -> 5V (or 3.3V if 3.3V-only board; do NOT power through 3V3 pin!)
  *   GND -> GND
  *   SDA -> A4
  *   SCL -> A5
+ *   CS  -> 3.3 (on the sensor board, to force I2C mode)
+ *   ADD -> GND (0x52) or 3.3 / open (0x53)
  */
 
 #include <Wire.h>
@@ -21,7 +24,7 @@ uint8_t ensAddr = 0;
 bool readRegs(uint8_t addr, uint8_t reg, uint8_t *buf, uint8_t len) {
   Wire.beginTransmission(addr);
   Wire.write(reg);
-  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.endTransmission(true) != 0) return false;
   if (Wire.requestFrom(addr, len) < len) return false;
   for (uint8_t i = 0; i < len; i++) buf[i] = Wire.read();
   return true;
@@ -51,15 +54,51 @@ void scanI2C() {
   Serial.println();
 }
 
+bool tryInitENS160() {
+  const uint8_t cands[2] = {ENS160_ADDR_PRIMARY, ENS160_ADDR_ALT};
+  for (uint8_t i = 0; i < 2; i++) {
+    uint8_t cand = cands[i];
+    Wire.beginTransmission(cand);
+    if (Wire.endTransmission() == 0) {
+      Serial.print(F("ENS160 ACK at 0x"));
+      Serial.print(cand, HEX);
+      uint8_t idBuf[2] = {0, 0};
+      if (readRegs(cand, 0x00, idBuf, 2)) {
+        uint16_t partId = (uint16_t)idBuf[0] | ((uint16_t)idBuf[1] << 8);
+        Serial.print(F(", PART_ID=0x"));
+        if (partId < 0x1000) Serial.print('0');
+        if (partId < 0x0100) Serial.print('0');
+        if (partId < 0x0010) Serial.print('0');
+        Serial.println(partId, HEX);
+        if (partId == 0x0160) {
+          ensAddr = cand;
+          writeReg8(ensAddr, 0x10, 0x02);
+          delay(20);
+          Serial.print(F("ENS160 OK at 0x"));
+          Serial.println(ensAddr, HEX);
+          return true;
+        }
+      } else {
+        Serial.println(F(", PART_ID read failed"));
+      }
+    }
+  }
+  Serial.println(F("ENS160 NOT FOUND at 0x53 or 0x52"));
+  return false;
+}
+
 void setup() {
   Serial.begin(115200);
   Wire.begin();
-  Wire.setClock(100000UL);
+  digitalWrite(SDA, LOW);
+  digitalWrite(SCL, LOW);
+  Wire.setClock(50000UL);
   delay(100);
   Serial.println(F("\n=== ENS160 + AHT21 Bench Test ==="));
   scanI2C();
 
-  if (Wire.requestFrom((uint8_t)AHT21_ADDR, (uint8_t)1) >= 1) {
+  Wire.beginTransmission(AHT21_ADDR);
+  if (Wire.endTransmission() == 0 && Wire.requestFrom((uint8_t)AHT21_ADDR, (uint8_t)1) >= 1) {
     uint8_t st = Wire.read();
     if ((st & 0x08) == 0) {
       Wire.beginTransmission(AHT21_ADDR);
@@ -74,27 +113,15 @@ void setup() {
     Serial.println(F("AHT21 NOT FOUND at 0x38"));
   }
 
-  const uint8_t cands[2] = {ENS160_ADDR_PRIMARY, ENS160_ADDR_ALT};
-  for (uint8_t i = 0; i < 2; i++) {
-    uint8_t cand = cands[i];
-    uint8_t idBuf[2] = {0, 0};
-    if (readRegs(cand, 0x00, idBuf, 2)) {
-      uint16_t partId = (uint16_t)idBuf[0] | ((uint16_t)idBuf[1] << 8);
-      if (partId == 0x0160) {
-        ensAddr = cand;
-        writeReg8(ensAddr, 0x10, 0x02);
-        Serial.print(F("ENS160 OK (PART_ID=0x0160) at 0x"));
-        Serial.println(ensAddr, HEX);
-        break;
-      }
-    }
-  }
-  if (ensAddr == 0) {
-    Serial.println(F("ENS160 NOT FOUND at 0x53 or 0x52"));
-  }
+  tryInitENS160();
 }
 
 void loop() {
+  if (ensAddr == 0) {
+    scanI2C();
+    tryInitENS160();
+  }
+
   Wire.beginTransmission(AHT21_ADDR);
   Wire.write(0xAC);
   Wire.write(0x33);
@@ -136,6 +163,9 @@ void loop() {
     Serial.print(eco2);
     Serial.println(F(" ppm"));
   } else {
+    if (ensAddr != 0) {
+      ensAddr = 0;
+    }
     Serial.println(F("ENS160 read error"));
   }
 

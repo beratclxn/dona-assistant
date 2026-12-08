@@ -59,6 +59,7 @@ Adafruit_NeoPixel ring(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);
 bool ahtReady = false;
 bool ensReady = false;
 uint8_t ensAddr = 0;
+uint8_t ensRetryCounter = 0;
 unsigned long lastSampleMs = 0;
 
 // Fixed-size buffer avoids String heap fragmentation on 2 KB Nano SRAM.
@@ -131,7 +132,7 @@ bool writeReg16LE(uint8_t addr, uint8_t reg, uint16_t val) {
 bool readRegs(uint8_t addr, uint8_t reg, uint8_t *buf, uint8_t len) {
   Wire.beginTransmission(addr);
   Wire.write(reg);
-  if (Wire.endTransmission(false) != 0) {
+  if (Wire.endTransmission(true) != 0) {
     return false;
   }
   if (Wire.requestFrom(addr, len) < len) {
@@ -312,7 +313,10 @@ void setup() {
   Serial.begin(SERIAL_BAUD);
   pinMode(RADAR_OUT_PIN, INPUT);
   Wire.begin();
-  Wire.setClock(100000UL);
+  // Disable internal 5V I2C pull-ups so the 3.3V ENS160 bus isn't pulled up to 5V.
+  digitalWrite(SDA, LOW);
+  digitalWrite(SCL, LOW);
+  Wire.setClock(50000UL);
   delay(40);  // Allow AHT21 / ENS160 power-on stabilization
 
 #if ENABLE_LED_RING
@@ -343,11 +347,7 @@ void loop() {
   if (!ahtReady) {
     ahtReady = initAHT21();
   }
-  if (!ensReady) {
-    ensReady = initENS160();
-  }
-
-  if (!ahtReady || !ensReady) {
+  if (!ahtReady) {
     printNotFoundJson(present, now);
     return;
   }
@@ -360,16 +360,28 @@ void loop() {
     return;
   }
 
-  compensateENS160(tempC, humPct);
+  if (!ensReady) {
+    ensRetryCounter++;
+    if (ensRetryCounter >= 5) {
+      ensRetryCounter = 0;
+      ensReady = initENS160();
+    }
+  }
 
   uint8_t validity = 3;
   uint8_t aqi = 0;
   uint16_t tvoc = 0;
   uint16_t eco2 = 400;
-  if (!readENS160(validity, aqi, tvoc, eco2)) {
-    ensReady = false;
-    printNotFoundJson(present, now);
-    return;
+  if (ensReady) {
+    compensateENS160(tempC, humPct);
+    if (!readENS160(validity, aqi, tvoc, eco2)) {
+      ensReady = false;
+      ensAddr = 0;
+      validity = 3;
+      aqi = 0;
+      tvoc = 0;
+      eco2 = 400;
+    }
   }
 
   Serial.print(F("{\"sensor\":\"ens160_aht21\",\"t\":"));
