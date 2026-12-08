@@ -99,6 +99,32 @@ def detect_arduino_port() -> Optional[str]:
     return candidates[0] if candidates else None
 
 
+def list_all_serial_ports() -> list[dict[str, Any]]:
+    """List non-virtual USB serial ports with Reachy motor tagging for the Admin UI."""
+    excluded = ("bluetooth", "debug-console", "wlan-debug", "airpods")
+    results: list[dict[str, Any]] = []
+    try:
+        from serial.tools import list_ports
+
+        for p in sorted(list_ports.comports(), key=lambda x: str(getattr(x, "device", ""))):
+            dev = str(getattr(p, "device", "") or "")
+            desc = str(getattr(p, "description", "") or "")
+            mfr = str(getattr(p, "manufacturer", "") or "")
+            if not dev or any(ex in f"{dev} {desc} {mfr}".lower() for ex in excluded):
+                continue
+            results.append(
+                {
+                    "device": dev,
+                    "description": desc,
+                    "manufacturer": mfr,
+                    "is_reachy": _is_reachy_motor_port(p),
+                }
+            )
+    except Exception:
+        pass
+    return results
+
+
 class SensorBridge(ABC):
     """Common interface for live Arduino Nano and mock sensor streams."""
 

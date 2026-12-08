@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dona — Care Station Admin</title>
+  <title>Dona — Mission Control Admin</title>
   <style>
     :root {
       --burgundy: #5C0A24;
@@ -35,7 +35,7 @@
     header {
       background: var(--burgundy);
       color: #FBE8EA;
-      padding: 16px 28px;
+      padding: 14px 28px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -43,80 +43,56 @@
       gap: 12px;
       border-bottom: 3px solid var(--burgundy-dark);
     }
-    .brand {
-      display: flex;
-      align-items: baseline;
-      gap: 14px;
-    }
-    .brand h1 {
-      font-family: var(--serif);
-      font-style: italic;
-      font-size: 2rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-    .brand .phonetic {
-      font-family: var(--mono);
-      font-size: 0.85rem;
-      opacity: 0.85;
-    }
-    .brand .subtitle {
-      font-size: 0.9rem;
-      opacity: 0.85;
-    }
-    .header-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
+    .brand { display: flex; align-items: baseline; gap: 14px; }
+    .brand h1 { font-family: var(--serif); font-style: italic; font-size: 1.95rem; font-weight: 600; letter-spacing: -0.02em; }
+    .brand .phonetic { font-family: var(--mono); font-size: 0.85rem; opacity: 0.85; }
+    .brand .subtitle { font-size: 0.88rem; opacity: 0.85; }
+    .header-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      background: rgba(255, 255, 255, 0.14);
-      color: #FFFDFC;
-      font-family: var(--mono);
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+      background: rgba(255, 255, 255, 0.14); color: #FFFDFC; font-family: var(--mono);
     }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #F97066;
-    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #F97066; }
     .dot.live { background: #32D583; }
 
     main {
-      max-width: 1440px;
+      max-width: 1460px;
       margin: 0 auto;
-      padding: 20px 24px 40px;
+      padding: 18px 24px 40px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
 
-    .grid-telemetry {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-      gap: 14px;
+    .grid-telemetry { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; }
+    .grid-2col { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+    .grid-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 1080px) { .grid-2col, .grid-equal { grid-template-columns: 1fr; } }
+
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px;
+      background: var(--ivory);
+      border: 1px solid var(--border);
+      border-radius: 12px;
     }
-    .grid-main {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 16px;
+    .tab-btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
     }
-    .grid-bottom {
-      display: grid;
-      grid-template-columns: 1.2fr 1fr 1fr;
-      gap: 16px;
-    }
-    @media (max-width: 1080px) {
-      .grid-main, .grid-bottom { grid-template-columns: 1fr; }
-    }
+    .tab-btn:hover { background: #FFF2F4; color: var(--burgundy); }
+    .tab-btn.active { background: var(--burgundy); color: #FFFDFC; }
+    .tab-pane { display: none; flex-direction: column; gap: 16px; }
+    .tab-pane.active { display: flex; }
 
     .card {
       background: var(--ivory);
@@ -126,276 +102,97 @@
       box-shadow: 0 2px 6px rgba(92, 10, 36, 0.05);
     }
     .card-title {
-      font-size: 0.74rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.07em;
-      color: var(--muted);
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+      color: var(--muted); margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     }
-    .metric-val {
-      font-family: var(--mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 1.75rem;
-      font-weight: 700;
-      color: var(--burgundy);
-      line-height: 1.15;
-    }
-    .metric-sub {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-top: 6px;
-      font-family: var(--mono);
-    }
+    .metric-val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 1.7rem; font-weight: 700; color: var(--burgundy); line-height: 1.15; }
+    .metric-sub { font-size: 0.78rem; color: var(--muted); margin-top: 5px; font-family: var(--mono); }
 
-    .badge {
-      display: inline-block;
-      padding: 2px 9px;
-      border-radius: 999px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
     .badge-ok { background: var(--sage-bg); color: var(--sage); }
     .badge-warn { background: var(--amber-bg); color: var(--amber); }
     .badge-danger { background: var(--red-bg); color: var(--red); }
     .badge-neutral { background: #F2E3E5; color: var(--burgundy); }
 
-    .bar-track {
-      width: 100%;
-      height: 8px;
-      background: #F1DCE0;
-      border-radius: 99px;
-      overflow: hidden;
-      margin-top: 8px;
-    }
-    .bar-fill {
-      height: 100%;
-      width: 0%;
-      background: var(--sage);
-      transition: width 0.35s ease, background 0.35s ease;
-    }
+    .bar-track { position: relative; width: 100%; height: 10px; background: #F1DCE0; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+    .bar-fill { height: 100%; width: 0%; background: var(--sage); transition: width 0.25s ease, background 0.25s ease; }
+    .vu-marker { position: absolute; top: 0; bottom: 0; width: 2px; background: #241318; opacity: 0.75; }
 
-    .chart-wrap {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-top: 6px;
-    }
+    .chart-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
     @media (max-width: 720px) { .chart-wrap { grid-template-columns: 1fr; } }
-    .chart-box {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      background: #FFF9FA;
-    }
-    .chart-box svg {
-      width: 100%;
-      height: 120px;
-      display: block;
-    }
+    .chart-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: #FFF9FA; }
+    .chart-box svg { width: 100%; height: 105px; display: block; }
 
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-      margin-top: 8px;
-    }
-    button {
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: #FFF7F8;
-      color: var(--burgundy);
-      font-weight: 600;
-      font-size: 0.8rem;
-      padding: 7px 12px;
-      border-radius: 8px;
+    .btn-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; align-items: center; }
+    button, .btn-link {
+      cursor: pointer; border: 1px solid var(--border); background: #FFF7F8; color: var(--burgundy);
+      font-weight: 600; font-size: 0.8rem; padding: 7px 12px; border-radius: 8px; text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center;
       transition: background 0.15s, transform 0.05s;
     }
-    button:hover { background: #F7D8DD; }
+    button:hover, .btn-link:hover { background: #F7D8DD; }
     button:active { transform: translateY(1px); }
-    button.primary {
-      background: var(--burgundy);
-      color: #FFFDFC;
-      border-color: var(--burgundy);
-    }
-    button.primary:hover { background: var(--burgundy-dark); }
-    button.danger {
-      background: var(--red-bg);
-      color: var(--red);
-      border-color: #F9B4AE;
-    }
+    button.primary, .btn-link.primary { background: var(--burgundy); color: #FFFDFC; border-color: var(--burgundy); }
+    button.primary:hover, .btn-link.primary:hover { background: var(--burgundy-dark); }
+    button.danger { background: var(--red-bg); color: var(--red); border-color: #F9B4AE; }
 
-    input, select {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 10px;
-      font-size: 0.85rem;
-      background: #FFFFFF;
-      color: var(--ink);
-      font-family: var(--sans);
+    input, select, textarea {
+      border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px;
+      font-size: 0.84rem; background: #FFFFFF; color: var(--ink); font-family: var(--sans);
     }
-    .form-inline {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
+    textarea, pre.inspector {
+      width: 100%; font-family: var(--mono); font-size: 0.75rem; line-height: 1.4;
+      background: #FFF9FA; border: 1px solid var(--border); border-radius: 8px; padding: 10px;
     }
-    .form-inline input[type="text"] { flex: 1; min-width: 0; }
+    pre.inspector { max-height: 220px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+
+    .form-inline { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .form-inline input[type="text"] { flex: 1; min-width: 160px; }
 
     .chat-log, .event-log {
-      height: 230px;
-      overflow-y: auto;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      background: #FFF9FA;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 0.84rem;
+      height: 230px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; background: #FFF9FA; display: flex; flex-direction: column; gap: 8px; font-size: 0.84rem;
     }
-    .chat-msg {
-      padding: 8px 10px;
-      border-radius: 9px;
-      line-height: 1.38;
-    }
-    .chat-msg.user {
-      background: #F4E0E3;
-      align-self: flex-end;
-      max-width: 85%;
-    }
-    .chat-msg.dona {
-      background: #FFFFFF;
-      border: 1px solid var(--border);
-      align-self: flex-start;
-      max-width: 90%;
-    }
-    .chat-meta {
-      font-size: 0.7rem;
-      color: var(--muted);
-      font-family: var(--mono);
-      margin-bottom: 2px;
-    }
+    .chat-msg { padding: 8px 10px; border-radius: 9px; line-height: 1.38; }
+    .chat-msg.user { background: #F4E0E3; align-self: flex-end; max-width: 85%; }
+    .chat-msg.dona { background: #FFFFFF; border: 1px solid var(--border); align-self: flex-start; max-width: 90%; }
+    .chat-meta { font-size: 0.7rem; color: var(--muted); font-family: var(--mono); margin-bottom: 2px; }
 
-    .event-item {
-      font-family: var(--mono);
-      font-size: 0.76rem;
-      padding: 4px 6px;
-      border-left: 3px solid var(--burgundy);
-      background: #FFFFFF;
-      border-radius: 4px;
-    }
+    .event-item { font-family: var(--mono); font-size: 0.76rem; padding: 4px 6px; border-left: 3px solid var(--burgundy); background: #FFFFFF; border-radius: 4px; }
     .event-item.warn { border-left-color: var(--amber); background: var(--amber-bg); }
     .event-item.danger { border-left-color: var(--red); background: var(--red-bg); }
 
-    .schedule-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-top: 8px;
-      max-height: 145px;
-      overflow-y: auto;
-    }
+    .schedule-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 140px; overflow-y: auto; }
     .schedule-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 6px 9px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #FFF9FA;
-      font-size: 0.82rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: #FFF9FA; font-size: 0.82rem;
     }
 
-    .threshold-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 6px;
-    }
-    .threshold-field label {
-      display: block;
-      font-size: 0.72rem;
-      color: var(--muted);
-      margin-bottom: 3px;
-      font-weight: 600;
-    }
-    .threshold-field input {
-      width: 100%;
-      font-family: var(--mono);
-      padding: 5px 8px;
-    }
+    .threshold-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin-top: 6px; }
+    .threshold-field label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+    .threshold-field input, .threshold-field select { width: 100%; font-family: var(--mono); padding: 5px 8px; }
 
-    .sys-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.8rem;
-      font-family: var(--mono);
-    }
-    .sys-table td {
-      padding: 4px 0;
-      border-bottom: 1px dashed var(--border);
-    }
-    .sys-table td:first-child { color: var(--muted); }
-    .sys-table td:last-child { text-align: right; font-weight: 600; }
+    .sys-table { width: 100%; border-collapse: collapse; font-size: 0.79rem; font-family: var(--mono); }
+    .sys-table th { text-align: left; color: var(--muted); font-size: 0.7rem; text-transform: uppercase; padding: 5px 4px; border-bottom: 1px solid var(--border); }
+    .sys-table td { padding: 5px 4px; border-bottom: 1px dashed var(--border); }
+    .sys-table td.num, .sys-table th.num { text-align: right; font-weight: 600; }
+
+    .slider-row { display: grid; grid-template-columns: 110px 1fr 56px; align-items: center; gap: 10px; margin-top: 8px; font-family: var(--mono); font-size: 0.78rem; }
+    .slider-row input[type="range"] { width: 100%; padding: 0; accent-color: var(--burgundy); }
 
     .sim-banner {
       display: none;
-      background: repeating-linear-gradient(
-        -45deg,
-        #FEF0C7,
-        #FEF0C7 14px,
-        #FDE293 14px,
-        #FDE293 28px
-      );
-      border-bottom: 3px solid #B54708;
-      color: #5C1D04;
-      padding: 12px 28px;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
+      background: repeating-linear-gradient(-45deg, #FEF0C7, #FEF0C7 14px, #FDE293 14px, #FDE293 28px);
+      border-bottom: 3px solid #B54708; color: #5C1D04; padding: 12px 28px;
+      align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
     }
     .sim-banner.active { display: flex; }
-    .sim-banner-text {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .sim-banner-title {
-      font-weight: 800;
-      font-size: 0.96rem;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-    }
-    .sim-banner-sub {
-      font-family: var(--mono);
-      font-size: 0.8rem;
-    }
-    .sim-progress-wrap {
-      width: 220px;
-      height: 8px;
-      background: rgba(92, 29, 4, 0.18);
-      border-radius: 99px;
-      overflow: hidden;
-    }
-    .sim-progress-fill {
-      height: 100%;
-      width: 0%;
-      background: #B54708;
-      transition: width 0.3s linear;
-    }
-    button.scenario-btn.active {
-      background: #FEF0C7;
-      border-color: #B54708;
-      color: #5C1D04;
-      box-shadow: 0 0 0 2px rgba(181, 71, 8, 0.25);
-    }
+    .sim-banner-title { font-weight: 800; font-size: 0.95rem; text-transform: uppercase; }
+    .sim-banner-sub { font-family: var(--mono); font-size: 0.8rem; }
+    .sim-progress-wrap { width: 220px; height: 8px; background: rgba(92, 29, 4, 0.18); border-radius: 99px; overflow: hidden; }
+    .sim-progress-fill { height: 100%; width: 0%; background: #B54708; transition: width 0.3s linear; }
+    button.scenario-btn.active { background: #FEF0C7; border-color: #B54708; color: #5C1D04; box-shadow: 0 0 0 2px rgba(181, 71, 8, 0.25); }
   </style>
 </head>
 <body>
@@ -403,53 +200,54 @@
     <div class="brand">
       <h1>Dona</h1>
       <span class="phonetic">/ˈdo.nɐ/</span>
-      <span class="subtitle">Care Station Admin & Live Telemetry</span>
+      <span class="subtitle">Operator Mission Control &amp; Telemetry</span>
     </div>
     <div class="header-pills">
       <span class="pill"><span id="ws-dot" class="dot"></span><span id="ws-status">Connecting…</span></span>
-      <span class="pill" id="pill-sim" style="display:none; background:#F79009; color:#241318;">SIMULATION ACTIVE (NOT REAL)</span>
+      <span class="pill" id="pill-sim" style="display:none; background:#F79009; color:#241318;">SIMULATION ACTIVE</span>
       <span class="pill" id="pill-os">OS: -</span>
       <span class="pill" id="pill-llm">LLM: -</span>
+      <span class="pill" id="pill-tts">TTS: -</span>
       <span class="pill" id="pill-sensor">Sensors: -</span>
     </div>
   </header>
 
   <div id="sim-banner" class="sim-banner" role="alert">
-    <div class="sim-banner-text">
+    <div>
       <div class="sim-banner-title">⚠ SIMULATION IS RUNNING — THIS IS NOT REAL SENSOR DATA</div>
       <div class="sim-banner-sub" id="sim-banner-detail">Scenario: -</div>
     </div>
     <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
       <div class="sim-progress-wrap"><div id="sim-progress-fill" class="sim-progress-fill"></div></div>
-      <button class="danger" onclick="stopScenario()">Stop Simulation (Return to Real Sensors)</button>
+      <button class="danger" onclick="stopScenario()">Stop Simulation</button>
     </div>
   </div>
 
   <main>
-    <!-- ROW 1: Live Telemetry Cards -->
+    <!-- ROW 1: Always-visible Live Telemetry Cards -->
     <section class="grid-telemetry">
       <div class="card">
-        <div class="card-title">Temperature (BME680) <span id="badge-temp" class="badge badge-neutral">--</span></div>
+        <div class="card-title">Temperature <span id="badge-temp" class="badge badge-neutral">--</span></div>
         <div class="metric-val" id="val-temp">-- °C</div>
-        <div class="metric-sub" id="sub-temp">Comfort: --</div>
+        <div class="metric-sub" id="sub-temp">Range: --</div>
       </div>
 
       <div class="card">
-        <div class="card-title">Humidity (BME680) <span id="badge-hum" class="badge badge-neutral">--</span></div>
+        <div class="card-title">Humidity <span id="badge-hum" class="badge badge-neutral">--</span></div>
         <div class="metric-val" id="val-hum">-- %</div>
-        <div class="metric-sub" id="sub-hum">Target: 40% RH</div>
+        <div class="metric-sub" id="sub-hum">Range: --</div>
       </div>
 
       <div class="card">
-        <div class="card-title">Pressure (BME680)</div>
+        <div class="card-title">Pressure</div>
         <div class="metric-val" id="val-pres">-- hPa</div>
-        <div class="metric-sub" id="sub-age">Packet age: --</div>
+        <div class="metric-sub" id="sub-age">Waiting for Arduino…</div>
       </div>
 
       <div class="card">
         <div class="card-title">Gas Resistance</div>
         <div class="metric-val" id="val-gas">-- kΩ</div>
-        <div class="metric-sub" id="sub-baseline">Baseline: -- kΩ</div>
+        <div class="metric-sub" id="sub-baseline">Baseline: --</div>
       </div>
 
       <div class="card">
@@ -462,7 +260,7 @@
       <div class="card">
         <div class="card-title">mmWave Radar <span id="badge-radar" class="badge badge-neutral">--</span></div>
         <div class="metric-val" id="val-radar">--</div>
-        <div class="metric-sub" id="sub-away">Away timer: --</div>
+        <div class="metric-sub" id="sub-away">Presence only</div>
       </div>
 
       <div class="card">
@@ -472,161 +270,371 @@
       </div>
     </section>
 
-    <!-- ROW 2: Live Charts + Dona Brain & Schedule -->
-    <section class="grid-main">
-      <div class="card">
-        <div class="card-title">
-          Live Sensor Timeline (Last 120 Readings)
-          <span class="metric-sub" id="history-count">0 samples</span>
-        </div>
-        <div class="chart-wrap">
-          <div class="chart-box">
-            <div class="card-title">IAQ Score (0–100) <span id="chart-iaq-now">--</span></div>
-            <svg id="svg-iaq" viewBox="0 0 360 110" preserveAspectRatio="none"></svg>
-          </div>
-          <div class="chart-box">
-            <div class="card-title">Temperature (°C) <span id="chart-temp-now">--</span></div>
-            <svg id="svg-temp" viewBox="0 0 360 110" preserveAspectRatio="none"></svg>
-          </div>
-        </div>
-        <div class="btn-row" id="scenario-panel" style="margin-top: 12px; align-items: center;">
-          <span class="card-title" style="margin: 0 6px 0 0;">Premade Demo Scenarios (Simulated):</span>
-          <div id="scenario-buttons" class="btn-row" style="margin-top: 0;"></div>
-          <button id="btn-stop-sim" class="danger" style="display:none;" onclick="stopScenario()">Stop Simulation</button>
-        </div>
-        <div class="btn-row" id="mock-panel" style="margin-top: 10px; display: none;">
-          <span class="card-title" style="margin: 0 6px 0 0; align-self: center;">Quick Mock Toggles:</span>
-          <button class="danger" onclick="mockAction('smoke_on')">Smoke Spike</button>
-          <button onclick="mockAction('hot_on')">Hot Room</button>
-          <button onclick="mockAction('away')">Leave Room</button>
-          <button onclick="mockAction('back')">Return</button>
-          <button onclick="mockAction('smoke_off'); mockAction('hot_off');">Clear Hazards</button>
-        </div>
+    <!-- TAB NAVIGATION -->
+    <nav class="tab-bar" role="tablist">
+      <button class="tab-btn active" onclick="switchTab('overview', this)">Overview &amp; Chat</button>
+      <button class="tab-btn" onclick="switchTab('audio', this)">Audio &amp; Puppet</button>
+      <button class="tab-btn" onclick="switchTab('brain', this)">Brain &amp; LLM X-Ray</button>
+      <button class="tab-btn" onclick="switchTab('robot', this)">Robot &amp; Export</button>
+    </nav>
 
-        <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);">
-          <div class="card-title" style="margin-bottom: 6px;">
-            <span>
-              Arduino Serial Bridge &amp; Built-in Monitor
-              <span id="badge-serial" class="badge badge-neutral" style="margin-left: 6px;">--</span>
-            </span>
-            <div class="btn-row" style="margin-top: 0;">
-              <span class="metric-sub" id="serial-port-label" style="margin-top:0; align-self:center;">Port: -</span>
-              <button id="btn-serial-toggle" onclick="toggleSerialPause()">Pause Serial (Release COM)</button>
+    <!-- TAB 1: OVERVIEW & CHAT -->
+    <section id="tab-overview" class="tab-pane active">
+      <div class="grid-2col">
+        <div class="card">
+          <div class="card-title">
+            Live Sensor Timeline (Last 120 Samples)
+            <span class="metric-sub" id="history-count">0 samples</span>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-box">
+              <div class="card-title">IAQ Score (0–100) <span id="chart-iaq-now">--</span></div>
+              <svg id="svg-iaq" viewBox="0 0 360 105" preserveAspectRatio="none"></svg>
+            </div>
+            <div class="chart-box">
+              <div class="card-title">Temperature (°C) <span id="chart-temp-now">--</span></div>
+              <svg id="svg-temp" viewBox="0 0 360 105" preserveAspectRatio="none"></svg>
+            </div>
+            <div class="chart-box">
+              <div class="card-title">Humidity (%) <span id="chart-hum-now">--</span></div>
+              <svg id="svg-hum" viewBox="0 0 360 105" preserveAspectRatio="none"></svg>
+            </div>
+            <div class="chart-box">
+              <div class="card-title">Gas Resistance (kΩ) <span id="chart-gas-now">--</span></div>
+              <svg id="svg-gas" viewBox="0 0 360 105" preserveAspectRatio="none"></svg>
             </div>
           </div>
-          <div id="serial-error-box" class="event-item danger" style="display:none; margin-bottom:6px;"></div>
-          <div id="serial-console" style="background:#1E1015; color:#FBE8EA; font-family:var(--mono); font-size:0.74rem; line-height:1.35; padding:8px 10px; border-radius:8px; height:96px; overflow-y:auto;"></div>
-          <div class="metric-sub" style="margin-top:4px;">COM conflict fix: release COM here before uploading in Arduino IDE, or share data via GET /api/sensor/latest &amp; POST /api/sensor/ingest.</div>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="card-title">
-          Dona Brain, Mood &amp; Schedule
-          <span id="badge-mood" class="badge badge-neutral">calm</span>
-        </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div>
-            <div class="metric-sub" id="brain-hydration" style="display:none;">Hydration: --</div>
-            <div class="metric-sub" id="brain-escalations">Escalations: none</div>
+          <div class="btn-row" id="scenario-panel" style="margin-top: 12px;">
+            <span class="card-title" style="margin: 0 6px 0 0;">Premade Demo Scenarios:</span>
+            <div id="scenario-buttons" class="btn-row" style="margin-top: 0;"></div>
+            <button id="btn-stop-sim" class="danger" style="display:none;" onclick="stopScenario()">Stop Sim</button>
           </div>
-          <button id="btn-drank-water" class="primary" style="display:none;" onclick="resetHydration()">I Drank Water</button>
-        </div>
+          <div class="btn-row" id="mock-panel" style="margin-top: 8px; display: none;">
+            <span class="card-title" style="margin: 0 6px 0 0;">Quick Mock:</span>
+            <button class="danger" onclick="mockAction('smoke_on')">Smoke Spike</button>
+            <button onclick="mockAction('hot_on')">Hot Room</button>
+            <button onclick="mockAction('away')">Leave Room</button>
+            <button onclick="mockAction('back')">Return</button>
+            <button onclick="mockAction('smoke_off'); mockAction('hot_off');">Clear</button>
+          </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);">
-          <div>
-            <span id="badge-wake" class="badge badge-neutral">Wake: --</span>
-            <span class="metric-sub" id="wake-detail" style="margin-left:6px;">Say "Dona"</span>
+          <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);">
+            <div class="card-title" style="margin-bottom: 6px;">
+              <span>Arduino Serial Bridge &amp; Monitor <span id="badge-serial" class="badge badge-neutral">--</span></span>
+              <div class="btn-row" style="margin-top: 0;">
+                <span class="metric-sub" id="serial-port-label" style="margin-top:0;">Port: -</span>
+                <select id="serial-port-select" style="padding:4px 8px; font-size:0.76rem; font-family:var(--mono);">
+                  <option value="auto">auto</option>
+                </select>
+                <button onclick="refreshSerialPorts()" style="padding:4px 9px;">Scan</button>
+                <button onclick="applySerialPort()" style="padding:4px 9px;">Set Port</button>
+                <button id="btn-serial-toggle" onclick="toggleSerialPause()">Pause Serial</button>
+              </div>
+            </div>
+            <div id="serial-error-box" class="event-item danger" style="display:none; margin-bottom:6px;"></div>
+            <div id="serial-console" style="background:#1E1015; color:#FBE8EA; font-family:var(--mono); font-size:0.74rem; line-height:1.35; padding:8px 10px; border-radius:8px; height:96px; overflow-y:auto;"></div>
           </div>
-          <div class="btn-row" style="margin-top:0;">
-            <button id="btn-wake-toggle" onclick="toggleWakeEnabled()">Wake Word: ON</button>
-            <button onclick="wakeAction('wake')">Wake Now</button>
-            <button onclick="wakeAction('sleep')">Sleep</button>
-          </div>
-        </div>
-
-        <div class="btn-row" style="margin-top: 10px;">
-          <button onclick="setMood('calm')">Calm</button>
-          <button onclick="setMood('worried')">Worried</button>
-          <button onclick="setMood('anxious')">Anxious</button>
-          <button class="danger" onclick="setMood('scolding')">Scolding</button>
         </div>
 
-        <div class="form-inline">
-          <input type="text" id="sched-title" placeholder="New reminder (e.g. Robotics Class)" />
-          <input type="number" id="sched-mins" value="5" min="1" max="1440" style="width:76px;" />
-          <button class="primary" onclick="addSchedule()">+ Add (min)</button>
-        </div>
-        <div class="schedule-list" id="schedule-list"></div>
-      </div>
-    </section>
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="card">
+            <div class="card-title">
+              Dona Brain, Wake &amp; Schedule
+              <span id="badge-mood" class="badge badge-neutral">calm</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div>
+                <div class="metric-sub" id="brain-hydration" style="display:none;">Hydration: --</div>
+                <div class="metric-sub" id="brain-escalations">Escalations: none</div>
+              </div>
+              <button id="btn-drank-water" class="primary" style="display:none;" onclick="resetHydration()">I Drank Water</button>
+            </div>
 
-    <!-- ROW 3: Chat + Robot Gestures & Thresholds + Pipeline Metrics & Event Log -->
-    <section class="grid-bottom">
-      <div class="card">
-        <div class="card-title">Live Conversation <span id="turn-count">0 turns</span></div>
-        <div class="chat-log" id="chat-log"></div>
-        <form class="form-inline" onsubmit="sendChat(event)">
-          <input type="text" id="chat-input" placeholder="Talk to Dona (e.g. Mom, is the air okay?)" />
-          <button type="submit" class="primary">Send</button>
-        </form>
-      </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);">
+              <div>
+                <span id="badge-wake" class="badge badge-neutral">Wake: --</span>
+                <span class="metric-sub" id="wake-detail" style="margin-left:6px;">Say "Dona"</span>
+              </div>
+              <div class="btn-row" style="margin-top:0;">
+                <button id="btn-wake-toggle" onclick="toggleWakeEnabled()">Wake Word: ON</button>
+                <button onclick="wakeAction('wake')">Wake Now</button>
+                <button onclick="wakeAction('sleep')">Sleep</button>
+              </div>
+            </div>
 
-      <div class="card">
-        <div class="card-title">Reachy Mini Gestures &amp; Thresholds</div>
-        <div class="btn-row">
-          <button onclick="triggerGesture('attentive_listen')">Attentive</button>
-          <button onclick="triggerGesture('thinking')">Thinking</button>
-          <button onclick="triggerGesture('calm_idle')">Calm Idle</button>
-          <button onclick="triggerGesture('worried')">Worried</button>
-          <button onclick="triggerGesture('anxious')">Anxious</button>
-          <button onclick="triggerGesture('scolding')">Scolding</button>
-          <button class="danger" onclick="triggerGesture('smoke_alarm')">Smoke Alarm</button>
-          <button onclick="triggerGesture('empty_room_callout')">Empty Room</button>
-        </div>
+            <div class="btn-row" style="margin-top: 10px;">
+              <button onclick="setMood('calm')">Calm</button>
+              <button onclick="setMood('worried')">Worried</button>
+              <button onclick="setMood('anxious')">Anxious</button>
+              <button class="danger" onclick="setMood('scolding')">Scolding</button>
+            </div>
 
-        <div class="threshold-grid" style="margin-top:12px;">
-          <div class="threshold-field">
-            <label>Temp Min (°C)</label>
-            <input type="number" step="0.5" id="th-temp-low" />
+            <div class="form-inline">
+              <input type="text" id="sched-title" placeholder="New reminder (e.g. Robotics Class)" />
+              <input type="number" id="sched-mins" value="5" min="1" max="1440" style="width:74px;" />
+              <button class="primary" onclick="addSchedule()">+ Add (min)</button>
+            </div>
+            <div class="schedule-list" id="schedule-list"></div>
           </div>
-          <div class="threshold-field">
-            <label>Temp Max (°C)</label>
-            <input type="number" step="0.5" id="th-temp-high" />
-          </div>
-          <div class="threshold-field">
-            <label>IAQ Warn (&lt;)</label>
-            <input type="number" step="1" id="th-iaq" />
-          </div>
-          <div class="threshold-field" id="field-th-hyd" style="display:none;">
-            <label>Hydration (min)</label>
-            <input type="number" step="1" id="th-hyd" />
-          </div>
-          <div class="threshold-field">
-            <label>Empty Room (sec)</label>
-            <input type="number" step="5" id="th-empty" />
-          </div>
-          <div class="threshold-field" style="display:flex; align-items:flex-end;">
-            <button class="primary" style="width:100%;" onclick="saveThresholds()">Save Thresholds</button>
+
+          <div class="card">
+            <div class="card-title">Live Conversation <span id="turn-count">0 turns</span></div>
+            <div class="chat-log" id="chat-log" style="height: 205px;"></div>
+            <form class="form-inline" onsubmit="sendChat(event)">
+              <input type="text" id="chat-input" placeholder="Talk to Dona (e.g. How is the air?)" />
+              <button type="submit" class="primary">Send</button>
+            </form>
           </div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-title">Pipeline Latency &amp; Event Log</div>
-        <table class="sys-table" style="margin-bottom:10px;">
-          <tr><td>STT Latency</td><td id="m-stt">-</td></tr>
-          <tr><td>LLM TTFT / Speed</td><td id="m-llm">-</td></tr>
-          <tr><td>TTS Synthesis</td><td id="m-tts">-</td></tr>
-          <tr><td>Active Backends</td><td id="m-backends">-</td></tr>
-        </table>
-        <div class="event-log" id="event-log" style="height: 155px;"></div>
+        <div style="display:grid; grid-template-columns: 280px 1fr; gap: 16px;">
+          <table class="sys-table">
+            <tr><td>STT Latency</td><td class="num" id="m-stt">-</td></tr>
+            <tr><td>LLM TTFT / Speed</td><td class="num" id="m-llm">-</td></tr>
+            <tr><td>TTS Synthesis</td><td class="num" id="m-tts">-</td></tr>
+            <tr><td>Active Backends</td><td class="num" id="m-backends">-</td></tr>
+          </table>
+          <div class="event-log" id="event-log" style="height: 120px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AUDIO & PUPPET -->
+    <section id="tab-audio" class="tab-pane">
+      <div class="grid-equal">
+        <div class="card">
+          <div class="card-title">
+            Live Microphone VU Meter &amp; VAD Inspector
+            <span id="badge-vad" class="badge badge-neutral">Idle</span>
+          </div>
+          <div class="metric-sub" id="mic-source-label">Source: -</div>
+          <div class="bar-track" style="height:16px; margin-top:10px;">
+            <div id="vu-bar-fill" class="bar-fill"></div>
+            <div id="vu-thresh-marker" class="vu-marker" style="left: 14%;"></div>
+          </div>
+          <div class="metric-sub" id="vu-stats">RMS: 0.0000 · Noise Floor: 0.0040 · Threshold: 0.0140</div>
+          <div class="btn-row" style="margin-top:12px;">
+            <button id="btn-mic-mute" onclick="toggleMicMute()">Mic: LISTENING</button>
+            <span class="metric-sub" id="speaking-mute-status" style="margin-top:0;">Echo gate: open</span>
+          </div>
+
+          <div style="margin-top:14px; padding-top:10px; border-top:1px dashed var(--border);">
+            <div class="card-title">Last STT &amp; Wake-Word Decision</div>
+            <div class="metric-sub" id="last-stt-meta">Waiting for voice input…</div>
+            <pre class="inspector" id="last-stt-text" style="max-height:80px; margin-top:6px;">(no speech captured yet)</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Puppet Mode ("Say Aloud") &amp; Live TTS Switcher</div>
+          <form class="form-inline" style="margin-top:4px;" onsubmit="sendPuppet(event)">
+            <input type="text" id="puppet-text" placeholder="Type exact words for Dona to speak…" />
+            <select id="puppet-mood">
+              <option value="calm">Mood: calm</option>
+              <option value="worried">Mood: worried</option>
+              <option value="anxious">Mood: anxious</option>
+              <option value="scolding">Mood: scolding</option>
+            </select>
+            <select id="puppet-gesture">
+              <option value="">Auto gesture</option>
+              <option value="calm_idle">calm_idle</option>
+              <option value="attentive_listen">attentive_listen</option>
+              <option value="thinking">thinking</option>
+              <option value="worried">worried</option>
+              <option value="anxious">anxious</option>
+              <option value="scolding">scolding</option>
+              <option value="smoke_alarm">smoke_alarm</option>
+              <option value="empty_room_callout">empty_room_callout</option>
+            </select>
+            <button type="submit" class="primary">Speak Now</button>
+          </form>
+
+          <div style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border);">
+            <div class="card-title">Active Voice / TTS Engine <span id="tts-active-pill" class="badge badge-neutral">-</span></div>
+            <div class="threshold-grid">
+              <div class="threshold-field">
+                <label>Backend</label>
+                <select id="tts-backend-select">
+                  <option value="kokoro">kokoro (MLX / ONNX)</option>
+                  <option value="woof">woof (Underdog Woof)</option>
+                  <option value="macos_say">macos_say</option>
+                  <option value="windows_sapi">windows_sapi</option>
+                </select>
+              </div>
+              <div class="threshold-field">
+                <label>Voice ID</label>
+                <select id="tts-voice-select">
+                  <option value="bf_isabella">bf_isabella (Kokoro UK)</option>
+                  <option value="af_heart">af_heart (Kokoro US)</option>
+                  <option value="bf_emma">bf_emma (Kokoro UK)</option>
+                  <option value="juno">juno (Woof)</option>
+                  <option value="mira">mira (Woof)</option>
+                </select>
+              </div>
+              <div class="threshold-field" style="display:flex; align-items:flex-end; gap:6px;">
+                <button type="button" class="primary" onclick="applyTTSSwitch()">Apply Voice</button>
+                <button type="button" onclick="testCurrentVoice()">Test</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BRAIN & LLM X-RAY -->
+    <section id="tab-brain" class="tab-pane">
+      <div class="grid-equal">
+        <div class="card">
+          <div class="card-title">
+            Proactive State Machine X-Ray
+            <span id="badge-proactive-mute" class="badge badge-ok">Alerts ON</span>
+          </div>
+          <div class="btn-row" style="margin-top:0; margin-bottom:10px;">
+            <button id="btn-proactive-mute" onclick="toggleProactiveMute()">Mute Alerts (Silent)</button>
+            <button onclick="resetAllCooldowns()">Reset All Cooldowns</button>
+            <span class="metric-sub" id="global-cooldown-label" style="margin-top:0;">Global Cooldown: ready</span>
+          </div>
+          <table class="sys-table">
+            <thead>
+              <tr><th>Category</th><th class="num">Sustained</th><th class="num">Cooldown Left</th><th class="num">Esc</th></tr>
+            </thead>
+            <tbody id="xray-timers-body"></tbody>
+          </table>
+
+          <div style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border);">
+            <div class="card-title">Full Thresholds &amp; Timing</div>
+            <div class="threshold-grid">
+              <div class="threshold-field"><label>Temp Min (°C)</label><input type="number" step="0.5" id="th-temp-low" /></div>
+              <div class="threshold-field"><label>Temp Max (°C)</label><input type="number" step="0.5" id="th-temp-high" /></div>
+              <div class="threshold-field"><label>Humidity Min (%)</label><input type="number" step="1" id="th-hum-low" /></div>
+              <div class="threshold-field"><label>Humidity Max (%)</label><input type="number" step="1" id="th-hum-high" /></div>
+              <div class="threshold-field"><label>IAQ Warn (&lt;)</label><input type="number" step="1" id="th-iaq" /></div>
+              <div class="threshold-field"><label>Alert Persist (sec)</label><input type="number" step="1" id="th-persist" /></div>
+              <div class="threshold-field"><label>Global Cooldown (sec)</label><input type="number" step="5" id="th-global-cd" /></div>
+              <div class="threshold-field"><label>Empty Room (sec)</label><input type="number" step="5" id="th-empty" /></div>
+              <div class="threshold-field" id="field-th-hyd" style="display:none;"><label>Hydration (min)</label><input type="number" step="1" id="th-hyd" /></div>
+              <div class="threshold-field" style="display:flex; align-items:flex-end;">
+                <button class="primary" style="width:100%;" onclick="saveThresholds()">Save Thresholds</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            LLM Live Parameters &amp; Brain Inspector
+            <span class="metric-sub" id="llm-history-turns">0 turns in RAM</span>
+          </div>
+          <div class="threshold-grid">
+            <div class="threshold-field"><label>Temperature</label><input type="number" step="0.05" min="0" max="1.5" id="llm-temp" /></div>
+            <div class="threshold-field"><label>Max Tokens</label><input type="number" step="10" min="20" max="512" id="llm-max-tokens" /></div>
+            <div class="threshold-field"><label>Max Sentences</label><input type="number" step="1" min="1" max="6" id="llm-max-sentences" /></div>
+          </div>
+          <div class="threshold-field" style="margin-top:8px;">
+            <label>Extra Operator Instructions (appended live to System Prompt)</label>
+            <textarea id="llm-extra" rows="2" placeholder="Optional live override (e.g. Speak extra gently right now.)"></textarea>
+          </div>
+          <div class="btn-row">
+            <button class="primary" onclick="saveLLMConfig()">Save LLM Settings</button>
+            <button class="danger" onclick="clearLLMMemory()">Clear LLM Memory</button>
+            <button onclick="refreshLLMInspector()">Refresh X-Ray</button>
+          </div>
+
+          <div class="card-title" style="margin-top:12px;">Live System Prompt Preview</div>
+          <pre class="inspector" id="xray-system-prompt">(click Refresh X-Ray or switch to this tab)</pre>
+          <div class="card-title" style="margin-top:10px;">Conversation History Buffer</div>
+          <pre class="inspector" id="xray-history" style="max-height:140px;">[]</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ROBOT & EXPORT -->
+    <section id="tab-robot" class="tab-pane">
+      <div class="grid-equal">
+        <div class="card">
+          <div class="card-title">
+            Reachy Mini Hardware &amp; Pose Sliders
+            <span id="badge-robot" class="badge badge-neutral">Desktop</span>
+          </div>
+          <div class="btn-row" style="margin-top:0;">
+            <button class="primary" onclick="robotPower('wake_up')">Wake Up Motors</button>
+            <button onclick="robotPower('sleep')">Go to Sleep</button>
+            <button onclick="centerPose()">Center Pose</button>
+          </div>
+
+          <div style="margin-top:12px;">
+            <div class="slider-row"><span>Pitch (deg)</span><input type="range" id="pose-pitch" min="-25" max="25" value="0" oninput="updatePoseVal('pitch')" /><span id="val-pose-pitch">0°</span></div>
+            <div class="slider-row"><span>Yaw (deg)</span><input type="range" id="pose-yaw" min="-45" max="45" value="0" oninput="updatePoseVal('yaw')" /><span id="val-pose-yaw">0°</span></div>
+            <div class="slider-row"><span>Roll (deg)</span><input type="range" id="pose-roll" min="-25" max="25" value="0" oninput="updatePoseVal('roll')" /><span id="val-pose-roll">0°</span></div>
+            <div class="slider-row"><span>Left Ant</span><input type="range" id="pose-lant" min="-60" max="60" value="8" oninput="updatePoseVal('lant')" /><span id="val-pose-lant">8°</span></div>
+            <div class="slider-row"><span>Right Ant</span><input type="range" id="pose-rant" min="-60" max="60" value="8" oninput="updatePoseVal('rant')" /><span id="val-pose-rant">8°</span></div>
+            <div class="btn-row">
+              <button class="primary" onclick="applyPose()">Apply Head &amp; Antennas</button>
+            </div>
+          </div>
+
+          <div style="margin-top:14px; padding-top:10px; border-top:1px dashed var(--border);">
+            <div class="card-title">Quick Expressive Gestures</div>
+            <div class="btn-row">
+              <button onclick="triggerGesture('attentive_listen')">Attentive</button>
+              <button onclick="triggerGesture('thinking')">Thinking</button>
+              <button onclick="triggerGesture('calm_idle')">Calm Idle</button>
+              <button onclick="triggerGesture('worried')">Worried</button>
+              <button onclick="triggerGesture('anxious')">Anxious</button>
+              <button onclick="triggerGesture('scolding')">Scolding</button>
+              <button class="danger" onclick="triggerGesture('smoke_alarm')">Smoke Alarm</button>
+              <button onclick="triggerGesture('empty_room_callout')">Empty Room</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="card">
+            <div class="card-title">Sound Direction (DoA) &amp; Live Reachy Camera</div>
+            <div style="display:flex; gap:18px; align-items:center; flex-wrap:wrap;">
+              <div style="text-align:center;">
+                <svg id="svg-doa" width="120" height="120" viewBox="0 0 120 120">
+                  <circle cx="60" cy="60" r="50" fill="#FFF9FA" stroke="#E7CCD0" stroke-width="2" />
+                  <circle cx="60" cy="60" r="5" fill="#5C0A24" />
+                  <line id="doa-needle" x1="60" y1="60" x2="60" y2="16" stroke="#5C0A24" stroke-width="3.5" stroke-linecap="round" />
+                </svg>
+                <div class="metric-sub" id="doa-label">DoA: --</div>
+              </div>
+              <div style="flex:1; min-width:220px;">
+                <div class="btn-row" style="margin-top:0; margin-bottom:8px;">
+                  <button id="btn-cam-toggle" onclick="toggleCameraPreview()">Start Camera Preview</button>
+                  <span class="metric-sub" id="cam-status" style="margin-top:0;">Camera idle</span>
+                </div>
+                <div style="border:1px solid var(--border); border-radius:10px; background:#1E1015; min-height:135px; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+                  <img id="reachy-cam-img" alt="Reachy camera feed" style="display:none; width:100%; max-height:220px; object-fit:contain;" />
+                  <span id="reachy-cam-empty" style="color:#FBE8EA; opacity:0.65; font-family:var(--mono); font-size:0.76rem;">Camera preview off or unavailable</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Data &amp; Telemetry Export</div>
+            <p class="metric-sub" style="margin-top:0;">Download the live sensor timeline and complete session diagnostics for project reports or debugging.</p>
+            <div class="btn-row" style="margin-top:10px;">
+              <a class="btn-link primary" href="/api/export/sensors.csv" download="dona-sensors.csv">Download Sensors (.csv)</a>
+              <a class="btn-link" href="/api/export/session.json" download="dona-session.json">Download Full Session (.json)</a>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 
   <script>
     let thresholdsLoaded = false;
+    let llmLoaded = false;
+    let portsLoaded = false;
+    let camTimer = null;
 
     function esc(s) {
       return String(s ?? "")
@@ -635,14 +643,23 @@
         .replaceAll(">", "&gt;");
     }
 
+    function switchTab(tabId, btn) {
+      document.querySelectorAll(".tab-pane").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+      document.getElementById(`tab-${tabId}`).classList.add("active");
+      if (btn) btn.classList.add("active");
+      if (tabId === "brain") refreshLLMInspector();
+      if (tabId === "overview" && !portsLoaded) refreshSerialPorts();
+    }
+
     function renderSparkline(svgId, values, minV, maxV, strokeColor) {
       const svg = document.getElementById(svgId);
       const clean = values.filter(v => v !== null && v !== undefined && !Number.isNaN(v));
       if (clean.length < 2) {
-        svg.innerHTML = '<text x="10" y="60" fill="#765860" font-size="12" font-family="monospace">Collecting data…</text>';
+        svg.innerHTML = '<text x="10" y="55" fill="#765860" font-size="12" font-family="monospace">Collecting data…</text>';
         return;
       }
-      const w = 360, h = 110, pad = 8;
+      const w = 360, h = 105, pad = 8;
       const lo = Math.min(minV, ...clean);
       const hi = Math.max(maxV, ...clean);
       const span = Math.max(0.1, hi - lo);
@@ -686,11 +703,11 @@
         `).join("");
       }
 
+      const aud = d.audio || {};
       document.getElementById("pill-os").textContent = `OS: ${d.system.os}`;
       document.getElementById("pill-llm").textContent = `LLM: ${d.system.llm_backend} (${d.system.llm_model})`;
-      document.getElementById("pill-sensor").textContent = sim.active
-        ? `Sensors: SIMULATED (NOT REAL)`
-        : `Sensors: ${d.system.sensor_mode}`;
+      document.getElementById("pill-tts").textContent = `TTS: ${aud.tts_backend || "-"} (${aud.tts_voice || "-"})`;
+      document.getElementById("pill-sensor").textContent = sim.active ? "Sensors: SIMULATED" : `Sensors: ${d.system.sensor_mode}`;
 
       const s = d.sensor;
       const th = d.thresholds;
@@ -700,13 +717,14 @@
         const tBadge = document.getElementById("badge-temp");
         if (s.temperature_c < th.temp_low_c || s.temperature_c > th.temp_high_c) {
           tBadge.className = "badge badge-warn";
-          tBadge.textContent = s.temperature_c < th.temp_low_c ? "Cold" : "Warm";
+          tBadge.textContent = s.temperature_c < th.temp_low_c ? "Cold" : "Hot";
         } else {
           tBadge.className = "badge badge-ok";
           tBadge.textContent = "Comfy";
         }
 
         document.getElementById("val-hum").textContent = `${s.humidity_pct.toFixed(1)} %`;
+        document.getElementById("sub-hum").textContent = `Range: ${th.humidity_low}–${th.humidity_high}%`;
         const hBadge = document.getElementById("badge-hum");
         if (s.humidity_pct < th.humidity_low || s.humidity_pct > th.humidity_high) {
           hBadge.className = "badge badge-warn";
@@ -732,56 +750,43 @@
         rBadge.className = s.present ? "badge badge-ok" : "badge badge-warn";
         rBadge.textContent = s.present ? "In Room" : "Away";
         document.getElementById("sub-away").textContent = s.present
-          ? "Active presence detected"
+          ? "Presence detected (1D radar)"
           : `Empty for ${d.brain.away_sec}s (callout @ ${th.empty_room_callout_sec}s)`;
       }
 
       document.getElementById("mock-panel").style.display = s.is_mock ? "flex" : "none";
 
-      // Arduino Serial Bridge & Built-in Monitor
+      // Serial Monitor & Port
       const ser = d.serial || { port: null, requested_port: "auto", paused: false, connected: false, last_error: null, raw_lines: [] };
       window._serialPaused = !!ser.paused;
       const serBadge = document.getElementById("badge-serial");
       const serBtn = document.getElementById("btn-serial-toggle");
       const serErrBox = document.getElementById("serial-error-box");
-      document.getElementById("serial-port-label").textContent = ser.is_mock
-        ? "Mode: Mock"
-        : `Port: ${ser.port || ser.requested_port || "auto"}`;
+      document.getElementById("serial-port-label").textContent = ser.is_mock ? "Mode: Mock" : `Port: ${ser.port || ser.requested_port || "auto"}`;
       if (ser.is_mock) {
-        serBadge.className = "badge badge-neutral";
-        serBadge.textContent = "Mock Sensors";
-        serBtn.style.display = "none";
+        serBadge.className = "badge badge-neutral"; serBadge.textContent = "Mock"; serBtn.style.display = "none";
       } else if (ser.paused) {
-        serBadge.className = "badge badge-warn";
-        serBadge.textContent = "Paused (COM Free)";
-        serBtn.style.display = "inline-block";
-        serBtn.textContent = "Resume Serial";
+        serBadge.className = "badge badge-warn"; serBadge.textContent = "Paused (COM Free)";
+        serBtn.style.display = "inline-block"; serBtn.textContent = "Resume Serial";
       } else if (ser.connected) {
-        serBadge.className = "badge badge-ok";
-        serBadge.textContent = "Streaming";
-        serBtn.style.display = "inline-block";
-        serBtn.textContent = "Pause Serial (Release COM)";
+        serBadge.className = "badge badge-ok"; serBadge.textContent = "Streaming";
+        serBtn.style.display = "inline-block"; serBtn.textContent = "Pause Serial";
       } else {
-        serBadge.className = "badge badge-danger";
-        serBadge.textContent = "Disconnected";
-        serBtn.style.display = "inline-block";
-        serBtn.textContent = "Pause Serial (Release COM)";
+        serBadge.className = "badge badge-danger"; serBadge.textContent = "Disconnected";
+        serBtn.style.display = "inline-block"; serBtn.textContent = "Pause Serial";
       }
-      if (ser.last_error) {
-        serErrBox.style.display = "block";
-        serErrBox.textContent = ser.last_error;
-      } else {
-        serErrBox.style.display = "none";
-      }
+      if (ser.last_error) { serErrBox.style.display = "block"; serErrBox.textContent = ser.last_error; }
+      else { serErrBox.style.display = "none"; }
+
       const serConsole = document.getElementById("serial-console");
       const serAtBottom = serConsole.scrollTop + serConsole.clientHeight >= serConsole.scrollHeight - 20;
       const lines = ser.raw_lines || [];
       serConsole.innerHTML = lines.length
         ? lines.map(item => `<div><span style="opacity:0.6;">[${esc(item.time)}]</span> ${esc(item.line)}</div>`).join("")
-        : '<div style="opacity:0.65;">Waiting for Arduino Nano serial lines (115200 baud)...</div>';
+        : '<div style="opacity:0.65;">Waiting for Arduino Nano serial lines (115200 baud)…</div>';
       if (serAtBottom) serConsole.scrollTop = serConsole.scrollHeight;
 
-      // IAQ
+      // IAQ & Weather
       const iaq = d.iaq;
       const iaqBadge = document.getElementById("badge-iaq");
       const iaqBar = document.getElementById("bar-iaq");
@@ -789,103 +794,158 @@
         document.getElementById("val-iaq").textContent = `${iaq.iaq_score} / 100`;
         iaqBar.style.width = `${Math.max(0, Math.min(100, iaq.iaq_score))}%`;
         iaqBar.style.background = iaq.smoke_alert || iaq.iaq_score < 35
-          ? "var(--red)"
-          : (iaq.iaq_score < th.iaq_warn_threshold ? "var(--amber)" : "var(--sage)");
+          ? "var(--red)" : (iaq.iaq_score < th.iaq_warn_threshold ? "var(--amber)" : "var(--sage)");
         iaqBadge.textContent = iaq.label;
         iaqBadge.className = iaq.smoke_alert || iaq.iaq_score < 35
-          ? "badge badge-danger"
-          : (iaq.iaq_score < th.iaq_warn_threshold ? "badge badge-warn" : "badge badge-ok");
+          ? "badge badge-danger" : (iaq.iaq_score < th.iaq_warn_threshold ? "badge badge-warn" : "badge badge-ok");
         document.getElementById("sub-smoke").textContent = iaq.smoke_alert
-          ? "SMOKE / VOC SPIKE DETECTED!"
-          : (iaq.is_calibrated ? "Air clean & calibrated" : "Calibrating baseline…");
+          ? "SMOKE / VOC SPIKE DETECTED!" : (iaq.is_calibrated ? "Air clean & calibrated" : "Calibrating baseline…");
       }
-
-      // Weather
       if (d.weather) {
         document.getElementById("val-weather").textContent = `${d.weather.temperature_c} °C`;
-        document.getElementById("sub-weather").textContent =
-          `${d.weather.city}: ${d.weather.condition}, wind ${d.weather.wind_speed_kmh} km/h`;
+        document.getElementById("sub-weather").textContent = `${d.weather.city}: ${d.weather.condition}, wind ${d.weather.wind_speed_kmh} km/h`;
       }
 
-      // Charts
+      // 4 Charts
       document.getElementById("history-count").textContent = `${d.history.length} samples`;
       const iaqHist = d.history.map(p => p.iaq);
       const tempHist = d.history.map(p => p.t);
+      const humHist = d.history.map(p => p.h);
+      const gasHist = d.history.map(p => p.gas !== null && p.gas !== undefined ? p.gas / 1000 : null);
       document.getElementById("chart-iaq-now").textContent = iaqHist.length ? `${iaqHist[iaqHist.length - 1]}` : "--";
       document.getElementById("chart-temp-now").textContent = tempHist.length ? `${tempHist[tempHist.length - 1]} °C` : "--";
+      document.getElementById("chart-hum-now").textContent = humHist.length ? `${humHist[humHist.length - 1]} %` : "--";
+      document.getElementById("chart-gas-now").textContent = gasHist.length ? `${gasHist[gasHist.length - 1]?.toFixed(1)} kΩ` : "--";
       renderSparkline("svg-iaq", iaqHist, 0, 100, "#1E7E52");
-      renderSparkline("svg-temp", tempHist, 15, 32, "#5C0A24");
+      renderSparkline("svg-temp", tempHist, 12, 42, "#5C0A24");
+      renderSparkline("svg-hum", humHist, 15, 85, "#0B6E99");
+      renderSparkline("svg-gas", gasHist, 20, 250, "#B26A00");
 
-      // Brain & Schedule
+      // Brain, Wake & Schedule
       const moodBadge = document.getElementById("badge-mood");
       moodBadge.textContent = d.brain.mood;
-      moodBadge.className = d.brain.mood === "scolding"
-        ? "badge badge-danger"
-        : (d.brain.mood === "calm" ? "badge badge-ok" : "badge badge-warn");
+      moodBadge.className = d.brain.mood === "scolding" ? "badge badge-danger" : (d.brain.mood === "calm" ? "badge badge-ok" : "badge badge-warn");
       const hydEnabled = !!d.brain.hydration_enabled;
-      const hydEl = document.getElementById("brain-hydration");
-      const hydBtn = document.getElementById("btn-drank-water");
-      const hydField = document.getElementById("field-th-hyd");
-      hydEl.style.display = hydEnabled ? "block" : "none";
-      hydBtn.style.display = hydEnabled ? "inline-block" : "none";
-      hydField.style.display = hydEnabled ? "block" : "none";
+      document.getElementById("brain-hydration").style.display = hydEnabled ? "block" : "none";
+      document.getElementById("btn-drank-water").style.display = hydEnabled ? "inline-block" : "none";
+      document.getElementById("field-th-hyd").style.display = hydEnabled ? "block" : "none";
       if (hydEnabled) {
-        hydEl.textContent = `Last water: ${d.brain.minutes_since_hydration} min ago (limit ${th.hydration_interval_min} min)`;
+        document.getElementById("brain-hydration").textContent = `Last water: ${d.brain.minutes_since_hydration}m (limit ${th.hydration_interval_min}m)`;
       }
       const escEntries = Object.entries(d.brain.escalation_levels || {});
       document.getElementById("brain-escalations").textContent = escEntries.length
-        ? "Escalations: " + escEntries.map(([k, v]) => `${k}×${v}`).join(", ")
-        : "Escalations: none";
+        ? "Escalations: " + escEntries.map(([k, v]) => `${k}×${v}`).join(", ") : "Escalations: none";
 
       const wk = d.wake || { enabled: true, awake: false, remaining_sec: 0, wake_words: ["dona"], window_sec: 0 };
       window._wakeEnabled = !!wk.enabled;
       const wakeBadge = document.getElementById("badge-wake");
       const wakeDetail = document.getElementById("wake-detail");
-      const wakeToggleBtn = document.getElementById("btn-wake-toggle");
-      wakeToggleBtn.textContent = wk.enabled ? "Wake Word: ON" : "Wake Word: OFF";
+      document.getElementById("btn-wake-toggle").textContent = wk.enabled ? "Wake Word: ON" : "Wake Word: OFF";
       const wakeName = (wk.wake_words && wk.wake_words[0]) || "Dona";
-      if (!wk.enabled) {
-        wakeBadge.className = "badge badge-warn";
-        wakeBadge.textContent = "Always Listening";
-        wakeDetail.textContent = "Responds to all speech";
-      } else if (wk.awake) {
-        wakeBadge.className = "badge badge-ok";
-        wakeBadge.textContent = `Awake (${wk.remaining_sec}s)`;
-        wakeDetail.textContent = wk.window_sec === 0 ? "Listening for your request" : "Follow-up window active";
-      } else {
-        wakeBadge.className = "badge badge-neutral";
-        wakeBadge.textContent = "Sleeping";
-        wakeDetail.textContent = wk.window_sec === 0 ? `Say "${wakeName}" for each request` : `Say "${wakeName}" to wake`;
-      }
+      if (!wk.enabled) { wakeBadge.className = "badge badge-warn"; wakeBadge.textContent = "Always Listening"; wakeDetail.textContent = "Responds to all speech"; }
+      else if (wk.awake) { wakeBadge.className = "badge badge-ok"; wakeBadge.textContent = `Awake (${wk.remaining_sec}s)`; wakeDetail.textContent = wk.window_sec === 0 ? "Listening for 1 request" : "Follow-up active"; }
+      else { wakeBadge.className = "badge badge-neutral"; wakeBadge.textContent = "Sleeping"; wakeDetail.textContent = `Say "${wakeName}"`; }
 
       const schedEl = document.getElementById("schedule-list");
-      if (!d.brain.schedule.length) {
-        schedEl.innerHTML = '<div class="metric-sub">No active reminders.</div>';
-      } else {
-        schedEl.innerHTML = d.brain.schedule.map(item => `
+      schedEl.innerHTML = !d.brain.schedule.length
+        ? '<div class="metric-sub">No active reminders.</div>'
+        : d.brain.schedule.map(item => `
           <div class="schedule-row">
-            <span>
-              <strong>${esc(item.title)}</strong> · ${esc(item.due_at)}
-              (${item.due_in_min < 0 ? `<span style="color:var(--red)">OVERDUE ${Math.abs(item.due_in_min)}m</span>` : `in ${item.due_in_min}m`})
-            </span>
-            ${item.acknowledged
-              ? '<span class="badge badge-ok">Done</span>'
-              : `<button onclick="ackSchedule(${item.id})">Ack</button>`}
-          </div>
-        `).join("");
-      }
+            <span><strong>${esc(item.title)}</strong> · ${esc(item.due_at)}
+              (${item.due_in_min < 0 ? `<span style="color:var(--red)">OVERDUE ${Math.abs(item.due_in_min)}m</span>` : `in ${item.due_in_min}m`})</span>
+            ${item.acknowledged ? '<span class="badge badge-ok">Done</span>' : `<button onclick="ackSchedule(${item.id})">Ack</button>`}
+          </div>`).join("");
 
-      // Threshold inputs (populate once on initial load)
+      // Threshold & LLM fields (once on initial load)
       if (!thresholdsLoaded) {
         document.getElementById("th-temp-low").value = th.temp_low_c;
         document.getElementById("th-temp-high").value = th.temp_high_c;
+        document.getElementById("th-hum-low").value = th.humidity_low;
+        document.getElementById("th-hum-high").value = th.humidity_high;
         document.getElementById("th-iaq").value = th.iaq_warn_threshold;
-        document.getElementById("th-hyd").value = th.hydration_interval_min;
+        document.getElementById("th-persist").value = th.alert_persist_sec ?? 30;
+        document.getElementById("th-global-cd").value = th.global_alert_cooldown_sec ?? 120;
         document.getElementById("th-empty").value = th.empty_room_callout_sec;
+        document.getElementById("th-hyd").value = th.hydration_interval_min;
         thresholdsLoaded = true;
       }
 
-      // Chat log
+      if (!llmLoaded && d.llm) {
+        document.getElementById("llm-temp").value = d.llm.temperature;
+        document.getElementById("llm-max-tokens").value = d.llm.max_tokens;
+        document.getElementById("llm-max-sentences").value = d.llm.max_sentences;
+        document.getElementById("llm-extra").value = d.llm.extra_instructions || "";
+        llmLoaded = true;
+      }
+      if (d.llm) {
+        document.getElementById("llm-history-turns").textContent = `${d.llm.history_turns} turns in RAM`;
+      }
+
+      // Proactive State Machine X-Ray
+      const timers = d.brain.timers || { proactive_muted: false, global_cooldown_remaining_sec: 0, global_cooldown_sec: 120, categories: {} };
+      window._proactiveMuted = !!timers.proactive_muted;
+      const pmBadge = document.getElementById("badge-proactive-mute");
+      const pmBtn = document.getElementById("btn-proactive-mute");
+      pmBadge.textContent = window._proactiveMuted ? "Alerts MUTED" : "Alerts ON";
+      pmBadge.className = window._proactiveMuted ? "badge badge-warn" : "badge badge-ok";
+      pmBtn.textContent = window._proactiveMuted ? "Unmute Alerts" : "Mute Alerts (Silent)";
+      document.getElementById("global-cooldown-label").textContent =
+        timers.global_cooldown_remaining_sec > 0
+          ? `Global cooldown: ${timers.global_cooldown_remaining_sec}s / ${timers.global_cooldown_sec}s`
+          : `Global cooldown: ready (${timers.global_cooldown_sec}s)`;
+      const tBody = document.getElementById("xray-timers-body");
+      tBody.innerHTML = Object.entries(timers.categories || {}).map(([k, v]) => `
+        <tr>
+          <td>${esc(k)}</td>
+          <td class="num">${v.persist_required_sec > 0 ? `${v.sustained_sec}s / ${v.persist_required_sec}s` : "-"}</td>
+          <td class="num">${v.cooldown_remaining_sec > 0 ? `${v.cooldown_remaining_sec}s` : "ready"}</td>
+          <td class="num">${v.escalation_level}</td>
+        </tr>`).join("");
+
+      // Audio / VAD / STT
+      window._micMuted = !!aud.user_muted;
+      document.getElementById("mic-source-label").textContent = `Source: ${aud.mic_source || "-"}`;
+      const rms = Number(aud.rms || 0);
+      const thr = Number(aud.threshold || 0.014);
+      const scaleMax = 0.08;
+      const vuPct = Math.min(100, (rms / scaleMax) * 100);
+      const thrPct = Math.min(100, (thr / scaleMax) * 100);
+      const vuFill = document.getElementById("vu-bar-fill");
+      vuFill.style.width = `${vuPct.toFixed(1)}%`;
+      vuFill.style.background = rms >= thr ? "var(--burgundy)" : "var(--sage)";
+      document.getElementById("vu-thresh-marker").style.left = `${thrPct.toFixed(1)}%`;
+      document.getElementById("vu-stats").textContent =
+        `RMS: ${rms.toFixed(4)} · Noise Floor: ${Number(aud.noise_floor || 0).toFixed(4)} · VAD Threshold: ${thr.toFixed(4)}`;
+      const vadBadge = document.getElementById("badge-vad");
+      if (aud.user_muted) { vadBadge.className = "badge badge-danger"; vadBadge.textContent = "Muted"; }
+      else if (aud.in_speech) { vadBadge.className = "badge badge-ok"; vadBadge.textContent = "Speech Active"; }
+      else { vadBadge.className = "badge badge-neutral"; vadBadge.textContent = "Listening"; }
+      document.getElementById("btn-mic-mute").textContent = aud.user_muted ? "Mic: MUTED (Click to Unmute)" : "Mic: LISTENING (Click to Mute)";
+      document.getElementById("speaking-mute-status").textContent = aud.speaking_muted ? "Echo gate: speaking" : "Echo gate: open";
+
+      const stt = aud.last_stt || {};
+      document.getElementById("last-stt-meta").textContent = stt.time ? `Last heard @ ${stt.time} · decision=${stt.decision}` : "Waiting for voice input…";
+      document.getElementById("last-stt-text").textContent = stt.text || "(no speech captured yet)";
+      document.getElementById("tts-active-pill").textContent = `${aud.tts_backend || "-"} / ${aud.tts_voice || "-"}`;
+
+      // Robot status & DoA Compass
+      const rob = d.robot || {};
+      const rBadge = document.getElementById("badge-robot");
+      rBadge.textContent = rob.connected ? "Connected" : "Idle / Desktop";
+      rBadge.className = rob.connected ? "badge badge-ok" : "badge badge-neutral";
+      if (rob.doa_rad !== null && rob.doa_rad !== undefined) {
+        const deg = (rob.doa_rad * 180) / Math.PI;
+        const x2 = 60 + 42 * Math.sin(rob.doa_rad);
+        const y2 = 60 - 42 * Math.cos(rob.doa_rad);
+        const needle = document.getElementById("doa-needle");
+        needle.setAttribute("x2", x2.toFixed(1));
+        needle.setAttribute("y2", y2.toFixed(1));
+        document.getElementById("doa-label").textContent = `DoA: ${deg.toFixed(1)}°`;
+      } else {
+        document.getElementById("doa-label").textContent = "DoA: waiting";
+      }
+
+      // Chat log, Metrics & Event Log
       document.getElementById("turn-count").textContent = `${d.metrics.total_turns} turns`;
       const chatEl = document.getElementById("chat-log");
       const atBottom = chatEl.scrollTop + chatEl.clientHeight >= chatEl.scrollHeight - 20;
@@ -893,30 +953,22 @@
         <div class="chat-msg ${msg.role === 'user' ? 'user' : 'dona'}">
           <div class="chat-meta">${esc(msg.time)} · ${esc(msg.role)}${msg.role === 'dona' ? ` [${esc(msg.mood)}]` : ''}</div>
           <div>${esc(msg.text)}</div>
-        </div>
-      `).join("");
+        </div>`).join("");
       if (atBottom) chatEl.scrollTop = chatEl.scrollHeight;
 
-      // Metrics & Event Log
       document.getElementById("m-stt").textContent = d.metrics.last_stt_ms !== null ? `${d.metrics.last_stt_ms} ms` : "-";
       document.getElementById("m-llm").textContent = d.metrics.last_llm_tok_s !== null
-        ? `${d.metrics.last_llm_ttft_ms ?? "-"} ms / ${d.metrics.last_llm_tok_s} tok/s`
-        : "-";
+        ? `${d.metrics.last_llm_ttft_ms ?? "-"} ms / ${d.metrics.last_llm_tok_s} tok/s` : "-";
       document.getElementById("m-tts").textContent = d.metrics.last_tts_ms !== null ? `${d.metrics.last_tts_ms} ms` : "-";
       document.getElementById("m-backends").textContent = `${d.system.stt_backend} / ${d.system.tts_backend}`;
 
       const evEl = document.getElementById("event-log");
       evEl.innerHTML = [...d.events].reverse().map(ev => `
-        <div class="event-item ${esc(ev.level)}">[${esc(ev.time)}] <strong>${esc(ev.kind)}</strong>: ${esc(ev.message)}</div>
-      `).join("");
+        <div class="event-item ${esc(ev.level)}">[${esc(ev.time)}] <strong>${esc(ev.kind)}</strong>: ${esc(ev.message)}</div>`).join("");
     }
 
     async function apiPost(url, body = {}) {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       return res.json();
     }
 
@@ -936,10 +988,27 @@
     async function stopScenario() { await apiPost("/api/scenario/stop"); }
     async function toggleWakeEnabled() { await apiPost("/api/wake", { enabled: !window._wakeEnabled }); }
     async function wakeAction(action) { await apiPost("/api/wake", { action }); }
-    async function toggleSerialPause() {
-      await apiPost("/api/serial/control", { action: window._serialPaused ? "resume" : "pause" });
-    }
+    async function toggleSerialPause() { await apiPost("/api/serial/control", { action: window._serialPaused ? "resume" : "pause" }); }
+    async function toggleMicMute() { await apiPost("/api/audio/mute", { muted: !window._micMuted }); }
+    async function toggleProactiveMute() { await apiPost("/api/proactive/control", { muted: !window._proactiveMuted }); }
+    async function resetAllCooldowns() { await apiPost("/api/proactive/control", { action: "reset_cooldowns" }); }
     async function ackSchedule(id) { await apiPost(`/api/schedule/${id}/ack`); }
+
+    async function refreshSerialPorts() {
+      const res = await fetch("/api/serial/ports").then(r => r.json());
+      const sel = document.getElementById("serial-port-select");
+      const opts = ['<option value="auto">auto</option>'];
+      for (const p of res.ports || []) {
+        const tag = p.is_reachy ? " [Reachy Motor]" : "";
+        opts.push(`<option value="${esc(p.device)}">${esc(p.device)}${esc(tag)} — ${esc(p.description || "USB")}</option>`);
+      }
+      sel.innerHTML = opts.join("");
+      portsLoaded = true;
+    }
+    async function applySerialPort() {
+      const port = document.getElementById("serial-port-select").value;
+      await apiPost("/api/serial/control", { port });
+    }
 
     async function addSchedule() {
       const title = document.getElementById("sched-title").value.trim();
@@ -953,14 +1022,120 @@
       const payload = {
         temp_low_c: parseFloat(document.getElementById("th-temp-low").value),
         temp_high_c: parseFloat(document.getElementById("th-temp-high").value),
+        humidity_low: parseFloat(document.getElementById("th-hum-low").value),
+        humidity_high: parseFloat(document.getElementById("th-hum-high").value),
         iaq_warn_threshold: parseFloat(document.getElementById("th-iaq").value),
+        alert_persist_sec: parseFloat(document.getElementById("th-persist").value),
+        global_alert_cooldown_sec: parseFloat(document.getElementById("th-global-cd").value),
         empty_room_callout_sec: parseFloat(document.getElementById("th-empty").value),
       };
       const hydVal = parseFloat(document.getElementById("th-hyd").value);
-      if (Number.isFinite(hydVal)) {
-        payload.hydration_interval_min = hydVal;
-      }
+      if (Number.isFinite(hydVal)) payload.hydration_interval_min = hydVal;
       await apiPost("/api/thresholds", payload);
+    }
+
+    async function sendPuppet(e) {
+      e.preventDefault();
+      const inp = document.getElementById("puppet-text");
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      await apiPost("/api/puppet/speak", {
+        text,
+        mood: document.getElementById("puppet-mood").value,
+        gesture: document.getElementById("puppet-gesture").value || null,
+      });
+    }
+    async function applyTTSSwitch() {
+      await apiPost("/api/tts/switch", {
+        backend: document.getElementById("tts-backend-select").value,
+        voice: document.getElementById("tts-voice-select").value,
+      });
+    }
+    async function testCurrentVoice() {
+      await apiPost("/api/puppet/speak", { text: "Hello sweetheart, this is Dona speaking with my active voice.", mood: "calm" });
+    }
+
+    async function refreshLLMInspector() {
+      const data = await fetch("/api/llm/inspect").then(r => r.json());
+      document.getElementById("xray-system-prompt").textContent = data.system_prompt || "";
+      document.getElementById("xray-history").textContent = JSON.stringify(data.history || [], null, 2);
+    }
+    async function saveLLMConfig() {
+      await apiPost("/api/llm/config", {
+        temperature: parseFloat(document.getElementById("llm-temp").value),
+        max_tokens: parseInt(document.getElementById("llm-max-tokens").value, 10),
+        max_sentences: parseInt(document.getElementById("llm-max-sentences").value, 10),
+        extra_instructions: document.getElementById("llm-extra").value,
+      });
+      await refreshLLMInspector();
+    }
+    async function clearLLMMemory() {
+      await apiPost("/api/llm/clear", {});
+      await refreshLLMInspector();
+    }
+
+    function updatePoseVal(axis) {
+      document.getElementById(`val-pose-${axis}`).textContent = `${document.getElementById(`pose-${axis}`).value}°`;
+    }
+    function centerPose() {
+      const defaults = { pitch: 0, yaw: 0, roll: 0, lant: 8, rant: 8 };
+      for (const [k, v] of Object.entries(defaults)) {
+        document.getElementById(`pose-${k}`).value = v;
+        updatePoseVal(k);
+      }
+      applyPose();
+    }
+    async function applyPose() {
+      await apiPost("/api/robot/pose", {
+        pitch: parseFloat(document.getElementById("pose-pitch").value),
+        yaw: parseFloat(document.getElementById("pose-yaw").value),
+        roll: parseFloat(document.getElementById("pose-roll").value),
+        left_ant: parseFloat(document.getElementById("pose-lant").value),
+        right_ant: parseFloat(document.getElementById("pose-rant").value),
+      });
+    }
+    async function robotPower(action) { await apiPost("/api/robot/power", { action }); }
+
+    function toggleCameraPreview() {
+      const btn = document.getElementById("btn-cam-toggle");
+      const status = document.getElementById("cam-status");
+      const img = document.getElementById("reachy-cam-img");
+      const empty = document.getElementById("reachy-cam-empty");
+      if (camTimer) {
+        clearInterval(camTimer);
+        camTimer = null;
+        btn.textContent = "Start Camera Preview";
+        status.textContent = "Camera idle";
+        img.style.display = "none";
+        empty.style.display = "inline";
+        return;
+      }
+      btn.textContent = "Stop Camera Preview";
+      status.textContent = "Polling Reachy camera…";
+      const pull = async () => {
+        try {
+          const res = await fetch(`/api/robot/camera.jpg?t=${Date.now()}`);
+          if (res.status === 200) {
+            const blob = await res.blob();
+            if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+            const url = URL.createObjectURL(blob);
+            img.dataset.url = url;
+            img.src = url;
+            img.style.display = "block";
+            empty.style.display = "none";
+            status.textContent = "Camera live";
+          } else {
+            img.style.display = "none";
+            empty.style.display = "inline";
+            status.textContent = "No camera frame (204)";
+          }
+        } catch {
+          status.textContent = "Camera unavailable";
+        }
+      };
+      pull();
+      camTimer = setInterval(pull, 500);
     }
 
     function connectWS() {
@@ -970,14 +1145,11 @@
       const status = document.getElementById("ws-status");
       ws.onopen = () => { dot.classList.add("live"); status.textContent = "Live WS"; };
       ws.onmessage = (ev) => { applyState(JSON.parse(ev.data)); };
-      ws.onclose = () => {
-        dot.classList.remove("live");
-        status.textContent = "Reconnecting…";
-        setTimeout(connectWS, 1500);
-      };
+      ws.onclose = () => { dot.classList.remove("live"); status.textContent = "Reconnecting…"; setTimeout(connectWS, 1500); };
     }
 
     fetch("/api/state").then(r => r.json()).then(applyState).catch(() => {});
+    refreshSerialPorts().catch(() => {});
     connectWS();
   </script>
 </body>

@@ -68,6 +68,40 @@ class RobotInterface(ABC):
         """Return speech Direction-of-Arrival in radians if supported."""
         return None
 
+    def set_pose(
+        self,
+        pitch: float = 0.0,
+        yaw: float = 0.0,
+        roll: float = 0.0,
+        left_ant: float = 8.0,
+        right_ant: float = 8.0,
+        duration: float = 0.35,
+    ) -> bool:
+        """Directly position head and antennas in degrees (returns True if supported)."""
+        return False
+
+    def wake_up(self) -> bool:
+        return False
+
+    def goto_sleep(self) -> bool:
+        return False
+
+    def get_camera_jpeg(self) -> Optional[bytes]:
+        return None
+
+    def get_audio_source_name(self) -> str:
+        return "desktop_mic"
+
+    def get_robot_status(self) -> dict[str, Any]:
+        return {
+            "connected": False,
+            "mic_source": self.get_audio_source_name(),
+            "fallback_active": False,
+            "doa_rad": None,
+            "has_camera": False,
+            "pose": {"pitch": 0.0, "yaw": 0.0, "roll": 0.0, "left_ant": 8.0, "right_ant": 8.0},
+        }
+
 
 def _reboot_respeaker_xmos(wait_sec: float = 4.0) -> bool:
     """Work around macOS XMOS XVF3800 UAC2 zero-audio bug (#770/#820) via USB reboot."""
@@ -147,6 +181,15 @@ class ReachyMiniRobot(RobotInterface):
         self._out_rate: int = 16000
         self._fallback_mic_stream = None
         self._fallback_mic_q: queue.Queue[np.ndarray] = queue.Queue(maxsize=200)
+        self._mic_source_name: str = "Reachy Mini Audio"
+        self._last_doa_rad: Optional[float] = None
+        self._last_pose: dict[str, float] = {
+            "pitch": 0.0,
+            "yaw": 0.0,
+            "roll": 0.0,
+            "left_ant": 8.0,
+            "right_ant": 8.0,
+        }
 
     def connect(self) -> None:
         if self._owns_mini:
@@ -203,6 +246,7 @@ class ReachyMiniRobot(RobotInterface):
                 blocksize=512,
                 device=chosen_idx,
             )
+            self._mic_source_name = f"{chosen_name} (fallback)"
             logger.warning("Using host microphone fallback: %s (index=%d) @ 16000 Hz.", chosen_name, chosen_idx)
             return True
         except Exception as exc:
@@ -294,9 +338,93 @@ class ReachyMiniRobot(RobotInterface):
             if res is None:
                 return None
             doa, detected = res
-            return float(doa) if detected else None
+            if detected:
+                self._last_doa_rad = float(doa)
+                return self._last_doa_rad
+            return None
         except Exception:
             return None
+
+    def set_pose(
+        self,
+        pitch: float = 0.0,
+        yaw: float = 0.0,
+        roll: float = 0.0,
+        left_ant: float = 8.0,
+        right_ant: float = 8.0,
+        duration: float = 0.35,
+    ) -> bool:
+        if self._mini is None:
+            return False
+        try:
+            from reachy_mini.utils import create_head_pose
+
+            with self._motor_lock:
+                self._mini.goto_target(
+                    head=create_head_pose(pitch=pitch, yaw=yaw, roll=roll, degrees=True),
+                    antennas=np.deg2rad([left_ant, right_ant]),
+                    duration=max(0.1, float(duration)),
+                    method="minjerk",
+                )
+            self._last_pose = {
+                "pitch": round(float(pitch), 1),
+                "yaw": round(float(yaw), 1),
+                "roll": round(float(roll), 1),
+                "left_ant": round(float(left_ant), 1),
+                "right_ant": round(float(right_ant), 1),
+            }
+            return True
+        except Exception as exc:
+            logger.debug("set_pose failed: %s", exc)
+            return False
+
+    def wake_up(self) -> bool:
+        if self._mini is None or not hasattr(self._mini, "wake_up"):
+            return False
+        try:
+            with self._motor_lock:
+                self._mini.wake_up()
+            return True
+        except Exception as exc:
+            logger.debug("wake_up failed: %s", exc)
+            return False
+
+    def goto_sleep(self) -> bool:
+        if self._mini is None or not hasattr(self._mini, "goto_sleep"):
+            return False
+        try:
+            with self._motor_lock:
+                self._mini.goto_sleep()
+            return True
+        except Exception as exc:
+            logger.debug("goto_sleep failed: %s", exc)
+            return False
+
+    def get_camera_jpeg(self) -> Optional[bytes]:
+        if self._mini is None:
+            return None
+        media = getattr(self._mini, "media", None)
+        if media is None or not hasattr(media, "get_frame_jpeg"):
+            return None
+        try:
+            data = media.get_frame_jpeg()
+            return bytes(data) if data else None
+        except Exception:
+            return None
+
+    def get_audio_source_name(self) -> str:
+        return self._mic_source_name
+
+    def get_robot_status(self) -> dict[str, Any]:
+        media = getattr(self._mini, "media", None) if self._mini is not None else None
+        return {
+            "connected": self._mini is not None,
+            "mic_source": self._mic_source_name,
+            "fallback_active": self._fallback_mic_stream is not None,
+            "doa_rad": self._last_doa_rad,
+            "has_camera": bool(media is not None and hasattr(media, "get_frame_jpeg")),
+            "pose": dict(self._last_pose),
+        }
 
 
 class DesktopFallbackRobot(RobotInterface):
@@ -308,6 +436,13 @@ class DesktopFallbackRobot(RobotInterface):
         self._audio_q: queue.Queue[np.ndarray] = queue.Queue(maxsize=200)
         self._stream = None
         self._out_rate: Optional[int] = None
+        self._last_pose: dict[str, float] = {
+            "pitch": 0.0,
+            "yaw": 0.0,
+            "roll": 0.0,
+            "left_ant": 8.0,
+            "right_ant": 8.0,
+        }
 
     def connect(self) -> None:
         import sounddevice as sd
@@ -368,3 +503,35 @@ class DesktopFallbackRobot(RobotInterface):
 
     def gesture(self, name: str, doa_rad: Optional[float] = None) -> None:
         logger.info("[Gesture -> %s%s]", name, f", doa={doa_rad:.2f}" if doa_rad is not None else "")
+
+    def set_pose(
+        self,
+        pitch: float = 0.0,
+        yaw: float = 0.0,
+        roll: float = 0.0,
+        left_ant: float = 8.0,
+        right_ant: float = 8.0,
+        duration: float = 0.35,  # noqa: ARG002
+    ) -> bool:
+        self._last_pose = {
+            "pitch": round(float(pitch), 1),
+            "yaw": round(float(yaw), 1),
+            "roll": round(float(roll), 1),
+            "left_ant": round(float(left_ant), 1),
+            "right_ant": round(float(right_ant), 1),
+        }
+        logger.info("[Desktop Pose -> %s]", self._last_pose)
+        return True
+
+    def get_audio_source_name(self) -> str:
+        return "Host Microphone (Desktop)"
+
+    def get_robot_status(self) -> dict[str, Any]:
+        return {
+            "connected": self._stream is not None,
+            "mic_source": self.get_audio_source_name(),
+            "fallback_active": False,
+            "doa_rad": None,
+            "has_camera": False,
+            "pose": dict(self._last_pose),
+        }

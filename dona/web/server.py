@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 from datetime import datetime, timedelta
+import io
+import json
 import logging
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
-from dona.sensors.serial_bridge import MockSensorBridge
+from dona.sensors.serial_bridge import MockSensorBridge, list_all_serial_ports
 from dona.web.telemetry import TelemetryHub
 
 logger = logging.getLogger(__name__)
@@ -45,6 +48,8 @@ class ThresholdsPayload(BaseModel):
     iaq_warn_threshold: float | None = None
     hydration_interval_min: float | None = None
     empty_room_callout_sec: float | None = None
+    alert_persist_sec: float | None = None
+    global_alert_cooldown_sec: float | None = None
 
 
 class MockPayload(BaseModel):
@@ -73,9 +78,49 @@ class SensorIngestPayload(BaseModel):
     present: int | bool = 1
 
 
+class MicMutePayload(BaseModel):
+    muted: bool
+
+
+class PuppetSpeakPayload(BaseModel):
+    text: str
+    mood: str = "calm"
+    gesture: str | None = None
+
+
+class TTSSwitchPayload(BaseModel):
+    backend: str
+    voice: str
+
+
+class LLMConfigPayload(BaseModel):
+    temperature: float | None = None
+    max_tokens: int | None = None
+    max_sentences: int | None = None
+    extra_instructions: str | None = None
+
+
+class ProactiveControlPayload(BaseModel):
+    muted: bool | None = None
+    action: str | None = None  # reset_cooldowns
+
+
+class RobotPosePayload(BaseModel):
+    pitch: float = 0.0
+    yaw: float = 0.0
+    roll: float = 0.0
+    left_ant: float = 8.0
+    right_ant: float = 8.0
+    duration: float = 0.35
+
+
+class RobotPowerPayload(BaseModel):
+    action: str  # wake_up | sleep
+
+
 def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
     """Build the FastAPI admin application bound to a live DonaRuntime."""
-    app = FastAPI(title="Dona Care Station Admin", version="0.2.0")
+    app = FastAPI(title="Dona Care Station Admin", version="0.3.0")
 
     def _snapshot() -> dict[str, Any]:
         return hub.build_snapshot(
@@ -85,6 +130,10 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
             config=runtime.config,
             scenarios=getattr(runtime, "scenarios", None),
             wake_gate=getattr(runtime, "wake_gate", None),
+            vad=getattr(runtime, "vad", None),
+            robot=getattr(runtime, "robot", None),
+            last_stt=getattr(runtime, "last_stt_info", None),
+            llm=getattr(runtime, "llm", None),
         )
 
     @app.get("/", response_class=HTMLResponse)
@@ -170,6 +219,8 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
             "iaq_warn_threshold",
             "hydration_interval_min",
             "empty_room_callout_sec",
+            "alert_persist_sec",
+            "global_alert_cooldown_sec",
         ):
             val = getattr(payload, field)
             if val is not None:
@@ -268,5 +319,133 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
             else:
                 raise HTTPException(status_code=400, detail=f"Unknown serial action: {act}")
         return {"ok": True, "serial": runtime.sensors.get_serial_status()}
+
+    @app.get("/api/serial/ports")
+    async def get_serial_ports() -> dict[str, Any]:
+        ports = await asyncio.to_thread(list_all_serial_ports)
+        return {"ports": ports, "active": runtime.sensors.get_serial_status()}
+
+    @app.post("/api/audio/mute")
+    async def set_mic_mute(payload: MicMutePayload) -> dict[str, Any]:
+        runtime.vad.set_user_muted(payload.muted)
+        hub.add_event("audio", f"Microphone {'muted' if payload.muted else 'unmuted'} from Admin UI.", level="warn" if payload.muted else "info")
+        return {"ok": True, "user_muted": runtime.vad.status_dict()["user_muted"]}
+
+    @app.post("/api/puppet/speak")
+    async def puppet_speak(payload: PuppetSpeakPayload) -> dict[str, Any]:
+        text = payload.text.strip()
+        if not text:
+            raise HTTPException(status_code=400, detail="Text required")
+        return await runtime.handle_puppet_speak(text, mood=payload.mood, gesture=payload.gesture)
+
+    @app.post("/api/tts/switch")
+    async def switch_tts(payload: TTSSwitchPayload) -> dict[str, Any]:
+        return await runtime.switch_tts(payload.backend, payload.voice)
+
+    @app.get("/api/llm/inspect")
+    async def inspect_llm() -> dict[str, Any]:
+        return runtime.get_llm_inspection()
+
+    @app.post("/api/llm/config")
+    async def update_llm_config(payload: LLMConfigPayload) -> dict[str, Any]:
+        cfg = runtime.update_llm_config(
+            temperature=payload.temperature,
+            max_tokens=payload.max_tokens,
+            max_sentences=payload.max_sentences,
+            extra_instructions=payload.extra_instructions,
+        )
+        return {"ok": True, "config": cfg}
+
+    @app.post("/api/llm/clear")
+    async def clear_llm_memory() -> dict[str, Any]:
+        if runtime.llm is not None:
+            runtime.llm.clear_history()
+        hub.add_event("llm", "Cleared LLM conversation memory.")
+        return {"ok": True}
+
+    @app.post("/api/proactive/control")
+    async def control_proactive(payload: ProactiveControlPayload) -> dict[str, Any]:
+        if payload.muted is not None:
+            runtime.state.proactive_muted = bool(payload.muted)
+            hub.add_event(
+                "proactive",
+                f"Proactive alerts {'muted (silent mode)' if payload.muted else 'enabled'}.",
+                level="warn" if payload.muted else "info",
+            )
+        if payload.action:
+            act = payload.action.strip().lower()
+            if act == "reset_cooldowns":
+                runtime.state.reset_cooldowns()
+                hub.add_event("proactive", "Reset all proactive cooldowns and escalations.")
+            else:
+                raise HTTPException(status_code=400, detail=f"Unknown proactive action: {act}")
+        return {"ok": True, "timers": runtime.state.get_debug_timers()}
+
+    @app.post("/api/robot/pose")
+    async def set_robot_pose(payload: RobotPosePayload) -> dict[str, Any]:
+        ok = await asyncio.to_thread(
+            runtime.robot.set_pose,
+            payload.pitch,
+            payload.yaw,
+            payload.roll,
+            payload.left_ant,
+            payload.right_ant,
+            payload.duration,
+        )
+        return {"ok": bool(ok), "robot": runtime.robot.get_robot_status()}
+
+    @app.post("/api/robot/power")
+    async def control_robot_power(payload: RobotPowerPayload) -> dict[str, Any]:
+        act = payload.action.strip().lower()
+        if act == "wake_up":
+            ok = await asyncio.to_thread(runtime.robot.wake_up)
+            hub.add_event("robot", "Sent wake_up to Reachy Mini.")
+        elif act == "sleep":
+            ok = await asyncio.to_thread(runtime.robot.goto_sleep)
+            hub.add_event("robot", "Sent goto_sleep to Reachy Mini.")
+        else:
+            raise HTTPException(status_code=400, detail=f"Unknown power action: {act}")
+        return {"ok": bool(ok)}
+
+    @app.get("/api/robot/camera.jpg")
+    async def get_robot_camera_frame() -> Response:
+        jpg = await asyncio.to_thread(runtime.robot.get_camera_jpeg)
+        if not jpg:
+            return Response(status_code=204)
+        return Response(content=jpg, media_type="image/jpeg")
+
+    @app.get("/api/export/sensors.csv")
+    async def export_sensors_csv() -> Response:
+        snap = _snapshot()
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["timestamp", "time", "temp_c", "humidity_pct", "pressure_hpa", "gas_ohm", "iaq", "present"])
+        for row in snap["history"]:
+            writer.writerow(
+                [
+                    row.get("ts"),
+                    row.get("time"),
+                    row.get("t"),
+                    row.get("h"),
+                    row.get("p"),
+                    row.get("gas"),
+                    row.get("iaq"),
+                    int(bool(row.get("present"))),
+                ]
+            )
+        return Response(
+            content=buf.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="dona-sensors.csv"'},
+        )
+
+    @app.get("/api/export/session.json")
+    async def export_session_json() -> Response:
+        snap = _snapshot()
+        return Response(
+            content=json.dumps(snap, indent=2, ensure_ascii=False),
+            media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="dona-session.json"'},
+        )
 
     return app

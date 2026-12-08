@@ -399,6 +399,76 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         self.assertFalse(bridge.get_latest_present())
         self.assertIn("BME280", bridge.get_last_error() or "")
 
+    def test_mission_control_admin_endpoints(self) -> None:
+        runtime, hub = self._make_runtime()
+        r, iaq = runtime.sensors.get_latest()
+        hub.record_sample(r, iaq)
+        app = create_admin_app(runtime, hub)
+        client = TestClient(app)
+
+        # Snapshot includes Mission Control fields
+        snap = client.get("/api/state").json()
+        for key in ("audio", "robot", "llm"):
+            self.assertIn(key, snap)
+        self.assertIn("timers", snap["brain"])
+
+        # Mic mute & Puppet speak
+        res_mute = client.post("/api/audio/mute", json={"muted": True})
+        self.assertEqual(res_mute.status_code, 200)
+        self.assertTrue(res_mute.json()["user_muted"])
+        client.post("/api/audio/mute", json={"muted": False})
+
+        res_puppet = client.post("/api/puppet/speak", json={"text": "Put on a sweater, darling.", "mood": "worried"})
+        self.assertEqual(res_puppet.status_code, 200)
+        self.assertEqual(res_puppet.json()["mood"], "worried")
+
+        # LLM Inspector + config + clear
+        res_insp = client.get("/api/llm/inspect")
+        self.assertEqual(res_insp.status_code, 200)
+        self.assertIn("LIVE HOME CONTEXT", res_insp.json()["system_prompt"])
+
+        res_lcfg = client.post(
+            "/api/llm/config",
+            json={"temperature": 0.4, "max_tokens": 75, "max_sentences": 1, "extra_instructions": "Be brief."},
+        )
+        self.assertEqual(res_lcfg.status_code, 200)
+        self.assertEqual(runtime.config.llm_max_sentences, 1)
+        self.assertIn("Be brief.", client.get("/api/llm/inspect").json()["system_prompt"])
+        self.assertEqual(client.post("/api/llm/clear").status_code, 200)
+
+        # Proactive mute + reset_cooldowns + extended thresholds
+        res_pm = client.post("/api/proactive/control", json={"muted": True})
+        self.assertEqual(res_pm.status_code, 200)
+        self.assertTrue(res_pm.json()["timers"]["proactive_muted"])
+        res_pr = client.post("/api/proactive/control", json={"muted": False, "action": "reset_cooldowns"})
+        self.assertEqual(res_pr.status_code, 200)
+        self.assertFalse(res_pr.json()["timers"]["proactive_muted"])
+
+        res_th = client.post(
+            "/api/thresholds",
+            json={"humidity_low": 25.0, "humidity_high": 75.0, "alert_persist_sec": 45.0, "global_alert_cooldown_sec": 180.0},
+        )
+        self.assertEqual(res_th.status_code, 200)
+        self.assertEqual(runtime.config.alert_persist_sec, 45.0)
+        self.assertEqual(runtime.config.global_alert_cooldown_sec, 180.0)
+
+        # Robot pose, power, camera & serial ports list
+        res_pose = client.post("/api/robot/pose", json={"pitch": 5.0, "yaw": -10.0, "roll": 2.0, "left_ant": 15.0, "right_ant": 15.0})
+        self.assertEqual(res_pose.status_code, 200)
+        self.assertTrue(res_pose.json()["ok"])
+        self.assertEqual(res_pose.json()["robot"]["pose"]["yaw"], -10.0)
+        self.assertEqual(client.post("/api/robot/power", json={"action": "wake_up"}).status_code, 200)
+        self.assertEqual(client.get("/api/robot/camera.jpg").status_code, 204)
+        self.assertEqual(client.get("/api/serial/ports").status_code, 200)
+
+        # Exports (CSV & JSON)
+        res_csv = client.get("/api/export/sensors.csv")
+        self.assertEqual(res_csv.status_code, 200)
+        self.assertIn("timestamp,time,temp_c,humidity_pct", res_csv.text)
+        res_json = client.get("/api/export/session.json")
+        self.assertEqual(res_json.status_code, 200)
+        self.assertIn("sensor", res_json.json())
+
 
 if __name__ == "__main__":
     unittest.main()

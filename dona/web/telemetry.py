@@ -127,6 +127,10 @@ class TelemetryHub:
         config: DonaConfig,
         scenarios: Optional[ScenarioManager] = None,
         wake_gate: Optional[WakeWordGate] = None,
+        vad: Any = None,
+        robot: Any = None,
+        last_stt: Optional[dict[str, Any]] = None,
+        llm: Any = None,
     ) -> dict[str, Any]:
         real_reading, real_iaq = sensors.get_latest()
         if scenarios is not None:
@@ -223,6 +227,37 @@ class TelemetryHub:
             away_sec = max(0.0, now_mono - state.last_present_monotonic)
 
         with self._lock:
+            vad_dict = (
+                vad.status_dict()
+                if vad is not None
+                else {
+                    "rms": 0.0,
+                    "noise_floor": 0.004,
+                    "threshold": 0.014,
+                    "in_speech": False,
+                    "speaking_muted": False,
+                    "user_muted": False,
+                }
+            )
+            audio_dict = {
+                **vad_dict,
+                "mic_source": robot.get_audio_source_name() if robot is not None else "unknown",
+                "last_stt": dict(last_stt) if last_stt else {"text": "", "decision": "idle", "time": ""},
+                "tts_backend": config.tts_backend,
+                "tts_voice": config.tts_voice,
+            }
+            robot_dict = (
+                robot.get_robot_status()
+                if robot is not None
+                else {
+                    "connected": False,
+                    "mic_source": "unknown",
+                    "fallback_active": False,
+                    "doa_rad": None,
+                    "has_camera": False,
+                    "pose": {"pitch": 0.0, "yaw": 0.0, "roll": 0.0, "left_ant": 8.0, "right_ant": 8.0},
+                }
+            )
             snapshot = {
                 "timestamp": now_dt.strftime("%Y-%m-%d %H:%M:%S"),
                 "uptime_sec": round(time.time() - self.started_at, 0),
@@ -237,6 +272,7 @@ class TelemetryHub:
                     "minutes_since_hydration": round(state.minutes_since_hydration(now_mono), 1),
                     "away_sec": round(away_sec, 1),
                     "schedule": schedule_list,
+                    "timers": state.get_debug_timers(now_mono),
                 },
                 "thresholds": {
                     "temp_low_c": config.temp_low_c,
@@ -247,6 +283,17 @@ class TelemetryHub:
                     "hydration_enabled": bool(config.hydration_enabled),
                     "hydration_interval_min": config.hydration_interval_min,
                     "empty_room_callout_sec": config.empty_room_callout_sec,
+                    "alert_persist_sec": config.alert_persist_sec,
+                    "global_alert_cooldown_sec": config.global_alert_cooldown_sec,
+                },
+                "audio": audio_dict,
+                "robot": robot_dict,
+                "llm": {
+                    "temperature": config.llm_temperature,
+                    "max_tokens": config.llm_max_tokens,
+                    "max_sentences": config.llm_max_sentences,
+                    "history_turns": len(getattr(llm, "history", [])) // 2 if llm is not None else 0,
+                    "extra_instructions": config.extra_instructions,
                 },
                 "metrics": dict(self.metrics),
                 "system": dict(self.system_info),

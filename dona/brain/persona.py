@@ -92,4 +92,10 @@ def build_system_prompt(
     upcoming = state.format_schedule_summary(now)
     lines.append(f"- Upcoming schedule: {upcoming}")
 
+    extra = getattr(state.config, "extra_instructions", "").strip()
+    if extra:
+        lines.append("")
+        lines.append("EXTRA OPERATOR INSTRUCTIONS:")
+        lines.append(extra)
+
     return "\n".join(lines)

@@ -55,6 +55,7 @@ class DonaConfig:
     llm_max_tokens: int = 90
     llm_temperature: float = 0.52
     llm_max_sentences: int = 2
+    extra_instructions: str = ""
 
     # STT ("auto", "mlx", or "faster_whisper")
     stt_backend: str = "auto"

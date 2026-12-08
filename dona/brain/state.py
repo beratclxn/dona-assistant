@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 import time
-from typing import Optional
+from typing import Any, Optional
 
 from dona.config import DonaConfig
 from dona.sensors.iaq import IAQAssessment, SensorReading
@@ -54,6 +54,7 @@ class DonaStateMachine:
     last_triggered: dict[str, float] = field(default_factory=dict)
     last_any_alert_monotonic: Optional[float] = None
     condition_since: dict[str, float] = field(default_factory=dict)
+    proactive_muted: bool = False
 
     # Default cooldowns (seconds) between proactive nagging for the same obsession
     cooldowns: dict[str, float] = field(
@@ -134,6 +135,47 @@ class DonaStateMachine:
         since = self.condition_since.setdefault(kind, now_mono)
         return (now_mono - since) >= required_sec
 
+    def reset_cooldowns(self) -> None:
+        """Clear all alert cooldowns, escalation counts, and condition timers."""
+        self.last_triggered.clear()
+        self.last_any_alert_monotonic = None
+        self.condition_since.clear()
+        self.escalation_levels.clear()
+        self.current_mood = "calm"
+
+    def get_debug_timers(self, now_mono: Optional[float] = None) -> dict[str, Any]:
+        """Expose live cooldowns and sustained-condition timers for the Admin X-Ray."""
+        now_m = time.monotonic() if now_mono is None else now_mono
+        global_rem = 0.0
+        if self.last_any_alert_monotonic is not None:
+            global_rem = max(0.0, self.config.global_alert_cooldown_sec - (now_m - self.last_any_alert_monotonic))
+
+        categories: dict[str, dict[str, Any]] = {}
+        for kind in ("smoke", "air_quality", "temperature", "humidity", "empty_room", "punctuality"):
+            cd_sec = float(self.cooldowns.get(kind, 900.0))
+            last = self.last_triggered.get(kind)
+            cd_rem = max(0.0, cd_sec - (now_m - last)) if last is not None else 0.0
+            since = self.condition_since.get(kind)
+            sustained_sec = max(0.0, now_m - since) if since is not None else 0.0
+            persist_req = (
+                float(self.config.alert_persist_sec)
+                if kind in ("air_quality", "temperature", "humidity")
+                else 0.0
+            )
+            categories[kind] = {
+                "cooldown_sec": round(cd_sec, 1),
+                "cooldown_remaining_sec": round(cd_rem, 1),
+                "sustained_sec": round(sustained_sec, 1),
+                "persist_required_sec": round(persist_req, 1),
+                "escalation_level": int(self.escalation_levels.get(kind, 0)),
+            }
+        return {
+            "proactive_muted": self.proactive_muted,
+            "global_cooldown_sec": round(float(self.config.global_alert_cooldown_sec), 1),
+            "global_cooldown_remaining_sec": round(global_rem, 1),
+            "categories": categories,
+        }
+
     def evaluate(
         self,
         reading: Optional[SensorReading],
@@ -206,6 +248,9 @@ class DonaStateMachine:
         iaq_sustained = self._is_sustained("air_quality", iaq_poor, now_m, persist_sec)
         temp_sustained = self._is_sustained("temperature", temp_bad, now_m, persist_sec)
         hum_sustained = self._is_sustained("humidity", hum_bad, now_m, persist_sec)
+
+        if self.proactive_muted:
+            return None
 
         # 3. Sustained poor IAQ
         if iaq_sustained and iaq is not None:

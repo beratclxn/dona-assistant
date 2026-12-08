@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 import time
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 
@@ -47,6 +47,24 @@ class EnergyVAD:
         self._utterance_samples: int = 0
         self._last_voice_time: float = 0.0
         self._mute_until: float = 0.0
+        self._last_rms: float = 0.0
+        self._last_threshold: float = base_threshold
+        self._user_muted: bool = False
+
+    def set_user_muted(self, muted: bool) -> None:
+        self._user_muted = bool(muted)
+        if self._user_muted:
+            self.reset_utterance()
+
+    def status_dict(self) -> dict[str, Any]:
+        return {
+            "rms": round(self._last_rms, 5),
+            "noise_floor": round(self._noise_floor, 5),
+            "threshold": round(self._last_threshold, 5),
+            "in_speech": self._in_speech,
+            "speaking_muted": time.monotonic() < self._mute_until,
+            "user_muted": self._user_muted,
+        }
 
     def mute_for(self, seconds: float) -> None:
         """Prevent Dona from hearing her own speaker output."""
@@ -68,15 +86,18 @@ class EnergyVAD:
     def process_chunk(self, chunk: np.ndarray) -> VADEvent:
         """Consume a 16 kHz mono float32 chunk and emit start/complete events."""
         now = time.monotonic()
-        if now < self._mute_until:
-            return VADEvent()
-
         audio = np.asarray(chunk, dtype=np.float32)
         if len(audio) == 0:
             return VADEvent()
 
         rms = float(np.sqrt(np.mean(np.square(audio)) + 1e-12))
         threshold = max(self.base_threshold, self._noise_floor * self.snr_multiplier)
+        self._last_rms = rms
+        self._last_threshold = threshold
+
+        if self._user_muted or now < self._mute_until:
+            return VADEvent()
+
         is_voice = rms >= threshold
 
         if not self._in_speech:

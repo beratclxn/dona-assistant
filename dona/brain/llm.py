@@ -205,6 +205,13 @@ class LLMBackend(ABC):
         """Store a proactive sensor/schedule alert so follow-up replies stay coherent."""
         self.record_turn("[Proactive sensor/schedule alert triggered]", assistant_text)
 
+    def clear_history(self) -> None:
+        """Forget all prior conversation turns while preserving persona/context."""
+        self.history.clear()
+
+    def get_history(self) -> list[dict[str, str]]:
+        return [dict(item) for item in self.history]
+
     def build_messages(self, system_prompt: str, user_prompt: str) -> list[dict[str, str]]:
         return [{"role": "system", "content": system_prompt}, *self.history, {"role": "user", "content": user_prompt}]
 

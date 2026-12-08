@@ -122,6 +122,8 @@ class DonaRuntime:
         self.speech_lock = asyncio.Lock()
         self._stop_event = asyncio.Event()
         self._uvicorn_server = None
+        self.last_stt_info: dict[str, Any] = {"text": "", "decision": "idle", "time": ""}
+        self._last_system_prompt: str = ""
 
     def get_effective_sensors(self):
         real_r, real_iaq = self.sensors.get_latest()
@@ -328,6 +330,11 @@ class DonaRuntime:
                 return
 
             decision = self.wake_gate.check(user_text)
+            self.last_stt_info = {
+                "text": user_text,
+                "decision": decision.reason if decision.accepted else "ignored",
+                "time": datetime.now().strftime("%H:%M:%S"),
+            }
             if not decision.accepted:
                 logger.info("Ignored (no wake word): %s", user_text)
                 self.hub.add_event("wake", f"Ignored background speech: {user_text[:60]}")
@@ -402,6 +409,98 @@ class DonaRuntime:
                 await asyncio.gather(*filler_tasks, return_exceptions=True)
             self.vad.set_speaking(False, tail_sec=0.35)
 
+    def get_llm_inspection(self) -> dict[str, Any]:
+        reading, iaq = self.get_effective_sensors()
+        live_prompt = build_system_prompt(self.state, reading, iaq, self.weather.latest)
+        return {
+            "system_prompt": live_prompt,
+            "last_used_prompt": self._last_system_prompt or live_prompt,
+            "history": self.llm.get_history() if self.llm is not None else [],
+            "config": {
+                "model": getattr(self.llm, "model_repo", getattr(self.llm, "model", self.config.llm_model))
+                if self.llm is not None
+                else "disabled",
+                "temperature": self.config.llm_temperature,
+                "max_tokens": self.config.llm_max_tokens,
+                "max_sentences": self.config.llm_max_sentences,
+                "extra_instructions": self.config.extra_instructions,
+            },
+        }
+
+    def update_llm_config(
+        self,
+        *,
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+        max_sentences: Optional[int] = None,
+        extra_instructions: Optional[str] = None,
+    ) -> dict[str, Any]:
+        if temperature is not None:
+            self.config.llm_temperature = max(0.0, min(1.5, float(temperature)))
+            if self.llm is not None and hasattr(self.llm, "temperature"):
+                self.llm.temperature = self.config.llm_temperature  # type: ignore[attr-defined]
+        if max_tokens is not None:
+            self.config.llm_max_tokens = max(20, min(512, int(max_tokens)))
+            if self.llm is not None and hasattr(self.llm, "max_tokens"):
+                self.llm.max_tokens = self.config.llm_max_tokens  # type: ignore[attr-defined]
+        if max_sentences is not None:
+            self.config.llm_max_sentences = max(1, min(6, int(max_sentences)))
+        if extra_instructions is not None:
+            self.config.extra_instructions = extra_instructions.strip()
+        self.hub.add_event("llm", "Updated LLM parameters from Admin UI.")
+        return self.get_llm_inspection()["config"]
+
+    async def handle_puppet_speak(
+        self,
+        text: str,
+        mood: str = "calm",
+        gesture: Optional[str] = None,
+    ) -> dict[str, Any]:
+        clean = text.strip()
+        mood_clean = mood.strip().lower()
+        if mood_clean not in ("calm", "worried", "anxious", "scolding"):
+            mood_clean = "calm"
+        self.state.current_mood = mood_clean
+        self.sensors.send_mood(mood_clean)
+        chosen_gesture = gesture.strip() if gesture and gesture.strip() else mood_clean
+        self.hub.add_chat("dona", clean, mood=mood_clean)
+        self.hub.add_event("puppet", f"Puppet speak [{mood_clean}/{chosen_gesture}]: {clean[:60]}")
+
+        if self.ui_only or self.tts is None:
+            await asyncio.to_thread(self.robot.gesture, chosen_gesture)
+            return {"ok": True, "spoken": False, "mood": mood_clean, "text": clean}
+
+        async with self.speech_lock:
+            self.vad.set_speaking(True)
+            try:
+                await asyncio.to_thread(self.robot.gesture, chosen_gesture)
+                audio, sr = await asyncio.to_thread(self.tts.synthesize, clean, mood_clean)
+                if len(audio) > 0:
+                    await asyncio.to_thread(self.robot.play_audio, audio, sr)
+            finally:
+                self.vad.set_speaking(False, tail_sec=0.35)
+                await asyncio.to_thread(self.robot.gesture, "calm_idle")
+        return {"ok": True, "spoken": True, "mood": mood_clean, "text": clean}
+
+    async def switch_tts(self, backend: str, voice: str) -> dict[str, Any]:
+        clean_backend = backend.strip().lower() or self.config.tts_backend
+        clean_voice = voice.strip() or self.config.tts_voice
+        self.config.tts_backend = clean_backend
+        self.config.tts_voice = clean_voice
+
+        if self.ui_only or self.tts is None:
+            self.hub.set_system_info(tts_backend=f"{clean_backend} (ui-only)")
+            self.hub.add_event("tts", f"TTS preset set to {clean_backend}/{clean_voice}")
+            return {"ok": True, "backend": clean_backend, "voice": clean_voice}
+
+        new_tts = build_tts_engine(clean_backend, self.config.tts_model, clean_voice)
+        await asyncio.to_thread(new_tts.warmup)
+        async with self.speech_lock:
+            self.tts = new_tts
+        self.hub.set_system_info(tts_backend=type(new_tts).__name__)
+        self.hub.add_event("tts", f"Switched TTS engine to {type(new_tts).__name__} ({clean_voice})")
+        return {"ok": True, "backend": clean_backend, "voice": clean_voice, "class": type(new_tts).__name__}
+
     async def _generate_and_speak(
         self,
         system_prompt: str,
@@ -411,6 +510,7 @@ class DonaRuntime:
     ) -> str:
         """Stream LLM tokens -> sentences -> TTS audio -> Reachy speaker."""
         assert self.llm is not None and self.tts is not None
+        self._last_system_prompt = system_prompt
         messages = self.llm.build_messages(system_prompt, user_prompt)
         active_mood = self.state.current_mood
         spoken_sentences: list[str] = []
