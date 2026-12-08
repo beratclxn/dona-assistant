@@ -592,64 +592,6 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
 
         self.assertEqual(val, 1.0)
 
-    def test_ens160_aht21_serial_prompt_and_telemetry(self) -> None:
-        from dona.brain.persona import build_system_prompt
-
-        bridge = ArduinoSerialBridge(port="COM_TEST")
-        bridge._parse_json_line(
-            '{"sensor":"ens160_aht21","t":23.5,"h":45.0,"aqi":1,"tvoc":35,"eco2":420,"ens_valid":0,"present":1}'
-        )
-        r, iaq = bridge.get_latest()
-        self.assertIsNotNone(r)
-        self.assertIsNotNone(iaq)
-        assert r is not None and iaq is not None
-        self.assertEqual(r.sensor_type, "ens160_aht21")
-        self.assertEqual(r.tvoc_ppb, 35)
-        self.assertEqual(r.eco2_ppm, 420)
-        self.assertEqual(r.aqi, 1)
-        self.assertEqual(iaq.validity_label, "normal")
-
-        cfg = DonaConfig()
-        state = DonaStateMachine(config=cfg)
-        prompt = build_system_prompt(state, r, iaq, None)
-        self.assertIn("Room climate (AHT21): 23.5 C, 45% humidity", prompt)
-        self.assertIn("TVOC 35 ppb, eCO2 420 ppm, AQI 1/5", prompt)
-        self.assertNotIn("0 hPa", prompt)
-
-        hub = TelemetryHub()
-        hub.record_sample(r, iaq)
-        runtime = DonaRuntime(
-            config=cfg,
-            robot=DesktopFallbackRobot(),
-            sensors=bridge,
-            weather=WeatherFetcher(lat=cfg.weather_lat, lon=cfg.weather_lon, city="Istanbul"),
-            state=state,
-            llm=None,
-            tts=None,
-            stt=None,
-            fillers=None,
-            hub=hub,
-            ui_only=True,
-        )
-        snap = hub.build_snapshot(bridge, state, None, cfg)
-        self.assertEqual(snap["sensor"]["sensor_type"], "ens160_aht21")
-        self.assertEqual(snap["sensor"]["tvoc_ppb"], 35)
-        self.assertEqual(snap["sensor"]["eco2_ppm"], 420)
-        self.assertEqual(snap["iaq"]["validity_label"], "normal")
-
-        app = create_admin_app(runtime, hub)
-        client = TestClient(app)
-        res_csv = client.get("/api/export/sensors.csv")
-        self.assertEqual(res_csv.status_code, 200)
-        self.assertIn("tvoc_ppb,eco2_ppm,aqi_uba", res_csv.text)
-
-        bridge._parse_json_line(
-            '{"error":"ens160_aht21_not_found","aht21":true,"ens160":false,"i2c":["0x38"],"present":1}'
-        )
-        err = bridge.get_last_error() or ""
-        self.assertIn("AHT21(0x38)=OK", err)
-        self.assertIn("ENS160(0x52/0x53)=MISSING", err)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -441,7 +441,7 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
         snap = _snapshot()
         buf = io.StringIO()
         writer = csv.writer(buf)
-        writer.writerow(["timestamp", "time", "temp_c", "humidity_pct", "pressure_hpa", "gas_ohm", "iaq", "present", "tvoc_ppb", "eco2_ppm", "aqi_uba"])
+        writer.writerow(["timestamp", "time", "temp_c", "humidity_pct", "pressure_hpa", "gas_ohm", "iaq", "present"])
         for row in snap["history"]:
             writer.writerow(
                 [
@@ -453,9 +453,6 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
                     row.get("gas"),
                     row.get("iaq"),
                     int(bool(row.get("present"))),
-                    row.get("tvoc"),
-                    row.get("eco2"),
-                    row.get("aqi"),
                 ]
             )
         return Response(

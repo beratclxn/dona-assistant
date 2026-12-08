@@ -71,26 +71,17 @@ def build_system_prompt(
             else "Empty (mmWave radar)"
         )
         lines.append(f"- Room presence: {presence_str}")
-        if reading.sensor_type == "ens160_aht21":
-            lines.append(
-                f"- Room climate (AHT21): {reading.temperature_c:.1f} C, "
-                f"{reading.humidity_pct:.0f}% humidity"
-            )
-        else:
-            lines.append(
-                f"- Room climate (BME680): {reading.temperature_c:.1f} C, "
-                f"{reading.humidity_pct:.0f}% humidity, {reading.pressure_hpa:.0f} hPa"
-            )
+        lines.append(
+            f"- Room climate (BME680): {reading.temperature_c:.1f} C, "
+            f"{reading.humidity_pct:.0f}% humidity, {reading.pressure_hpa:.0f} hPa"
+        )
     else:
         lines.append("- Room sensors: waiting for Arduino Nano telemetry")
 
     if iaq is not None:
         smoke_note = "SMOKE/VOC SPIKE DETECTED!" if iaq.smoke_alert else "no smoke spike"
-        ens_detail = ""
-        if reading is not None and reading.sensor_type == "ens160_aht21":
-            ens_detail = f", TVOC {reading.tvoc_ppb} ppb, eCO2 {reading.eco2_ppm} ppm, AQI {reading.aqi}/5"
         lines.append(
-            f"- Room air quality (IAQ): {iaq.iaq_score:.0f}/100 ({iaq.label}{ens_detail}), {smoke_note}"
+            f"- Room air quality (IAQ): {iaq.iaq_score:.0f}/100 ({iaq.label}), {smoke_note}"
         )
 
     if weather is not None:

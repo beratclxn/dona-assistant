@@ -178,33 +178,27 @@ class SensorBridge(ABC):
 
     def ingest_external(self, data: dict[str, Any]) -> SensorReading:
         """Accept a live sensor reading pushed over HTTP when another app holds COM."""
-        is_ens = data.get("sensor") == "ens160_aht21" or "tvoc" in data or "eco2" in data
         reading = SensorReading(
             temperature_c=float(data["t"]),
             humidity_pct=float(data["h"]),
-            pressure_hpa=float(data.get("p", 0.0 if is_ens else 1013.2)),
-            gas_resistance_ohm=float(data.get("gas", 0.0 if is_ens else 185_000.0)),
+            pressure_hpa=float(data.get("p", 1013.2)),
+            gas_resistance_ohm=float(data.get("gas", 185_000.0)),
             present=bool(int(data.get("present", 1))),
             timestamp=time.time(),
-            sensor_type="ens160_aht21" if is_ens else str(data.get("sensor", "bme680")),
-            aqi=int(data["aqi"]) if data.get("aqi") is not None else None,
-            tvoc_ppb=int(data["tvoc"]) if data.get("tvoc") is not None else None,
-            eco2_ppm=int(data["eco2"]) if data.get("eco2") is not None else None,
-            ens_validity=int(data["ens_valid"]) if data.get("ens_valid") is not None else None,
         )
         self._ingest_reading(reading)
-        summary: dict[str, Any] = {
-            "src": "http_ingest",
-            "sensor": reading.sensor_type,
-            "t": round(reading.temperature_c, 2),
-            "h": round(reading.humidity_pct, 2),
-            "present": int(reading.present),
-        }
-        if is_ens:
-            summary.update({"aqi": reading.aqi, "tvoc": reading.tvoc_ppb, "eco2": reading.eco2_ppm})
-        else:
-            summary.update({"p": round(reading.pressure_hpa, 2), "gas": round(reading.gas_resistance_ohm, 1)})
-        self._record_raw_line(json.dumps(summary))
+        self._record_raw_line(
+            json.dumps(
+                {
+                    "src": "http_ingest",
+                    "t": round(reading.temperature_c, 2),
+                    "h": round(reading.humidity_pct, 2),
+                    "p": round(reading.pressure_hpa, 2),
+                    "gas": round(reading.gas_resistance_ohm, 1),
+                    "present": int(reading.present),
+                }
+            )
+        )
         return reading
 
     def get_serial_status(self) -> dict[str, Any]:
@@ -425,16 +419,7 @@ class ArduinoSerialBridge(SensorBridge):
             err_msg = str(data["error"])
             i2c_list = data.get("i2c")
             chip_id = str(data.get("chip_id") or "").lower()
-            if err_msg == "ens160_aht21_not_found":
-                aht_ok = bool(data.get("aht21", False))
-                ens_ok = bool(data.get("ens160", False))
-                addrs = ", ".join(str(a) for a in i2c_list) if isinstance(i2c_list, list) and i2c_list else "none"
-                err_msg = (
-                    f"{err_msg} — AHT21(0x38)={'OK' if aht_ok else 'MISSING'}, "
-                    f"ENS160(0x52/0x53)={'OK' if ens_ok else 'MISSING'}, "
-                    f"I2C found: [{addrs}] (check VIN->5V, GND->GND, SDA->A4, SCL->A5)"
-                )
-            elif chip_id == "0x60":
+            if chip_id == "0x60":
                 err_msg = f"{err_msg} — Detected BME280 (chip_id 0x60) on I2C, not BME680 (0x61)"
             elif chip_id == "0x58":
                 err_msg = f"{err_msg} — Detected BMP280 (chip_id 0x58) on I2C, not BME680 (0x61)"
@@ -455,19 +440,13 @@ class ArduinoSerialBridge(SensorBridge):
             return
 
         try:
-            is_ens = data.get("sensor") == "ens160_aht21" or "tvoc" in data or "eco2" in data
             reading = SensorReading(
                 temperature_c=float(data["t"]),
                 humidity_pct=float(data["h"]),
-                pressure_hpa=float(data.get("p", 0.0)) if is_ens else float(data["p"]),
-                gas_resistance_ohm=float(data.get("gas", 0.0)) if is_ens else float(data["gas"]),
+                pressure_hpa=float(data["p"]),
+                gas_resistance_ohm=float(data["gas"]),
                 present=bool(int(data.get("present", 1))),
                 timestamp=time.time(),
-                sensor_type="ens160_aht21" if is_ens else "bme680",
-                aqi=int(data["aqi"]) if data.get("aqi") is not None else None,
-                tvoc_ppb=int(data["tvoc"]) if data.get("tvoc") is not None else None,
-                eco2_ppm=int(data["eco2"]) if data.get("eco2") is not None else None,
-                ens_validity=int(data["ens_valid"]) if data.get("ens_valid") is not None else None,
             )
             self._ingest_reading(reading)
         except (KeyError, TypeError, ValueError) as exc:

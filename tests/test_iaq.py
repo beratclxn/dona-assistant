@@ -51,57 +51,6 @@ class TestBME680IAQProcessor(unittest.TestCase):
         self.assertFalse(recovered.smoke_alert)
         self.assertEqual(recovered.label, "excellent")
 
-    def test_ens160_clean_poor_and_smoke_spike(self) -> None:
-        proc = BME680IAQProcessor()
-        clean = proc.update(
-            make_reading(23.0, 44.0, 0.0, 0.0, sensor_type="ens160_aht21", aqi=1, tvoc_ppb=30, eco2_ppm=450, ens_validity=0)
-        )
-        self.assertTrue(clean.is_calibrated)
-        self.assertFalse(clean.smoke_alert)
-        self.assertGreaterEqual(clean.iaq_score, 85.0)
-        self.assertEqual(clean.label, "excellent")
-        self.assertEqual(clean.validity_label, "normal")
-
-        # Seed window, then test poor air
-        for _ in range(4):
-            proc.update(
-                make_reading(23.0, 44.0, 0.0, 0.0, sensor_type="ens160_aht21", aqi=1, tvoc_ppb=35, eco2_ppm=460, ens_validity=0)
-            )
-        poor = proc.update(
-            make_reading(24.0, 48.0, 0.0, 0.0, sensor_type="ens160_aht21", aqi=4, tvoc_ppb=680, eco2_ppm=1600, ens_validity=0)
-        )
-        self.assertLess(poor.iaq_score, 45.0)
-        self.assertIn(poor.label, ("poor", "hazardous"))
-
-        smoke = proc.update(
-            make_reading(24.5, 48.0, 0.0, 0.0, sensor_type="ens160_aht21", aqi=5, tvoc_ppb=1500, eco2_ppm=2400, ens_validity=0)
-        )
-        self.assertTrue(smoke.smoke_alert)
-        self.assertEqual(smoke.label, "hazardous")
-
-    def test_ens160_warmup_and_invalid_handling(self) -> None:
-        proc = BME680IAQProcessor()
-        inv = proc.update(
-            make_reading(22.5, 45.0, 0.0, 0.0, sensor_type="ens160_aht21", aqi=0, tvoc_ppb=0, eco2_ppm=400, ens_validity=3)
-        )
-        self.assertFalse(inv.is_calibrated)
-        self.assertEqual(inv.label, "calibrating")
-        self.assertEqual(inv.validity_label, "invalid")
-
-        warm = proc.update(
-            make_reading(22.5, 45.0, 0.0, 0.0, sensor_type="ens160_aht21", aqi=0, tvoc_ppb=0, eco2_ppm=400, ens_validity=1)
-        )
-        self.assertFalse(warm.is_calibrated)
-        self.assertEqual(warm.label, "calibrating")
-        self.assertEqual(warm.validity_label, "warm-up")
-
-        # Extreme VOC spike during warm-up should still trigger smoke alert immediately
-        spike = proc.update(
-            make_reading(22.5, 45.0, 0.0, 0.0, sensor_type="ens160_aht21", aqi=5, tvoc_ppb=1300, eco2_ppm=1800, ens_validity=1)
-        )
-        self.assertTrue(spike.smoke_alert)
-        self.assertTrue(spike.is_calibrated)
-
 
 if __name__ == "__main__":
     unittest.main()
