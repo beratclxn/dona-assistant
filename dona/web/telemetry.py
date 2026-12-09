@@ -310,6 +310,7 @@ class TelemetryHub:
                 "calendar": calendar.status_dict() if calendar is not None else {
                     "folder": "",
                     "enabled": False,
+                    "files": [],
                     "files_count": 0,
                     "events_count": 0,
                     "last_sync": None,

@@ -259,6 +259,30 @@ class TestAlarmsAndICS(unittest.TestCase):
             self.assertEqual(snap["calendar"]["events_count"], 1)
             self.assertEqual(snap["brain"]["schedule"][0]["source"], "ics")
 
+            # Upload & delete .ics via native file picker REST API
+            later = datetime.now() + timedelta(minutes=35)
+            ics_payload = (
+                "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:up-1\n"
+                f"DTSTART:{later.strftime('%Y%m%dT%H%M%S')}\nSUMMARY:Uploaded Dentist\nEND:VEVENT\nEND:VCALENDAR\n"
+            )
+            res_up = client.post("/api/calendar/upload", json={"filename": "dentist.ics", "content": ics_payload})
+            self.assertEqual(res_up.status_code, 200)
+            self.assertEqual(res_up.json()["filename"], "dentist.ics")
+            self.assertIn("dentist.ics", res_up.json()["calendar"]["files"])
+            self.assertEqual(res_up.json()["calendar"]["events_count"], 2)
+
+            res_bad_up = client.post("/api/calendar/upload", json={"filename": "bad.ics", "content": "not valid"})
+            self.assertEqual(res_bad_up.status_code, 400)
+
+            res_del = client.delete("/api/calendar/files/dentist.ics")
+            self.assertEqual(res_del.status_code, 200)
+            self.assertNotIn("dentist.ics", res_del.json()["calendar"]["files"])
+            self.assertEqual(res_del.json()["calendar"]["events_count"], 1)
+
+            html = client.get("/").text
+            self.assertIn("Select .ics File(s)", html)
+            self.assertIn("ics-file-input", html)
+
 
 if __name__ == "__main__":
     unittest.main()

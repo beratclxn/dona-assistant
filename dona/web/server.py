@@ -137,6 +137,11 @@ class CalendarFolderPayload(BaseModel):
     folder: str
 
 
+class CalendarUploadPayload(BaseModel):
+    filename: str
+    content: str
+
+
 def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
     """Build the FastAPI admin application bound to a live DonaRuntime."""
     app = FastAPI(title="Dona Care Station Admin", version="0.3.0")
@@ -306,6 +311,23 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
             raise HTTPException(status_code=400, detail=res.get("error", "Sync failed"))
         cal = res["calendar"]
         hub.add_event("calendar", f"Synced ICS calendar ({cal['files_count']} files, {cal['events_count']} events)")
+        return res
+
+    @app.post("/api/calendar/upload")
+    async def upload_calendar_file(payload: CalendarUploadPayload) -> dict[str, Any]:
+        res = runtime.calendar.upload_ics(payload.filename, payload.content, state=runtime.state)
+        if not res.get("ok"):
+            raise HTTPException(status_code=400, detail=res.get("error", "Upload failed"))
+        cal = res["calendar"]
+        hub.add_event("calendar", f"Loaded ICS file '{res['filename']}' ({cal['events_count']} event(s) in next 48h)")
+        return res
+
+    @app.delete("/api/calendar/files/{filename}")
+    async def delete_calendar_file(filename: str) -> dict[str, Any]:
+        res = runtime.calendar.delete_ics(filename, state=runtime.state)
+        if not res.get("ok"):
+            raise HTTPException(status_code=404, detail=res.get("error", "File not found"))
+        hub.add_event("calendar", f"Removed ICS file '{filename}'")
         return res
 
     @app.post("/api/thresholds")

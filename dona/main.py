@@ -180,6 +180,7 @@ class DonaRuntime:
         self.calendar = ICSCalendarManager(
             config_path=config.cache_dir / "calendar_config.json",
             default_folder=config.ics_folder,
+            managed_dir=config.cache_dir / "calendars",
         )
         self.speech_lock = asyncio.Lock()
         self._stop_event = asyncio.Event()

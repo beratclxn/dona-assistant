@@ -275,10 +275,17 @@ def parse_ics_file(
 class ICSCalendarManager:
     """Persists configured .ics folder and syncs upcoming events into DonaStateMachine."""
 
-    def __init__(self, config_path: Optional[Path] = None, default_folder: str = "") -> None:
+    def __init__(
+        self,
+        config_path: Optional[Path] = None,
+        default_folder: str = "",
+        managed_dir: Optional[Path] = None,
+    ) -> None:
         self.config_path = config_path
+        self.managed_dir = managed_dir
         self._lock = threading.Lock()
         self._folder: str = default_folder.strip()
+        self._files: list[str] = []
         self._files_count: int = 0
         self._events_count: int = 0
         self._last_sync: Optional[str] = None
@@ -309,6 +316,7 @@ class ICSCalendarManager:
         if not clean:
             with self._lock:
                 self._folder = ""
+                self._files = []
                 self._files_count = 0
                 self._events_count = 0
                 self._last_error = None
@@ -331,6 +339,69 @@ class ICSCalendarManager:
 
         if state is not None:
             return self.sync(state)
+        return {"ok": True, "calendar": self.status_dict()}
+
+    def upload_ics(
+        self,
+        filename: str,
+        content: str,
+        state: Optional["DonaStateMachine"] = None,
+    ) -> dict[str, Any]:
+        """Save an uploaded .ics file into the managed/active folder and sync."""
+        safe_name = Path(filename).name.strip()
+        if not safe_name or safe_name in (".", ".."):
+            return {"ok": False, "error": "Invalid filename"}
+        if not safe_name.lower().endswith(".ics"):
+            safe_name = f"{safe_name}.ics"
+
+        upper = content.upper()
+        if "BEGIN:VCALENDAR" not in upper and "BEGIN:VEVENT" not in upper:
+            return {"ok": False, "error": "Invalid .ics file (missing VCALENDAR / VEVENT)"}
+
+        with self._lock:
+            base_dir = Path(self._folder).expanduser() if self._folder else self.managed_dir
+            if base_dir is None:
+                return {"ok": False, "error": "No calendar storage directory configured"}
+            base_dir.mkdir(parents=True, exist_ok=True)
+            self._folder = str(base_dir)
+            self._last_error = None
+            self._save_locked()
+
+        (base_dir / safe_name).write_text(content, encoding="utf-8")
+        if state is not None:
+            res = self.sync(state)
+            res["filename"] = safe_name
+            return res
+
+        with self._lock:
+            self._files = [fp.name for fp in sorted(base_dir.glob("*.ics"))]
+            self._files_count = len(self._files)
+        return {"ok": True, "filename": safe_name, "calendar": self.status_dict()}
+
+    def delete_ics(
+        self,
+        filename: str,
+        state: Optional["DonaStateMachine"] = None,
+    ) -> dict[str, Any]:
+        """Remove a stored .ics file and resync Dona's schedule."""
+        safe_name = Path(filename).name.strip()
+        if not safe_name or safe_name in (".", ".."):
+            return {"ok": False, "error": "Invalid filename"}
+
+        with self._lock:
+            base_dir = Path(self._folder).expanduser() if self._folder else self.managed_dir
+        if base_dir is None:
+            return {"ok": False, "error": "File not found"}
+        target = base_dir / safe_name
+        if not target.is_file():
+            return {"ok": False, "error": f"File not found: {safe_name}"}
+
+        target.unlink()
+        if state is not None:
+            return self.sync(state)
+        with self._lock:
+            self._files = [fp.name for fp in sorted(base_dir.glob("*.ics"))]
+            self._files_count = len(self._files)
         return {"ok": True, "calendar": self.status_dict()}
 
     def sync(
@@ -387,6 +458,7 @@ class ICSCalendarManager:
         state.schedule = sorted([*non_ics, *imported], key=lambda item: item.due_at)
 
         with self._lock:
+            self._files = [fp.name for fp in ics_files]
             self._files_count = len(ics_files)
             self._events_count = len(imported)
             self._last_sync = ref.strftime("%H:%M:%S")
@@ -398,6 +470,7 @@ class ICSCalendarManager:
         return {
             "folder": self._folder,
             "enabled": bool(self._folder),
+            "files": list(self._files),
             "files_count": self._files_count,
             "events_count": self._events_count,
             "last_sync": self._last_sync,

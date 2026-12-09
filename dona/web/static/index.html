@@ -423,17 +423,15 @@
         </div>
 
         <div class="card">
-          <div class="card-title">ICS Calendar Folder (.ics Auto-Sync) <span id="badge-calendar" class="badge badge-neutral">Disabled</span></div>
-          <div class="form-inline" style="margin-top:0;">
-            <input type="text" id="ics-folder-input" placeholder="/Users/beratclxn/Calendars (folder with .ics files)" />
-            <button class="primary" onclick="saveICSFolder()">Save &amp; Sync</button>
-          </div>
-          <div class="btn-row">
+          <div class="card-title">ICS Calendar (.ics) <span id="badge-calendar" class="badge badge-neutral">0 files</span></div>
+          <input type="file" id="ics-file-input" accept=".ics,text/calendar" multiple style="display:none" onchange="handleICSFileSelect(event)" />
+          <div class="btn-row" style="margin-top:0;">
+            <button class="primary" onclick="document.getElementById('ics-file-input').click()">Select .ics File(s)</button>
             <button onclick="syncICSNow()">Sync Now</button>
-            <button onclick="clearICSFolder()">Disable Folder</button>
           </div>
-          <div class="metric-sub" id="ics-status" style="margin-top:8px;">No calendar folder configured.</div>
+          <div class="metric-sub" id="ics-status" style="margin-top:8px;">No .ics file selected yet.</div>
           <div class="error-box" id="ics-error-box" style="display:none;"></div>
+          <div class="schedule-list" id="ics-files-list"></div>
         </div>
       </div>
 
@@ -656,7 +654,6 @@
     let llmModelsLoaded = false;
     let ttsPresetSynced = false;
     let portsLoaded = false;
-    let icsLoaded = false;
     let camTimer = null;
 
     function esc(s) {
@@ -912,20 +909,24 @@
             </span>
           </div>`).join("");
 
-      const cal = d.calendar || { folder: "", enabled: false, files_count: 0, events_count: 0, last_sync: null, last_error: null };
-      if (!icsLoaded) {
-        document.getElementById("ics-folder-input").value = cal.folder || "";
-        icsLoaded = true;
-      }
+      const cal = d.calendar || { folder: "", enabled: false, files: [], files_count: 0, events_count: 0, last_sync: null, last_error: null };
+      const calFiles = cal.files || [];
       const calBadge = document.getElementById("badge-calendar");
-      calBadge.textContent = cal.enabled ? `${cal.events_count} events` : "Disabled";
-      calBadge.className = cal.enabled ? "badge badge-ok" : "badge badge-neutral";
-      document.getElementById("ics-status").textContent = cal.enabled
-        ? `Folder: ${cal.folder} · ${cal.files_count} .ics file(s) · Last sync: ${cal.last_sync || "pending"}`
-        : "No calendar folder configured.";
+      calBadge.textContent = calFiles.length ? `${calFiles.length} file(s) · ${cal.events_count} evt` : "0 files";
+      calBadge.className = calFiles.length ? "badge badge-ok" : "badge badge-neutral";
+      document.getElementById("ics-status").textContent = calFiles.length
+        ? `${calFiles.length} .ics file(s) loaded · ${cal.events_count} event(s) in next 48h · Synced: ${cal.last_sync || "pending"}`
+        : "Select one or more .ics calendar files to import appointments.";
       const icsErr = document.getElementById("ics-error-box");
       if (cal.last_error) { icsErr.style.display = "block"; icsErr.textContent = cal.last_error; }
       else { icsErr.style.display = "none"; }
+      document.getElementById("ics-files-list").innerHTML = !calFiles.length
+        ? '<div class="metric-sub">No .ics files uploaded.</div>'
+        : calFiles.map(name => `
+          <div class="schedule-row">
+            <span><strong>${esc(name)}</strong></span>
+            <button onclick="deleteICSFile('${esc(name)}')">Del</button>
+          </div>`).join("");
 
       // Threshold & LLM fields (once on initial load)
       if (!thresholdsLoaded) {
@@ -1140,21 +1141,23 @@
       await fetch(`/api/alarms/${encodeURIComponent(id)}`, { method: "DELETE" });
     }
 
-    async function saveICSFolder() {
-      const folder = document.getElementById("ics-folder-input").value.trim();
-      const res = await apiPost("/api/calendar/folder", { folder });
+    async function handleICSFileSelect(ev) {
+      const files = Array.from((ev.target && ev.target.files) || []);
       const errBox = document.getElementById("ics-error-box");
-      if (!res.ok) {
-        errBox.style.display = "block";
-        errBox.textContent = res.error || "Invalid folder";
-      } else {
-        errBox.style.display = "none";
+      errBox.style.display = "none";
+      for (const file of files) {
+        const content = await file.text();
+        const res = await apiPost("/api/calendar/upload", { filename: file.name, content });
+        if (!res.ok) {
+          errBox.style.display = "block";
+          errBox.textContent = res.error || `Failed loading ${file.name}`;
+        }
       }
+      if (ev.target) ev.target.value = "";
     }
     async function syncICSNow() { await apiPost("/api/calendar/sync", {}); }
-    async function clearICSFolder() {
-      document.getElementById("ics-folder-input").value = "";
-      await apiPost("/api/calendar/folder", { folder: "" });
+    async function deleteICSFile(filename) {
+      await fetch(`/api/calendar/files/${encodeURIComponent(filename)}`, { method: "DELETE" });
     }
 
     async function saveThresholds() {
