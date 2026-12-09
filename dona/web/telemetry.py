@@ -151,6 +151,15 @@ class TelemetryHub:
                 "available": [],
             }
         last_err = sensors.get_last_error()
+        cal_info = (
+            sensors.get_calibration_info()
+            if not sim_status.get("active")
+            else {
+                "temp_offset_c": round(float(config.temp_offset_c), 2),
+                "applied_offset_c": 0.0,
+                "raw_temperature_c": None,
+            }
+        )
         now_dt = datetime.now()
         now_mono = time.monotonic()
 
@@ -160,6 +169,9 @@ class TelemetryHub:
                 "connected": True,
                 "is_mock": isinstance(sensors, MockSensorBridge),
                 "temperature_c": round(reading.temperature_c, 2),
+                "raw_temperature_c": cal_info["raw_temperature_c"],
+                "applied_offset_c": cal_info["applied_offset_c"],
+                "temp_offset_c": cal_info["temp_offset_c"],
                 "humidity_pct": round(reading.humidity_pct, 2),
                 "pressure_hpa": round(reading.pressure_hpa, 2),
                 "gas_resistance_ohm": round(reading.gas_resistance_ohm, 1),
@@ -172,6 +184,9 @@ class TelemetryHub:
                 "connected": False,
                 "is_mock": isinstance(sensors, MockSensorBridge),
                 "temperature_c": None,
+                "raw_temperature_c": None,
+                "applied_offset_c": cal_info["applied_offset_c"],
+                "temp_offset_c": cal_info["temp_offset_c"],
                 "humidity_pct": None,
                 "pressure_hpa": None,
                 "gas_resistance_ohm": None,
@@ -279,6 +294,7 @@ class TelemetryHub:
                 "thresholds": {
                     "temp_low_c": config.temp_low_c,
                     "temp_high_c": config.temp_high_c,
+                    "temp_offset_c": config.temp_offset_c,
                     "humidity_low": config.humidity_low,
                     "humidity_high": config.humidity_high,
                     "iaq_warn_threshold": config.iaq_warn_threshold,

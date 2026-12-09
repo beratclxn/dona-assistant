@@ -45,6 +45,7 @@ class DonaConfig:
     # Serial / Arduino Nano
     serial_port: str = "auto"
     serial_baud: int = 115200
+    temp_offset_c: float = -4.0
 
     # LLM ("auto", "mlx", or "openai_compat")
     llm_backend: str = "auto"
@@ -119,6 +120,7 @@ class DonaConfig:
         return cls(
             serial_port=_env_str("SERIAL_PORT", "auto"),
             serial_baud=_env_int("SERIAL_BAUD", 115200),
+            temp_offset_c=_env_float("TEMP_OFFSET_C", -4.0),
             llm_backend=_env_str("LLM_BACKEND", "auto"),
             llm_model=_env_str("LLM_MODEL", "mlx-community/Qwen3-4B-4bit"),
             openai_base_url=_env_str("OPENAI_BASE_URL", "http://127.0.0.1:11434/v1"),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
+import math
 import time
 
 
@@ -136,6 +137,39 @@ class BME680IAQProcessor:
         if score < 82.0:
             return "good"
         return "excellent"
+
+
+def compensate_bme680_temp_humidity(
+    raw_temp_c: float,
+    raw_humidity_pct: float,
+    temp_offset_c: float,
+    *,
+    uptime_sec: float | None = None,
+    warmup_tau_sec: float = 180.0,
+) -> tuple[float, float, float]:
+    """Compensate BME680 self-heating on temperature and re-compute RH% via Magnus-Tetens.
+
+    Applies an exponential thermal warm-up ramp for negative cooling offsets when device
+    uptime is known, then preserves actual water vapor pressure across the temperature shift.
+    """
+    raw_h = max(0.0, min(100.0, float(raw_humidity_pct)))
+    raw_t = float(raw_temp_c)
+    offset = float(temp_offset_c)
+
+    if abs(offset) < 1e-6:
+        return (round(raw_t, 2), round(raw_h, 2), 0.0)
+
+    if offset < 0.0 and uptime_sec is not None and warmup_tau_sec > 0.0:
+        ramp = 1.0 - math.exp(-max(0.0, float(uptime_sec)) / float(warmup_tau_sec))
+        applied_offset = offset * ramp
+    else:
+        applied_offset = offset
+
+    corrected_temp = raw_t + applied_offset
+    a, b = 17.625, 243.04
+    exp_arg = (a * raw_t / (b + raw_t)) - (a * corrected_temp / (b + corrected_temp))
+    corrected_hum = max(0.0, min(100.0, raw_h * math.exp(exp_arg)))
+    return (round(corrected_temp, 2), round(corrected_hum, 2), round(applied_offset, 2))
 
 
 def make_reading(

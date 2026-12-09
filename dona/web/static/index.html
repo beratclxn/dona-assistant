@@ -547,6 +547,7 @@
             <div class="threshold-grid">
               <div class="threshold-field"><label>Temp Min (°C)</label><input type="number" step="0.5" id="th-temp-low" /></div>
               <div class="threshold-field"><label>Temp Max (°C)</label><input type="number" step="0.5" id="th-temp-high" /></div>
+              <div class="threshold-field"><label>Temp Offset (°C)</label><input type="number" step="0.1" min="-15" max="15" id="th-temp-offset" /></div>
               <div class="threshold-field"><label>Humidity Min (%)</label><input type="number" step="1" id="th-hum-low" /></div>
               <div class="threshold-field"><label>Humidity Max (%)</label><input type="number" step="1" id="th-hum-high" /></div>
               <div class="threshold-field"><label>IAQ Warn (&lt;)</label><input type="number" step="1" id="th-iaq" /></div>
@@ -733,7 +734,12 @@
       const th = d.thresholds;
       if (s.connected) {
         document.getElementById("val-temp").textContent = `${s.temperature_c.toFixed(1)} °C`;
-        document.getElementById("sub-temp").textContent = `Range: ${th.temp_low_c}–${th.temp_high_c} °C`;
+        if (!sim.active && s.applied_offset_c && Math.abs(s.applied_offset_c) >= 0.05 && s.raw_temperature_c !== null && s.raw_temperature_c !== undefined) {
+          const sign = s.applied_offset_c > 0 ? "+" : "";
+          document.getElementById("sub-temp").textContent = `Raw: ${s.raw_temperature_c.toFixed(1)} °C · Cal: ${sign}${s.applied_offset_c.toFixed(1)} °C`;
+        } else {
+          document.getElementById("sub-temp").textContent = `Range: ${th.temp_low_c}–${th.temp_high_c} °C`;
+        }
         const tBadge = document.getElementById("badge-temp");
         if (s.temperature_c < th.temp_low_c || s.temperature_c > th.temp_high_c) {
           tBadge.className = "badge badge-warn";
@@ -929,6 +935,7 @@
       if (!thresholdsLoaded) {
         document.getElementById("th-temp-low").value = th.temp_low_c;
         document.getElementById("th-temp-high").value = th.temp_high_c;
+        document.getElementById("th-temp-offset").value = th.temp_offset_c ?? -4.0;
         document.getElementById("th-hum-low").value = th.humidity_low;
         document.getElementById("th-hum-high").value = th.humidity_high;
         document.getElementById("th-iaq").value = th.iaq_warn_threshold;
@@ -1168,6 +1175,8 @@
         global_alert_cooldown_sec: parseFloat(document.getElementById("th-global-cd").value),
         empty_room_callout_sec: parseFloat(document.getElementById("th-empty").value),
       };
+      const tempOffsetVal = parseFloat(document.getElementById("th-temp-offset").value);
+      if (Number.isFinite(tempOffsetVal)) payload.temp_offset_c = tempOffsetVal;
       const hydVal = parseFloat(document.getElementById("th-hyd").value);
       if (Number.isFinite(hydVal)) payload.hydration_interval_min = hydVal;
       await apiPost("/api/thresholds", payload);

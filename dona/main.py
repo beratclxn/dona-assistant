@@ -973,7 +973,11 @@ def build_runtime(
     sensors: SensorBridge = (
         MockSensorBridge()
         if mock_sensors
-        else ArduinoSerialBridge(port=config.serial_port, baud=config.serial_baud)
+        else ArduinoSerialBridge(
+            port=config.serial_port,
+            baud=config.serial_baud,
+            temp_offset_c=config.temp_offset_c,
+        )
     )
     robot: RobotInterface = (
         DesktopFallbackRobot()

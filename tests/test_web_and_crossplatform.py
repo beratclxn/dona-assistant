@@ -698,6 +698,50 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
             finally:
                 sim_robot.close()
 
+    def test_arduino_bridge_temp_calibration_and_admin_threshold_update(self) -> None:
+        bridge = ArduinoSerialBridge(port="auto", temp_offset_c=-4.0)
+        # Steady-state uptime (60 min = 3600000 ms): full -4.0 C offset + RH compensation
+        bridge._parse_json_line(
+            '{"t":28.00,"h":34.00,"p":1012.00,"gas":185000,"present":1,"uptime_ms":3600000}'
+        )
+        reading, _ = bridge.get_latest()
+        assert reading is not None
+        self.assertEqual(reading.temperature_c, 24.0)
+        self.assertGreater(reading.humidity_pct, 40.0)
+        self.assertEqual(bridge.get_calibration_info()["raw_temperature_c"], 28.0)
+        self.assertEqual(bridge.iaq_processor._baseline_samples, 1)
+
+        # Updating offset live re-computes latest reading without double-counting IAQ samples
+        bridge.set_temp_offset(-2.0)
+        updated, _ = bridge.get_latest()
+        assert updated is not None
+        self.assertEqual(updated.temperature_c, 26.0)
+        self.assertEqual(bridge.iaq_processor._baseline_samples, 1)
+
+        # Cold-start packet (uptime_ms=0) applies 0.0 cooling offset
+        cold_bridge = ArduinoSerialBridge(port="auto", temp_offset_c=-4.0)
+        cold_bridge._parse_json_line(
+            '{"t":28.00,"h":34.00,"p":1012.00,"gas":185000,"present":1,"uptime_ms":0}'
+        )
+        cold_reading, _ = cold_bridge.get_latest()
+        assert cold_reading is not None
+        self.assertEqual(cold_reading.temperature_c, 28.0)
+        self.assertEqual(cold_bridge.get_calibration_info()["applied_offset_c"], 0.0)
+
+        # Admin Panel POST /api/thresholds updates both runtime.config and runtime.sensors
+        runtime, hub = self._make_runtime()
+        app = create_admin_app(runtime, hub)
+        client = TestClient(app)
+
+        res = client.post("/api/thresholds", json={"temp_offset_c": -2.5})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(runtime.config.temp_offset_c, -2.5)
+        self.assertEqual(runtime.sensors.get_temp_offset(), -2.5)
+
+        state_data = client.get("/api/state").json()
+        self.assertEqual(state_data["thresholds"]["temp_offset_c"], -2.5)
+        self.assertEqual(state_data["sensor"]["temp_offset_c"], -2.5)
+
 
 if __name__ == "__main__":
     unittest.main()

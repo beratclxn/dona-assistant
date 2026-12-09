@@ -43,6 +43,7 @@ class SchedulePayload(BaseModel):
 class ThresholdsPayload(BaseModel):
     temp_low_c: float | None = None
     temp_high_c: float | None = None
+    temp_offset_c: float | None = None
     humidity_low: float | None = None
     humidity_high: float | None = None
     iaq_warn_threshold: float | None = None
@@ -347,6 +348,10 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
             val = getattr(payload, field)
             if val is not None:
                 setattr(cfg, field, float(val))
+        if payload.temp_offset_c is not None:
+            offset = max(-15.0, min(15.0, float(payload.temp_offset_c)))
+            cfg.temp_offset_c = offset
+            runtime.sensors.set_temp_offset(offset)
         hub.add_event("config", "Updated monitoring thresholds from Admin UI")
         return {"ok": True}
 

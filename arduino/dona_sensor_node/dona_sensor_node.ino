@@ -31,7 +31,7 @@
  *        - Adafruit NeoPixel
  *
  * Serial Protocol (115200 baud, newline-delimited):
- *   Arduino -> Mac (1 Hz):
+ *   Arduino -> Mac (every 3 s, low self-heating cadence):
  *     {"t":23.45,"h":46.20,"p":1012.35,"gas":185420,"present":1,"uptime_ms":12050}
  *   Mac -> Arduino (optional LED mood command):
  *     M:calm\n | M:worried\n | M:anxious\n | M:scolding\n | M:smoke\n | M:listening\n
@@ -47,7 +47,7 @@
 #define LED_COUNT 16
 
 #define SERIAL_BAUD 115200
-#define SAMPLE_INTERVAL_MS 1000UL
+#define SAMPLE_INTERVAL_MS 3000UL
 
 #if ENABLE_LED_RING
 #include <Adafruit_NeoPixel.h>
@@ -117,7 +117,7 @@ bool initBME680() {
     bme.setHumidityOversampling(BME680_OS_2X);
     bme.setPressureOversampling(BME680_OS_4X);
     bme.setIIRFilterSize(BME680_FILTER_SIZE_3);
-    bme.setGasHeater(320, 150);  // 320 C for 150 ms
+    bme.setGasHeater(320, 100);  // 320 C for 100 ms (~3.3% duty cycle at 3 s interval to minimize self-heating)
     return true;
   }
   return false;

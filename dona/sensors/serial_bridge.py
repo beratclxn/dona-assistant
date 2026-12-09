@@ -13,7 +13,7 @@ import time
 from abc import ABC, abstractmethod
 from typing import Any, Optional
 
-from dona.sensors.iaq import BME680IAQProcessor, IAQAssessment, SensorReading
+from dona.sensors.iaq import BME680IAQProcessor, IAQAssessment, SensorReading, compensate_bme680_temp_humidity
 
 logger = logging.getLogger(__name__)
 
@@ -128,9 +128,18 @@ def list_all_serial_ports() -> list[dict[str, Any]]:
 class SensorBridge(ABC):
     """Common interface for live Arduino Nano and mock sensor streams."""
 
-    def __init__(self, iaq_processor: BME680IAQProcessor | None = None) -> None:
+    def __init__(
+        self,
+        iaq_processor: BME680IAQProcessor | None = None,
+        temp_offset_c: float = 0.0,
+    ) -> None:
         self.iaq_processor = iaq_processor or BME680IAQProcessor()
         self._lock = threading.Lock()
+        self._temp_offset_c: float = float(temp_offset_c)
+        self._last_raw_temp_c: Optional[float] = None
+        self._last_raw_humidity_pct: Optional[float] = None
+        self._last_uptime_sec: Optional[float] = None
+        self._last_applied_offset_c: float = 0.0
         self._latest_reading: Optional[SensorReading] = None
         self._latest_iaq: Optional[IAQAssessment] = None
         self._last_error: Optional[str] = None
@@ -176,11 +185,77 @@ class SensorBridge(ABC):
         with self._lock:
             self._raw_lines.append({"time": ts_str, "line": clean[:240]})
 
+    def _apply_calibration(
+        self,
+        raw_temp_c: float,
+        raw_humidity_pct: float,
+        uptime_sec: Optional[float] = None,
+    ) -> tuple[float, float, float]:
+        with self._lock:
+            offset = self._temp_offset_c
+        corr_t, corr_h, applied = compensate_bme680_temp_humidity(
+            raw_temp_c,
+            raw_humidity_pct,
+            offset,
+            uptime_sec=uptime_sec,
+        )
+        with self._lock:
+            self._last_raw_temp_c = float(raw_temp_c)
+            self._last_raw_humidity_pct = float(raw_humidity_pct)
+            self._last_uptime_sec = uptime_sec
+            self._last_applied_offset_c = applied
+        return corr_t, corr_h, applied
+
+    def get_temp_offset(self) -> float:
+        with self._lock:
+            return self._temp_offset_c
+
+    def get_calibration_info(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "temp_offset_c": round(self._temp_offset_c, 2),
+                "applied_offset_c": round(self._last_applied_offset_c, 2),
+                "raw_temperature_c": (
+                    round(self._last_raw_temp_c, 2) if self._last_raw_temp_c is not None else None
+                ),
+            }
+
+    def set_temp_offset(self, offset_c: float) -> None:
+        clamped = max(-15.0, min(15.0, float(offset_c)))
+        with self._lock:
+            self._temp_offset_c = clamped
+            if (
+                self._latest_reading is not None
+                and self._last_raw_temp_c is not None
+                and self._last_raw_humidity_pct is not None
+            ):
+                corr_t, corr_h, applied = compensate_bme680_temp_humidity(
+                    self._last_raw_temp_c,
+                    self._last_raw_humidity_pct,
+                    self._temp_offset_c,
+                    uptime_sec=self._last_uptime_sec,
+                )
+                self._last_applied_offset_c = applied
+                prev = self._latest_reading
+                self._latest_reading = SensorReading(
+                    temperature_c=corr_t,
+                    humidity_pct=corr_h,
+                    pressure_hpa=prev.pressure_hpa,
+                    gas_resistance_ohm=prev.gas_resistance_ohm,
+                    present=prev.present,
+                    timestamp=prev.timestamp,
+                )
+
     def ingest_external(self, data: dict[str, Any]) -> SensorReading:
         """Accept a live sensor reading pushed over HTTP when another app holds COM."""
+        raw_t = float(data["t"])
+        raw_h = float(data["h"])
+        uptime_raw = data.get("uptime_ms")
+        uptime_sec = float(uptime_raw) / 1000.0 if uptime_raw is not None else None
+        corr_t, corr_h, _ = self._apply_calibration(raw_t, raw_h, uptime_sec=uptime_sec)
         reading = SensorReading(
-            temperature_c=float(data["t"]),
-            humidity_pct=float(data["h"]),
+            temperature_c=corr_t,
+            humidity_pct=corr_h,
             pressure_hpa=float(data.get("p", 1013.2)),
             gas_resistance_ohm=float(data.get("gas", 185_000.0)),
             present=bool(int(data.get("present", 1))),
@@ -205,7 +280,7 @@ class SensorBridge(ABC):
         with self._lock:
             connected = (
                 self._latest_reading is not None
-                and (time.time() - self._latest_reading.timestamp) < 10.0
+                and (time.time() - self._latest_reading.timestamp) < 12.0
             )
             return {
                 "is_mock": isinstance(self, MockSensorBridge),
@@ -216,6 +291,8 @@ class SensorBridge(ABC):
                 "connected": connected,
                 "last_error": self._last_error,
                 "raw_lines": list(self._raw_lines),
+                "temp_offset_c": round(self._temp_offset_c, 2),
+                "applied_offset_c": round(self._last_applied_offset_c, 2),
             }
 
     def get_latest(self) -> tuple[Optional[SensorReading], Optional[IAQAssessment]]:
@@ -242,15 +319,16 @@ class SensorBridge(ABC):
 
 
 class ArduinoSerialBridge(SensorBridge):
-    """Reads 1 Hz JSON telemetry from Arduino Nano over USB Serial."""
+    """Reads JSON telemetry from Arduino Nano over USB Serial."""
 
     def __init__(
         self,
         port: str = "auto",
         baud: int = 115200,
         iaq_processor: BME680IAQProcessor | None = None,
+        temp_offset_c: float = 0.0,
     ) -> None:
-        super().__init__(iaq_processor=iaq_processor)
+        super().__init__(iaq_processor=iaq_processor, temp_offset_c=temp_offset_c)
         self.requested_port = port
         self.baud = baud
         self._stop_event = threading.Event()
@@ -440,9 +518,14 @@ class ArduinoSerialBridge(SensorBridge):
             return
 
         try:
+            raw_t = float(data["t"])
+            raw_h = float(data["h"])
+            uptime_raw = data.get("uptime_ms")
+            uptime_sec = float(uptime_raw) / 1000.0 if uptime_raw is not None else None
+            corr_t, corr_h, _ = self._apply_calibration(raw_t, raw_h, uptime_sec=uptime_sec)
             reading = SensorReading(
-                temperature_c=float(data["t"]),
-                humidity_pct=float(data["h"]),
+                temperature_c=corr_t,
+                humidity_pct=corr_h,
                 pressure_hpa=float(data["p"]),
                 gas_resistance_ohm=float(data["gas"]),
                 present=bool(int(data.get("present", 1))),
