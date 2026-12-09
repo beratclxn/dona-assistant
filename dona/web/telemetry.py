@@ -131,6 +131,8 @@ class TelemetryHub:
         robot: Any = None,
         last_stt: Optional[dict[str, Any]] = None,
         llm: Any = None,
+        alarms: Any = None,
+        calendar: Any = None,
     ) -> dict[str, Any]:
         real_reading, real_iaq = sensors.get_latest()
         if scenarios is not None:
@@ -219,6 +221,7 @@ class TelemetryHub:
                     "due_at": item.due_at.strftime("%H:%M"),
                     "due_in_min": due_in_min,
                     "acknowledged": item.acknowledged,
+                    "source": getattr(item, "source", "manual"),
                 }
             )
 
@@ -300,6 +303,18 @@ class TelemetryHub:
                 "metrics": dict(self.metrics),
                 "system": dict(self.system_info),
                 "simulation": sim_status,
+                "alarms": {
+                    "items": alarms.list_active(now_dt) if alarms is not None else [],
+                    "ringing": alarms.has_ringing() if alarms is not None else False,
+                },
+                "calendar": calendar.status_dict() if calendar is not None else {
+                    "folder": "",
+                    "enabled": False,
+                    "files_count": 0,
+                    "events_count": 0,
+                    "last_sync": None,
+                    "last_error": None,
+                },
                 "wake": wake_gate.status_dict(now_mono) if wake_gate is not None else {
                     "enabled": config.wake_word_enabled,
                     "wake_words": list(config.wake_words),

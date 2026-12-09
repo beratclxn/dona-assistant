@@ -193,6 +193,12 @@
     .sim-progress-wrap { width: 220px; height: 8px; background: rgba(92, 29, 4, 0.18); border-radius: 99px; overflow: hidden; }
     .sim-progress-fill { height: 100%; width: 0%; background: #B54708; transition: width 0.3s linear; }
     button.scenario-btn.active { background: #FEF0C7; border-color: #B54708; color: #5C1D04; box-shadow: 0 0 0 2px rgba(181, 71, 8, 0.25); }
+    .alarm-banner {
+      display: none;
+      background: #FEE4E2; border-bottom: 3px solid #D92D20; color: #7A271A;
+      padding: 12px 28px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    }
+    .alarm-banner.active { display: flex; }
   </style>
 </head>
 <body>
@@ -220,6 +226,17 @@
     <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
       <div class="sim-progress-wrap"><div id="sim-progress-fill" class="sim-progress-fill"></div></div>
       <button class="danger" onclick="stopScenario()">Stop Simulation</button>
+    </div>
+  </div>
+
+  <div id="alarm-banner" class="alarm-banner" role="alert">
+    <div>
+      <div class="sim-banner-title">ALARM RINGING</div>
+      <div class="sim-banner-sub" id="alarm-banner-detail">Wake up!</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <button onclick="snoozeFirstRinging()">Snooze +5m</button>
+      <button class="danger" onclick="stopAllAlarms()">Stop Alarm</button>
     </div>
   </div>
 
@@ -386,6 +403,37 @@
               <button type="submit" class="primary">Send</button>
             </form>
           </div>
+        </div>
+      </div>
+
+      <div class="grid-equal" style="margin-bottom: 18px;">
+        <div class="card">
+          <div class="card-title">Alarms &amp; Timers <span id="badge-alarms" class="badge badge-neutral">0 active</span></div>
+          <div class="form-inline" style="margin-top:0;">
+            <input type="text" id="alarm-label" placeholder="Label (e.g. Wake up)" />
+            <input type="time" id="alarm-time" value="08:00" style="width:110px;" />
+            <button class="primary" onclick="addAlarmTime()">+ Set Alarm</button>
+          </div>
+          <div class="form-inline">
+            <input type="number" id="alarm-mins" value="5" min="1" max="1440" style="width:84px;" />
+            <button onclick="addAlarmTimer()">+ Timer (min)</button>
+            <button class="danger" id="btn-stop-all-alarms" style="display:none;" onclick="stopAllAlarms()">Stop Ringing</button>
+          </div>
+          <div class="schedule-list" id="alarms-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">ICS Calendar Folder (.ics Auto-Sync) <span id="badge-calendar" class="badge badge-neutral">Disabled</span></div>
+          <div class="form-inline" style="margin-top:0;">
+            <input type="text" id="ics-folder-input" placeholder="/Users/beratclxn/Calendars (folder with .ics files)" />
+            <button class="primary" onclick="saveICSFolder()">Save &amp; Sync</button>
+          </div>
+          <div class="btn-row">
+            <button onclick="syncICSNow()">Sync Now</button>
+            <button onclick="clearICSFolder()">Disable Folder</button>
+          </div>
+          <div class="metric-sub" id="ics-status" style="margin-top:8px;">No calendar folder configured.</div>
+          <div class="error-box" id="ics-error-box" style="display:none;"></div>
         </div>
       </div>
 
@@ -608,6 +656,7 @@
     let llmModelsLoaded = false;
     let ttsPresetSynced = false;
     let portsLoaded = false;
+    let icsLoaded = false;
     let camTimer = null;
 
     function esc(s) {
@@ -828,10 +877,55 @@
         ? '<div class="metric-sub">No active reminders.</div>'
         : d.brain.schedule.map(item => `
           <div class="schedule-row">
-            <span><strong>${esc(item.title)}</strong> · ${esc(item.due_at)}
+            <span>${item.source === "ics" ? '<span class="badge badge-neutral" style="margin-right:4px;">ICS</span>' : ''}<strong>${esc(item.title)}</strong> · ${esc(item.due_at)}
               (${item.due_in_min < 0 ? `<span style="color:var(--red)">OVERDUE ${Math.abs(item.due_in_min)}m</span>` : `in ${item.due_in_min}m`})</span>
             ${item.acknowledged ? '<span class="badge badge-ok">Done</span>' : `<button onclick="ackSchedule(${item.id})">Ack</button>`}
           </div>`).join("");
+
+      // Alarms & ICS Calendar
+      const al = d.alarms || { items: [], ringing: false };
+      const alItems = al.items || [];
+      window._ringingAlarms = alItems.filter(a => a.ringing);
+      const alBanner = document.getElementById("alarm-banner");
+      const alStopAllBtn = document.getElementById("btn-stop-all-alarms");
+      if (al.ringing && window._ringingAlarms.length) {
+        alBanner.classList.add("active");
+        alStopAllBtn.style.display = "inline-block";
+        document.getElementById("alarm-banner-detail").textContent =
+          window._ringingAlarms.map(a => `${a.label} (${a.time_str}, ring #${a.ring_count})`).join(" · ");
+      } else {
+        alBanner.classList.remove("active");
+        alStopAllBtn.style.display = "none";
+      }
+      const alBadge = document.getElementById("badge-alarms");
+      alBadge.textContent = al.ringing ? "RINGING" : `${alItems.length} active`;
+      alBadge.className = al.ringing ? "badge badge-danger" : (alItems.length ? "badge badge-ok" : "badge badge-neutral");
+      document.getElementById("alarms-list").innerHTML = !alItems.length
+        ? '<div class="metric-sub">No active alarms. Try saying "Dona, set an alarm for 08:30".</div>'
+        : alItems.map(a => `
+          <div class="schedule-row">
+            <span><strong>${esc(a.label)}</strong> · ${esc(a.time_str)}
+              (${a.ringing ? `<span style="color:var(--red);font-weight:700;">RINGING #${a.ring_count}</span>` : `in ${a.due_in_min}m`})</span>
+            <span style="display:flex;gap:4px;">
+              <button onclick="snoozeAlarm('${esc(a.id)}', 5)">+5m</button>
+              ${a.ringing ? `<button class="danger" onclick="stopAlarm('${esc(a.id)}')">Stop</button>` : `<button onclick="deleteAlarm('${esc(a.id)}')">Del</button>`}
+            </span>
+          </div>`).join("");
+
+      const cal = d.calendar || { folder: "", enabled: false, files_count: 0, events_count: 0, last_sync: null, last_error: null };
+      if (!icsLoaded) {
+        document.getElementById("ics-folder-input").value = cal.folder || "";
+        icsLoaded = true;
+      }
+      const calBadge = document.getElementById("badge-calendar");
+      calBadge.textContent = cal.enabled ? `${cal.events_count} events` : "Disabled";
+      calBadge.className = cal.enabled ? "badge badge-ok" : "badge badge-neutral";
+      document.getElementById("ics-status").textContent = cal.enabled
+        ? `Folder: ${cal.folder} · ${cal.files_count} .ics file(s) · Last sync: ${cal.last_sync || "pending"}`
+        : "No calendar folder configured.";
+      const icsErr = document.getElementById("ics-error-box");
+      if (cal.last_error) { icsErr.style.display = "block"; icsErr.textContent = cal.last_error; }
+      else { icsErr.style.display = "none"; }
 
       // Threshold & LLM fields (once on initial load)
       if (!thresholdsLoaded) {
@@ -1021,6 +1115,46 @@
       if (!title) return;
       document.getElementById("sched-title").value = "";
       await apiPost("/api/schedule", { title, in_minutes: mins });
+    }
+
+    async function addAlarmTime() {
+      const label = document.getElementById("alarm-label").value.trim() || "Alarm";
+      const time_hm = document.getElementById("alarm-time").value;
+      if (!time_hm) return;
+      await apiPost("/api/alarms", { label, time_hm });
+    }
+    async function addAlarmTimer() {
+      const label = document.getElementById("alarm-label").value.trim() || "Timer";
+      const in_minutes = parseFloat(document.getElementById("alarm-mins").value || "5");
+      if (!Number.isFinite(in_minutes) || in_minutes <= 0) return;
+      await apiPost("/api/alarms", { label, in_minutes });
+    }
+    async function stopAlarm(id) { await apiPost(`/api/alarms/${encodeURIComponent(id)}/stop`, {}); }
+    async function snoozeAlarm(id, minutes) { await apiPost(`/api/alarms/${encodeURIComponent(id)}/snooze`, { minutes }); }
+    async function stopAllAlarms() { await apiPost("/api/alarms/stop_all", {}); }
+    async function snoozeFirstRinging() {
+      const ringing = window._ringingAlarms || [];
+      if (ringing.length) await snoozeAlarm(ringing[0].id, 5);
+    }
+    async function deleteAlarm(id) {
+      await fetch(`/api/alarms/${encodeURIComponent(id)}`, { method: "DELETE" });
+    }
+
+    async function saveICSFolder() {
+      const folder = document.getElementById("ics-folder-input").value.trim();
+      const res = await apiPost("/api/calendar/folder", { folder });
+      const errBox = document.getElementById("ics-error-box");
+      if (!res.ok) {
+        errBox.style.display = "block";
+        errBox.textContent = res.error || "Invalid folder";
+      } else {
+        errBox.style.display = "none";
+      }
+    }
+    async function syncICSNow() { await apiPost("/api/calendar/sync", {}); }
+    async function clearICSFolder() {
+      document.getElementById("ics-folder-input").value = "";
+      await apiPost("/api/calendar/folder", { folder: "" });
     }
 
     async function saveThresholds() {

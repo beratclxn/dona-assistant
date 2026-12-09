@@ -26,6 +26,8 @@ class ScheduleItem:
     title: str
     due_at: datetime
     acknowledged: bool = False
+    source: str = "manual"
+    uid: Optional[str] = None
 
 
 @dataclass
@@ -83,8 +85,15 @@ class DonaStateMachine:
             }
         )
 
-    def add_schedule_item(self, title: str, due_at: datetime) -> None:
-        self.schedule.append(ScheduleItem(title=title, due_at=due_at))
+    def add_schedule_item(
+        self,
+        title: str,
+        due_at: datetime,
+        *,
+        source: str = "manual",
+        uid: Optional[str] = None,
+    ) -> None:
+        self.schedule.append(ScheduleItem(title=title, due_at=due_at, source=source, uid=uid))
 
     def minutes_since_hydration(self, now_mono: Optional[float] = None) -> float:
         ref = time.monotonic() if now_mono is None else now_mono

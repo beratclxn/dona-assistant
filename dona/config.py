@@ -96,6 +96,8 @@ class DonaConfig:
     iaq_warn_threshold: float = 35.0
     alert_persist_sec: float = 30.0
     global_alert_cooldown_sec: float = 120.0
+    alarm_repeat_sec: float = 18.0
+    ics_folder: str = ""
 
     # Latency-masking fillers
     filler_0s_delay_sec: float = 0.25
@@ -155,6 +157,8 @@ class DonaConfig:
             iaq_warn_threshold=_env_float("IAQ_WARN_THRESHOLD", 35.0),
             alert_persist_sec=_env_float("ALERT_PERSIST_SEC", 30.0),
             global_alert_cooldown_sec=_env_float("GLOBAL_ALERT_COOLDOWN_SEC", 120.0),
+            alarm_repeat_sec=_env_float("ALARM_REPEAT_SEC", 18.0),
+            ics_folder=_env_str("ICS_FOLDER", ""),
             filler_0s_delay_sec=_env_float("FILLER_0S_DELAY_SEC", 0.25),
             filler_4s_delay_sec=_env_float("FILLER_4S_DELAY_SEC", 4.0),
             filler_7s_delay_sec=_env_float("FILLER_7S_DELAY_SEC", 7.0),

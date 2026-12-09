@@ -123,6 +123,20 @@ class RobotPowerPayload(BaseModel):
     action: str  # wake_up | sleep
 
 
+class AlarmCreatePayload(BaseModel):
+    label: str = "Alarm"
+    time_hm: str | None = None
+    in_minutes: float | None = None
+
+
+class AlarmSnoozePayload(BaseModel):
+    minutes: int = 5
+
+
+class CalendarFolderPayload(BaseModel):
+    folder: str
+
+
 def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
     """Build the FastAPI admin application bound to a live DonaRuntime."""
     app = FastAPI(title="Dona Care Station Admin", version="0.3.0")
@@ -139,6 +153,8 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
             robot=getattr(runtime, "robot", None),
             last_stt=getattr(runtime, "last_stt_info", None),
             llm=getattr(runtime, "llm", None),
+            alarms=getattr(runtime, "alarms", None),
+            calendar=getattr(runtime, "calendar", None),
         )
 
     @app.get("/", response_class=HTMLResponse)
@@ -212,6 +228,85 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
         runtime.state.escalation_levels.pop("punctuality", None)
         hub.add_event("schedule", f"Acknowledged '{runtime.state.schedule[idx].title}'")
         return {"ok": True}
+
+    @app.post("/api/alarms")
+    async def create_alarm(payload: AlarmCreatePayload) -> dict[str, Any]:
+        label = payload.label.strip() or "Alarm"
+        if payload.time_hm:
+            m = payload.time_hm.strip().split(":")
+            if len(m) != 2 or not m[0].isdigit() or not m[1].isdigit():
+                raise HTTPException(status_code=400, detail="Invalid time_hm format (expected HH:MM)")
+            hour, minute = int(m[0]), int(m[1])
+            if hour < 0 or hour > 23 or minute < 0 or minute > 59:
+                raise HTTPException(status_code=400, detail="Hour/minute out of range")
+            item = runtime.alarms.add_alarm_at(hour, minute, label=label)
+        elif payload.in_minutes is not None:
+            if float(payload.in_minutes) <= 0:
+                raise HTTPException(status_code=400, detail="in_minutes must be positive")
+            item = runtime.alarms.add_timer(float(payload.in_minutes), label=label)
+        else:
+            raise HTTPException(status_code=400, detail="Provide either time_hm or in_minutes")
+        hub.add_event("alarm", f"Created alarm '{item.label}' at {item.trigger_at.strftime('%H:%M')}")
+        return {"ok": True, "alarm": item.to_dict()}
+
+    @app.post("/api/alarms/stop_all")
+    async def stop_all_alarms() -> dict[str, Any]:
+        stopped = runtime.alarms.dismiss_alarm()
+        runtime.state.current_mood = "calm"
+        runtime.sensors.send_mood("calm")
+        hub.add_event("alarm", f"Stopped {len(stopped)} ringing alarm(s) from Admin UI")
+        return {"ok": True, "stopped": len(stopped)}
+
+    @app.post("/api/alarms/{alarm_id}/stop")
+    async def stop_alarm(alarm_id: str) -> dict[str, Any]:
+        stopped = runtime.alarms.dismiss_alarm(alarm_id)
+        if not stopped:
+            raise HTTPException(status_code=404, detail="Alarm not found")
+        if not runtime.alarms.has_ringing():
+            runtime.state.current_mood = "calm"
+            runtime.sensors.send_mood("calm")
+        hub.add_event("alarm", f"Dismissed alarm '{stopped[0].label}'")
+        return {"ok": True}
+
+    @app.post("/api/alarms/{alarm_id}/snooze")
+    async def snooze_alarm(alarm_id: str, payload: AlarmSnoozePayload) -> dict[str, Any]:
+        snoozed = runtime.alarms.snooze_alarm(alarm_id, minutes=payload.minutes)
+        if not snoozed:
+            raise HTTPException(status_code=404, detail="Alarm not found")
+        if not runtime.alarms.has_ringing():
+            runtime.state.current_mood = "calm"
+            runtime.sensors.send_mood("calm")
+        hub.add_event("alarm", f"Snoozed alarm '{snoozed[0].label}' by {payload.minutes}m")
+        return {"ok": True, "alarm": snoozed[0].to_dict()}
+
+    @app.delete("/api/alarms/{alarm_id}")
+    async def delete_alarm(alarm_id: str) -> dict[str, Any]:
+        removed = runtime.alarms.remove_alarm(alarm_id)
+        if not removed:
+            raise HTTPException(status_code=404, detail="Alarm not found")
+        hub.add_event("alarm", f"Deleted alarm {alarm_id}")
+        return {"ok": True}
+
+    @app.post("/api/calendar/folder")
+    async def set_calendar_folder(payload: CalendarFolderPayload) -> dict[str, Any]:
+        res = runtime.calendar.set_folder(payload.folder, state=runtime.state)
+        if not res.get("ok"):
+            raise HTTPException(status_code=400, detail=res.get("error", "Invalid folder"))
+        cal = res["calendar"]
+        hub.add_event(
+            "calendar",
+            f"ICS calendar folder set: {cal['folder'] or 'disabled'} ({cal['events_count']} events)",
+        )
+        return res
+
+    @app.post("/api/calendar/sync")
+    async def sync_calendar() -> dict[str, Any]:
+        res = runtime.calendar.sync(runtime.state)
+        if not res.get("ok"):
+            raise HTTPException(status_code=400, detail=res.get("error", "Sync failed"))
+        cal = res["calendar"]
+        hub.add_event("calendar", f"Synced ICS calendar ({cal['files_count']} files, {cal['events_count']} events)")
+        return res
 
     @app.post("/api/thresholds")
     async def update_thresholds(payload: ThresholdsPayload) -> dict[str, Any]:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from dona.sensors.iaq import IAQAssessment, SensorReading
 from dona.sensors.weather import WeatherSnapshot
@@ -50,6 +50,7 @@ def build_system_prompt(
     iaq: Optional[IAQAssessment],
     weather: Optional[WeatherSnapshot],
     now: Optional[datetime] = None,
+    alarms: Optional[Any] = None,
 ) -> str:
     """Combine Dona's persona with real-time Arduino + Weather + State context."""
     now = now or datetime.now()
@@ -91,6 +92,11 @@ def build_system_prompt(
 
     upcoming = state.format_schedule_summary(now)
     lines.append(f"- Upcoming schedule: {upcoming}")
+
+    if alarms is not None:
+        alarm_summary = alarms.format_summary(now)
+        if alarm_summary != "None":
+            lines.append(f"- Active alarms: {alarm_summary}")
 
     extra = getattr(state.config, "extra_instructions", "").strip()
     if extra:
