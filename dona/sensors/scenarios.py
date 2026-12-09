@@ -84,11 +84,6 @@ class ScenarioManager:
         self._cached_reading: Optional[SensorReading] = None
         self._cached_iaq: Optional[IAQAssessment] = None
 
-    @property
-    def is_active(self) -> bool:
-        with self._lock:
-            return self._active_spec is not None
-
     def start(
         self,
         scenario_id: str,

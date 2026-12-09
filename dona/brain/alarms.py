@@ -1,4 +1,4 @@
-"""Persistent alarms, countdown timers, synthesized chimes, and EN/TR voice parsing."""
+"""Persistent alarms, countdown timers, synthesized chimes, and English voice command parsing."""
 
 from __future__ import annotations
 
@@ -20,27 +20,19 @@ logger = logging.getLogger(__name__)
 _RING_MOODS: tuple[str, ...] = ("calm", "worried", "anxious", "scolding")
 
 _RINGING_STOP_RE = re.compile(
-    r"\b(?:stop|i'?m\s+up|im\s+up|awake|turn\s+off|shut\s+off|dismiss|quiet|silence|okay|ok|"
-    r"kapat|sustur|durdur|uyand[ıi]m|kalkt[ıi]m|tamam)\b",
+    r"\b(?:stop|i'?m\s+up|im\s+up|awake|turn\s+off|shut\s+off|dismiss|quiet|silence|okay|ok)\b",
     re.IGNORECASE,
 )
 _RINGING_SNOOZE_RE = re.compile(
-    r"\b(?:snooze|ertele)(?:\s+(?:for\s+)?(\d+)\s*(?:min|mins|minute|minutes|dakika|dk)?)?\b",
-    re.IGNORECASE,
-)
-_TR_SNOOZE_PREFIX_RE = re.compile(
-    r"\b(\d+)\s*(?:dakika|dk)\s*(?:sonra|ertele)\b",
+    r"\bsnooze(?:\s+(?:for\s+)?(\d+)\s*(?:min|mins|minute|minutes)?)?\b",
     re.IGNORECASE,
 )
 _CANCEL_ALL_RE = re.compile(
-    r"(?:cancel|clear|delete|remove)\s+(?:all\s+)?alarms?|"
-    r"(?:t[üu]m\s+)?alarmlar[ıi]\s*(?:sil|iptal(?:\s+et)?|temizle)|"
-    r"alarm[ıi]\s*(?:iptal(?:\s+et)?|sil)",
+    r"(?:cancel|clear|delete|remove)\s+(?:all\s+)?alarms?",
     re.IGNORECASE,
 )
 _EXPLICIT_STOP_RE = re.compile(
-    r"(?:stop|turn\s+off|dismiss|silence)\s+(?:the\s+|my\s+)?(?:alarm|timer)|"
-    r"(?:alarm[ıi]|zamanlay[ıi]c[ıi]y[ıi])\s*(?:kapat|durdur|sustur)",
+    r"(?:stop|turn\s+off|dismiss|silence)\s+(?:the\s+|my\s+)?(?:alarm|timer)",
     re.IGNORECASE,
 )
 _EN_REL_RE = re.compile(
@@ -52,34 +44,23 @@ _EN_IN_FIRST_RE = re.compile(
     r"\bin\s+(\d+(?:\.\d+)?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b.*?\b(?:alarm|timer)\b",
     re.IGNORECASE,
 )
-_TR_REL_RE = re.compile(
-    r"(\d+(?:\.\d+)?)\s*(saniye|sn|dakika|dk|saat)(?:y[ea]|l[ıi]k|\s+sonra)?\s+"
-    r"(?:bir\s+)?(?:alarm|zamanlay[ıi]c[ıi]|saya[çc]|timer)(?:\s*kur)?",
-    re.IGNORECASE,
-)
 _EN_AT_RE = re.compile(
     r"(?:(?:set\s+(?:an?\s+)?alarm|wake\s+me(?:\s+up)?|alarm)\s+(?:for|at)|at)\s*"
     r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b",
-    re.IGNORECASE,
-)
-_TR_AT_RE = re.compile(
-    r"(?:(?:saat\s*)?(\d{1,2})(?:[:.](\d{2}))?(?:'?[ae]|a|e|da|de)?\s*"
-    r"(?:sabah|ak[şs]am|gece|[öo][ğg]len)?\s*alarm(?:\s*kur)?|"
-    r"alarm(?:\s*kur)?\s*(?:saat\s*)?(\d{1,2})[:.](\d{2}))",
     re.IGNORECASE,
 )
 
 
 def _unit_to_minutes(amount: float, unit: str) -> float:
     u = unit.lower()
-    if u.startswith(("sec", "san", "sn")):
+    if u.startswith("sec"):
         return max(0.05, amount / 60.0)
-    if u.startswith(("hour", "hr", "saat")):
+    if u.startswith(("hour", "hr")):
         return amount * 60.0
     return amount
 
 
-def _normalize_clock(hour: int, minute: int, ampm: str | None, text_lower: str) -> tuple[int, int] | None:
+def _normalize_clock(hour: int, minute: int, ampm: str | None) -> tuple[int, int] | None:
     if minute < 0 or minute > 59 or hour < 0 or hour > 23:
         return None
     if ampm:
@@ -90,8 +71,6 @@ def _normalize_clock(hour: int, minute: int, ampm: str | None, text_lower: str) 
             hour += 12
         elif ap == "am" and hour == 12:
             hour = 0
-    elif any(w in text_lower for w in ("akşam", "aksam", "gece")) and 1 <= hour <= 11:
-        hour += 12
     return hour, minute
 
 
@@ -108,18 +87,14 @@ def parse_alarm_command(
     text: str,
     *,
     has_ringing: bool = False,
-    now: Optional[datetime] = None,  # noqa: ARG001
 ) -> Optional[dict[str, Any]]:
-    """Parse English or Turkish voice/chat commands for alarms & timers."""
+    """Parse English voice or chat commands for alarms and countdown timers."""
     clean = text.strip()
     if not clean:
         return None
     low = clean.lower()
 
     if has_ringing:
-        m_snooze_tr = _TR_SNOOZE_PREFIX_RE.search(clean)
-        if m_snooze_tr:
-            return {"action": "snooze", "minutes": max(1, min(60, int(m_snooze_tr.group(1))))}
         m_snooze = _RINGING_SNOOZE_RE.search(clean)
         if m_snooze:
             mins = int(m_snooze.group(1)) if m_snooze.group(1) else 5
@@ -132,7 +107,7 @@ def parse_alarm_command(
     if _EXPLICIT_STOP_RE.search(clean):
         return {"action": "stop"}
 
-    has_alarm_word = any(w in low for w in ("alarm", "timer", "wake me", "zamanlayıcı", "zamanlayici", "sayaç", "sayac"))
+    has_alarm_word = any(w in low for w in ("alarm", "timer", "wake me"))
     if not has_alarm_word:
         return None
 
@@ -141,31 +116,22 @@ def parse_alarm_command(
         mins = int(m_snooze.group(1)) if m_snooze.group(1) else 5
         return {"action": "snooze", "minutes": max(1, min(60, mins))}
 
-    for rel_re in (_EN_REL_RE, _EN_IN_FIRST_RE, _TR_REL_RE):
+    for rel_re in (_EN_REL_RE, _EN_IN_FIRST_RE):
         m_rel = rel_re.search(clean)
         if m_rel:
             amount = float(m_rel.group(1))
             mins = _unit_to_minutes(amount, m_rel.group(2))
             if mins > 0:
-                default_label = "Timer" if ("timer" in low or "zamanlay" in low) else "Alarm"
+                default_label = "Timer" if "timer" in low else "Alarm"
                 return {"action": "set_in", "minutes": round(mins, 2), "label": _extract_label(clean, default_label)}
 
     m_en_at = _EN_AT_RE.search(clean)
     if m_en_at:
         h = int(m_en_at.group(1))
         m = int(m_en_at.group(2) or 0)
-        norm = _normalize_clock(h, m, m_en_at.group(3), low)
+        norm = _normalize_clock(h, m, m_en_at.group(3))
         if norm is not None:
             return {"action": "set_at", "hour": norm[0], "minute": norm[1], "label": _extract_label(clean, "Alarm")}
-
-    m_tr_at = _TR_AT_RE.search(clean)
-    if m_tr_at:
-        h_raw = m_tr_at.group(1) or m_tr_at.group(3)
-        m_raw = m_tr_at.group(2) or m_tr_at.group(4) or "0"
-        if h_raw is not None:
-            norm = _normalize_clock(int(h_raw), int(m_raw), None, low)
-            if norm is not None:
-                return {"action": "set_at", "hour": norm[0], "minute": norm[1], "label": _extract_label(clean, "Alarm")}
 
     return None
 
@@ -394,10 +360,6 @@ class AlarmManager:
     def has_ringing(self) -> bool:
         with self._lock:
             return any(a.ringing and not a.dismissed for a in self._alarms)
-
-    def get_ringing(self) -> list[AlarmItem]:
-        with self._lock:
-            return [a for a in self._alarms if a.ringing and not a.dismissed]
 
     def list_active(self, now: Optional[datetime] = None) -> list[dict[str, Any]]:
         ref = now or datetime.now()

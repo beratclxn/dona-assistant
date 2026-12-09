@@ -1,4 +1,4 @@
-"""Robot abstraction supporting physical/sim Reachy Mini and MacBook fallback."""
+"""Robot abstraction supporting physical/sim Reachy Mini and host desktop audio fallback."""
 
 from __future__ import annotations
 
@@ -101,28 +101,6 @@ class RobotInterface(ABC):
             "has_camera": False,
             "pose": {"pitch": 0.0, "yaw": 0.0, "roll": 0.0, "left_ant": 8.0, "right_ant": 8.0},
         }
-
-
-def _reboot_respeaker_xmos(wait_sec: float = 4.0) -> bool:
-    """Work around macOS XMOS XVF3800 UAC2 zero-audio bug (#770/#820) via USB reboot."""
-    try:
-        from reachy_mini.media.audio_control_utils import init_respeaker_usb
-
-        dev = init_respeaker_usb()
-        if dev is None:
-            return False
-        try:
-            dev.write("REBOOT", [1])
-        finally:
-            try:
-                dev.close()
-            except Exception:
-                pass
-        time.sleep(wait_sec)
-        return True
-    except Exception as exc:
-        logger.warning("Could not reboot Reachy Mini XMOS audio chip: %s", exc)
-        return False
 
 
 def _sample_reachy_max_abs(media: Any, attempts: int = 15, sleep_sec: float = 0.04) -> float:
@@ -428,7 +406,7 @@ class ReachyMiniRobot(RobotInterface):
 
 
 class DesktopFallbackRobot(RobotInterface):
-    """MacBook mic/speaker fallback (--no-robot) for testing without Reachy Mini."""
+    """Host desktop microphone/speaker fallback (--no-robot) for testing without Reachy Mini."""
 
     def __init__(self, sample_rate: int = 16000, blocksize: int = 512) -> None:
         self.sample_rate = sample_rate

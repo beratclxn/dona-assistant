@@ -1,4 +1,4 @@
-"""Fast streaming LLM backends (MLX local on M5 MacBook & OpenAI-compatible remote)."""
+"""Fast streaming LLM backends (MLX local on Apple Silicon & OpenAI-compatible remote)."""
 
 from __future__ import annotations
 
@@ -228,7 +228,7 @@ class LLMBackend(ABC):
 
 
 class MLXLocalLLM(LLMBackend):
-    """Ultra-fast local MLX inference on Apple Silicon (M5 MacBook)."""
+    """Ultra-fast local MLX inference on Apple Silicon macOS."""
 
     def __init__(
         self,
@@ -313,7 +313,7 @@ class MLXLocalLLM(LLMBackend):
 
 
 class OpenAICompatLLM(LLMBackend):
-    """Streaming OpenAI-compatible client (for RTX 3060 Ollama/LM Studio/vLLM or mlx_lm.server)."""
+    """Streaming OpenAI-compatible client (for local/remote Ollama, LM Studio, vLLM, or mlx_lm.server)."""
 
     def __init__(
         self,

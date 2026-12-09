@@ -66,11 +66,6 @@ class EnergyVAD:
             "user_muted": self._user_muted,
         }
 
-    def mute_for(self, seconds: float) -> None:
-        """Prevent Dona from hearing her own speaker output."""
-        self._mute_until = max(self._mute_until, time.monotonic() + seconds)
-        self.reset_utterance()
-
     def set_speaking(self, speaking: bool, tail_sec: float = 0.35) -> None:
         if speaking:
             self._mute_until = float("inf")

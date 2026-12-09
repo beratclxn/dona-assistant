@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections import deque
 from datetime import datetime
 import platform
-import sys
 import threading
 import time
 from typing import Any, Optional

@@ -12,7 +12,7 @@ from dona.sensors.iaq import BME680IAQProcessor, make_reading
 class TestBME680IAQProcessor(unittest.TestCase):
     def test_calibration_and_clean_air(self) -> None:
         proc = BME680IAQProcessor(warmup_samples=5)
-        for i in range(4):
+        for _ in range(4):
             res = proc.update(make_reading(22.5, 40.0, 1013.0, 200_000.0))
             self.assertFalse(res.is_calibrated)
             self.assertEqual(res.label, "calibrating")

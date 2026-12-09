@@ -1,4 +1,4 @@
-"""Cross-platform TTS engines: LoyalAI Underdog-Woof (default), Kokoro, macOS say, Windows SAPI."""
+"""Cross-platform TTS engines: Kokoro-82M (default on Apple Silicon/ONNX), LoyalAI Underdog-Woof, macOS say, Windows SAPI."""
 
 from __future__ import annotations
 

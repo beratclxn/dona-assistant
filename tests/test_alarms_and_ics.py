@@ -88,7 +88,7 @@ class TestAlarmsAndICS(unittest.TestCase):
         urgent_audio, _ = synthesize_alarm_chime(urgent=True)
         self.assertGreater(len(urgent_audio), 5000)
 
-    def test_parse_alarm_command_english_and_turkish(self) -> None:
+    def test_parse_alarm_command_english(self) -> None:
         self.assertEqual(
             parse_alarm_command("Dona, set an alarm for 07:30"),
             {"action": "set_at", "hour": 7, "minute": 30, "label": "Alarm"},
@@ -102,12 +102,16 @@ class TestAlarmsAndICS(unittest.TestCase):
             {"action": "set_in", "minutes": 5.0, "label": "Timer"},
         )
         self.assertEqual(
-            parse_alarm_command("saat 09:15 alarm kur"),
-            {"action": "set_at", "hour": 9, "minute": 15, "label": "Alarm"},
+            parse_alarm_command("set timer for 30 seconds"),
+            {"action": "set_in", "minutes": 0.5, "label": "Timer"},
         )
         self.assertEqual(
-            parse_alarm_command("10 dakikaya alarm kur"),
-            {"action": "set_in", "minutes": 10.0, "label": "Alarm"},
+            parse_alarm_command("cancel all alarms"),
+            {"action": "cancel_all"},
+        )
+        self.assertEqual(
+            parse_alarm_command("stop the alarm"),
+            {"action": "stop"},
         )
         # Ringing voice shortcuts without needing wake word
         self.assertEqual(parse_alarm_command("I'm up stop!", has_ringing=True), {"action": "stop"})
