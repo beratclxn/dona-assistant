@@ -103,6 +103,18 @@ class RobotInterface(ABC):
         }
 
 
+def _is_simulated_reachy(mini: Any) -> bool:
+    """Return True only when the connected Reachy Mini daemon reports simulation mode."""
+    client = getattr(mini, "client", None)
+    if client is None or not hasattr(client, "get_status"):
+        return False
+    try:
+        status = client.get_status()
+    except Exception:
+        return False
+    return bool(getattr(status, "simulation_enabled", False) or getattr(status, "mockup_sim_enabled", False))
+
+
 def _sample_reachy_max_abs(media: Any, attempts: int = 15, sleep_sec: float = 0.04) -> float:
     """Sample Reachy Mini audio frames briefly and return peak absolute amplitude."""
     max_abs = 0.0
@@ -160,6 +172,7 @@ class ReachyMiniRobot(RobotInterface):
         self._fallback_mic_stream = None
         self._fallback_mic_q: queue.Queue[np.ndarray] = queue.Queue(maxsize=200)
         self._mic_source_name: str = "Reachy Mini Audio"
+        self._is_simulated: bool = False
         self._last_doa_rad: Optional[float] = None
         self._last_pose: dict[str, float] = {
             "pitch": 0.0,
@@ -188,10 +201,17 @@ class ReachyMiniRobot(RobotInterface):
 
         self._mini.media.start_recording()
         self._mini.media.start_playing()
+        self._is_simulated = _is_simulated_reachy(self._mini)
         self._recover_macos_silent_mic()
         self._in_rate = int(self._mini.media.get_input_audio_samplerate())
         self._out_rate = int(self._mini.media.get_output_audio_samplerate())
-        logger.info("Reachy Mini ready (mic=%d Hz, speaker=%d Hz).", self._in_rate, self._out_rate)
+        logger.info(
+            "Reachy Mini ready (mic=%s @ %d Hz, speaker=%d Hz, simulated=%s).",
+            self._mic_source_name,
+            self._in_rate,
+            self._out_rate,
+            self._is_simulated,
+        )
         self.gesture("calm_idle")
 
     def _start_host_mic_fallback(self) -> bool:
@@ -238,12 +258,22 @@ class ReachyMiniRobot(RobotInterface):
         if media is None or not hasattr(media, "get_audio_sample"):
             return
 
+        if not self._is_simulated:
+            # Always keep Reachy Mini's own microphone on physical robots; never switch to host mic.
+            if _sample_reachy_max_abs(media) < 1e-4:
+                logger.warning(
+                    "Physical Reachy Mini microphone initially returned digital silence (0.0); keeping "
+                    "Reachy Mini Audio active (host microphone fallback is disabled for physical robots). "
+                    "Check Reachy Mini Control microphone volume and macOS microphone permissions if speech "
+                    "is not detected."
+                )
+            return
+
         if _sample_reachy_max_abs(media) >= 1e-4:
             return
 
         logger.warning(
-            "Reachy Mini microphone returned digital silence (0.0); falling back to host microphone "
-            "without rebooting USB audio (preserves Reachy Mini Control volume control)."
+            "Simulated Reachy Mini microphone returned digital silence (0.0); falling back to host microphone."
         )
         self._start_host_mic_fallback()
 
@@ -399,6 +429,7 @@ class ReachyMiniRobot(RobotInterface):
             "connected": self._mini is not None,
             "mic_source": self._mic_source_name,
             "fallback_active": self._fallback_mic_stream is not None,
+            "simulation_mode": self._is_simulated,
             "doa_rad": self._last_doa_rad,
             "has_camera": bool(media is not None and hasattr(media, "get_frame_jpeg")),
             "pose": dict(self._last_pose),

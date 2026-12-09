@@ -592,6 +592,112 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
 
         self.assertEqual(val, 1.0)
 
+    def test_physical_reachy_always_uses_reachy_mic_never_host_fallback(self) -> None:
+        from types import SimpleNamespace
+        import numpy as np
+
+        class _SilentThenSpeechMedia:
+            def __init__(self, emit_speech_after_connect: bool = True) -> None:
+                self._emit_speech_after_connect = emit_speech_after_connect
+                self.connected_samples_read = 0
+
+            def start_recording(self) -> None:
+                pass
+
+            def start_playing(self) -> None:
+                pass
+
+            def stop_recording(self) -> None:
+                pass
+
+            def stop_playing(self) -> None:
+                pass
+
+            def get_input_audio_samplerate(self) -> int:
+                return 16000
+
+            def get_output_audio_samplerate(self) -> int:
+                return 16000
+
+            def get_audio_sample(self) -> np.ndarray:
+                self.connected_samples_read += 1
+                # Return digital silence during initial 15-frame connect probe
+                if self.connected_samples_read <= 15 or not self._emit_speech_after_connect:
+                    return np.zeros(512, dtype=np.float32)
+                return np.full(512, 0.25, dtype=np.float32)
+
+        class _ClientWithStatus:
+            def __init__(self, simulation_enabled: bool = False, raises: bool = False) -> None:
+                self._simulation_enabled = simulation_enabled
+                self._raises = raises
+
+            def get_status(self):
+                if self._raises:
+                    raise RuntimeError("daemon status unavailable")
+                return SimpleNamespace(simulation_enabled=self._simulation_enabled, mockup_sim_enabled=False)
+
+        class _FakeMini:
+            def __init__(self, client=None, emit_speech_after_connect: bool = True) -> None:
+                self.media = _SilentThenSpeechMedia(emit_speech_after_connect=emit_speech_after_connect)
+                if client is not None:
+                    self.client = client
+
+            def goto_target(self, **kwargs) -> None:
+                pass
+
+        with (
+            patch("dona.robot.controller.sys.platform", "darwin"),
+            patch("dona.robot.controller.time.sleep", return_value=None),
+            patch.object(ReachyMiniRobot, "_start_host_mic_fallback", return_value=True) as mock_fallback,
+        ):
+            # 1. Physical Reachy Mini (simulation_enabled=False): must NEVER use host mic fallback
+            physical_robot = ReachyMiniRobot(external_mini=_FakeMini(client=_ClientWithStatus(simulation_enabled=False)))
+            physical_robot.connect()
+            try:
+                mock_fallback.assert_not_called()
+                self.assertEqual(physical_robot.get_audio_source_name(), "Reachy Mini Audio")
+                status = physical_robot.get_robot_status()
+                self.assertFalse(status["fallback_active"])
+                self.assertFalse(status["simulation_mode"])
+                chunk = physical_robot.read_mic_16k()
+                self.assertIsNotNone(chunk)
+                assert chunk is not None
+                self.assertAlmostEqual(float(np.max(np.abs(chunk))), 0.25, places=5)
+            finally:
+                physical_robot.close()
+
+            # 2. Unknown daemon status (missing client or get_status raises): safely treated as physical
+            mock_fallback.reset_mock()
+            missing_client_robot = ReachyMiniRobot(external_mini=_FakeMini(client=None))
+            missing_client_robot.connect()
+            missing_client_robot.close()
+            mock_fallback.assert_not_called()
+            self.assertEqual(missing_client_robot.get_audio_source_name(), "Reachy Mini Audio")
+            self.assertFalse(missing_client_robot.get_robot_status()["simulation_mode"])
+
+            mock_fallback.reset_mock()
+            failing_status_robot = ReachyMiniRobot(external_mini=_FakeMini(client=_ClientWithStatus(raises=True)))
+            failing_status_robot.connect()
+            failing_status_robot.close()
+            mock_fallback.assert_not_called()
+            self.assertEqual(failing_status_robot.get_audio_source_name(), "Reachy Mini Audio")
+            self.assertFalse(failing_status_robot.get_robot_status()["simulation_mode"])
+
+            # 3. Simulated Reachy Mini (simulation_enabled=True) with silent mic: fallback allowed
+            mock_fallback.reset_mock()
+            sim_robot = ReachyMiniRobot(
+                external_mini=_FakeMini(
+                    client=_ClientWithStatus(simulation_enabled=True),
+                    emit_speech_after_connect=False,
+                )
+            )
+            sim_robot.connect()
+            try:
+                mock_fallback.assert_called_once()
+                self.assertTrue(sim_robot.get_robot_status()["simulation_mode"])
+            finally:
+                sim_robot.close()
+
 
 if __name__ == "__main__":
     unittest.main()
