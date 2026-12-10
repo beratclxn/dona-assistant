@@ -2,9 +2,9 @@
 """
 Generate an ERC-clean KiCad 10 wiring diagram for the Dona Care Station:
   - Arduino Nano v3.x (USB to M5 MacBook @ 115200 baud)
-  - BME680 4-in-1 Sensor (I2C: A4=SDA, A5=SCL, 3.3V)
+  - BME680 6-pin 4-in-1 Sensor (VCC, GND, SCL->A5, SDA->A4, SDO->GND, CS->3.3V)
   - HLK-LD2410C mmWave Radar (OUT -> D2, 5V; TX/RX NC)
-  - Optional WS2812B LED Ring (DIN via 330R -> D6, 5V)
+  - External-5V WS2812B LEDs (2-pin Perfboard Out: DIN via 330R -> D6, Common GND)
 """
 
 from __future__ import annotations
@@ -133,12 +133,11 @@ class WiringSchematicBuilder:
     def __init__(self) -> None:
         self.lib_specs = [
             ("MCU_Module", "Arduino_Nano_v3.x"),
+            ("Connector", "Conn_01x06_Pin"),
             ("Connector", "Conn_01x05_Pin"),
-            ("Connector", "Conn_01x04_Pin"),
-            ("Connector", "Conn_01x03_Pin"),
+            ("Connector", "Conn_01x02_Pin"),
             ("Device", "R"),
             ("Device", "C"),
-            ("Device", "C_Polarized"),
             ("power", "+5V"),
             ("power", "+3V3"),
             ("power", "GND"),
@@ -242,7 +241,19 @@ class WiringSchematicBuilder:
 \t)"""
         )
 
-    def place_symbol(self, lib_id: str, ref: str, value: str, x: float, y: float, rot: int = 0, ref_pos=None, val_pos=None, in_bom: str = "yes"):
+    def place_symbol(
+        self,
+        lib_id: str,
+        ref: str,
+        value: str,
+        x: float,
+        y: float,
+        rot: int = 0,
+        ref_pos=None,
+        val_pos=None,
+        in_bom: str = "yes",
+        footprint: str = "",
+    ):
         x, y = round(x, 4), round(y, 4)
         rx, ry, rrot = ref_pos if ref_pos else (x, y - 3.81, 0)
         vx, vy, vrot = val_pos if val_pos else (x, y + 3.81, 0)
@@ -283,7 +294,7 @@ class WiringSchematicBuilder:
 \t\t\t\t)
 \t\t\t)
 \t\t)
-\t\t(property "Footprint" ""
+\t\t(property "Footprint" "{footprint}"
 \t\t\t(at {x} {y} 0)
 \t\t\t(effects
 \t\t\t\t(font
@@ -355,16 +366,16 @@ class WiringSchematicBuilder:
         self.add_text("1. HLK-LD2410C mmWave RADAR (5V)", 15.24, 17.78, size=1.8, bold=True)
 
         self.add_box(12.70, 104.14, 96.52, 187.96)
-        self.add_text("2. OPTIONAL WS2812B LED RING (5V)", 15.24, 109.22, size=1.8, bold=True)
+        self.add_text("2. EXTERNAL 5V LED OUTPUT (2-PIN)", 15.24, 109.22, size=1.8, bold=True)
 
         self.add_box(106.68, 12.70, 182.88, 152.40)
         self.add_text("3. ARDUINO NANO v3.x (USB -> MAC)", 109.22, 17.78, size=1.8, bold=True)
 
         self.add_box(193.04, 12.70, 284.48, 104.14)
-        self.add_text("4. BME680 4-IN-1 I2C SENSOR (3.3V)", 195.58, 17.78, size=1.8, bold=True)
+        self.add_text("4. BME680 6-PIN I2C SENSOR (3.3V)", 195.58, 17.78, size=1.8, bold=True)
 
         self.add_box(193.04, 109.22, 284.48, 152.40)
-        self.add_text("5. WIRING & HOST SUMMARY", 195.58, 114.30, size=1.8, bold=True)
+        self.add_text("5. 3x7 cm PERFBOARD & WIRING SUMMARY", 195.58, 114.30, size=1.8, bold=True)
 
         # ==============================================================
         # SECTION 1: HLK-LD2410C mmWave Radar (J1)
@@ -378,6 +389,7 @@ class WiringSchematicBuilder:
             58.42,
             ref_pos=(38.10, 48.26, 0),
             val_pos=(38.10, 71.12, 0),
+            footprint="Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical",
         )
         # Pin labels neatly on the LEFT of J1 (clear of pins/wires)
         self.add_text("1: VCC (5V)", 34.29, 53.98, size=1.27, justify="right bottom")
@@ -404,6 +416,7 @@ class WiringSchematicBuilder:
             40.64,
             ref_pos=(71.12, 39.37, 0),
             val_pos=(71.12, 43.18, 0),
+            footprint="Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm",
         )
         self.add_wire(66.04, 36.83, 66.04, 33.02)
         self.add_power("+5V", 66.04, 33.02)
@@ -427,49 +440,30 @@ class WiringSchematicBuilder:
         )
 
         # ==============================================================
-        # SECTION 2: Optional WS2812B LED Ring (J3)
+        # SECTION 2: External-5V WS2812B LED Output (J3, 2-pin: DIN + Common GND)
         # ==============================================================
-        # J3 placed at (38.10, 154.94) -> pins on right at x=43.18
+        # J3 placed at (43.18, 154.94) -> pins on right at x=48.26
         j3 = self.place_symbol(
-            "Connector:Conn_01x03_Pin",
+            "Connector:Conn_01x02_Pin",
             "J3",
-            "WS2812B_LED_Ring",
-            38.10,
+            "LED_OUT_2PIN",
+            43.18,
             154.94,
-            ref_pos=(38.10, 147.32, 0),
-            val_pos=(38.10, 165.10, 0),
+            ref_pos=(43.18, 149.86, 0),
+            val_pos=(43.18, 162.56, 0),
+            footprint="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
         )
-        self.add_text("1: +5V", 34.29, 153.04, size=1.27, justify="right bottom")
-        self.add_text("2: DIN", 34.29, 155.58, size=1.27, justify="right bottom")
-        self.add_text("3: GND", 34.29, 158.12, size=1.27, justify="right bottom")
+        self.add_text("1: DIN -> 330R -> D6", 39.37, 155.58, size=1.22, justify="right bottom")
+        self.add_text("2: GND (Common)", 39.37, 158.12, size=1.22, justify="right bottom")
 
-        j3_5v = j3["1"][0][:2]   # (43.18, 152.40)
-        j3_din = j3["2"][0][:2]  # (43.18, 154.94)
-        j3_gnd = j3["3"][0][:2]  # (43.18, 157.48)
+        j3_din = j3["1"][0][:2]  # (43.18, 154.94)
+        j3_gnd = j3["2"][0][:2]  # (43.18, 157.48)
 
-        # Pin 1 -> +5V & C2 (100uF) decoupling well above R1
-        self.add_wires([j3_5v, (53.34, j3_5v[1]), (53.34, 121.92)])
-        self.add_power("+5V", 53.34, 121.92)
-
-        self.place_symbol(
-            "Device:C_Polarized",
-            "C2",
-            "100uF",
-            76.20,
-            129.54,
-            ref_pos=(81.28, 128.27, 0),
-            val_pos=(81.28, 132.08, 0),
-        )
-        self.add_wire(76.20, 125.73, 76.20, 121.92)
-        self.add_power("+5V", 76.20, 121.92)
-        self.add_wire(76.20, 133.35, 76.20, 137.16)
-        self.add_power("GND", 76.20, 137.16)
-
-        # Pin 3 -> GND (down cleanly below Pin 2)
+        # Pin 2 -> Common GND cleanly below Pin 1
         self.add_wires([j3_gnd, (53.34, j3_gnd[1]), (53.34, 170.18)])
         self.add_power("GND", 53.34, 170.18)
 
-        # Pin 2 -> Series 330R (R1) -> LED_DIN_MCU -> Nano D6
+        # Pin 1 -> Series 330R (R1) -> LED_DIN_MCU -> Nano D6
         self.place_symbol(
             "Device:R",
             "R1",
@@ -479,15 +473,16 @@ class WiringSchematicBuilder:
             rot=90,
             ref_pos=(63.50, 151.13, 0),
             val_pos=(63.50, 158.75, 0),
+            footprint="Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal",
         )
         self.add_wire(j3_din[0], j3_din[1], 59.69, 154.94)
         # R1 right pin at (67.31, 154.94) -> wired directly to Nano D6!
 
         self.add_text(
-            "Optional mood ring: set ENABLE_LED_RING 1\nin arduino/dona_sensor_node.ino.",
+            "WS2812B LEDs powered by EXTERNAL 5V PSU.\nOnly 2 wires leave perfboard: DIN + Common GND.\nPlace 470uF cap across external 5V/GND at LED side.\nSet ENABLE_LED_RING 1 in dona_sensor_node.ino.",
             15.24,
             185.42,
-            size=1.27,
+            size=1.22,
             justify="left bottom",
         )
 
@@ -502,6 +497,7 @@ class WiringSchematicBuilder:
             96.52,
             ref_pos=(129.54, 71.12, 0),
             val_pos=(160.02, 124.46, 0),
+            footprint="Module:Arduino_Nano",
         )
 
         # +5V out (pin 27 at (149.86, 71.12))
@@ -537,32 +533,39 @@ class WiringSchematicBuilder:
         self.add_label("LED_DIN_MCU", 109.22, u1_d6[1], justify="left bottom")
 
         # ==============================================================
-        # SECTION 4: BME680 4-in-1 I2C Module (J2)
+        # SECTION 4: BME680 6-Pin I2C Module (J2: VCC, GND, SCL, SDA, SDO, CS)
         # ==============================================================
         # J2 at (236.22, 53.34), rot=180 -> pins face LEFT at x=231.14
-        # Pin 4 (top):    (231.14, 48.26) -> SDA -> Nano A4
-        # Pin 3:          (231.14, 50.80) -> SCL -> Nano A5
-        # Pin 2:          (231.14, 53.34) -> GND
-        # Pin 1 (bottom): (231.14, 55.88) -> VCC (+3V3)
+        # Pin 6 (top):    (231.14, 45.72) -> CS (+3V3 = I2C mode)
+        # Pin 5:          (231.14, 48.26) -> SDO (GND = I2C addr 0x76)
+        # Pin 4:          (231.14, 50.80) -> SDA -> Nano A4
+        # Pin 3:          (231.14, 53.34) -> SCL -> Nano A5
+        # Pin 2:          (231.14, 55.88) -> GND
+        # Pin 1 (bottom): (231.14, 58.42) -> VCC (+3V3)
         j2 = self.place_symbol(
-            "Connector:Conn_01x04_Pin",
+            "Connector:Conn_01x06_Pin",
             "J2",
-            "BME680_I2C",
+            "BME680_6PIN",
             236.22,
             53.34,
             rot=180,
-            ref_pos=(236.22, 43.18, 0),
-            val_pos=(236.22, 63.50, 0),
+            ref_pos=(236.22, 40.64, 0),
+            val_pos=(236.22, 64.77, 0),
+            footprint="Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical",
         )
-        self.add_text("4: SDA -> A4", 240.03, 48.90, size=1.27, justify="left bottom")
-        self.add_text("3: SCL -> A5", 240.03, 51.44, size=1.27, justify="left bottom")
-        self.add_text("2: GND", 240.03, 53.98, size=1.27, justify="left bottom")
-        self.add_text("1: VCC (3.3V)", 240.03, 56.52, size=1.27, justify="left bottom")
+        self.add_text("6: CS (+3V3 = I2C)", 240.03, 46.36, size=1.27, justify="left bottom")
+        self.add_text("5: SDO (GND = 0x76)", 240.03, 48.90, size=1.27, justify="left bottom")
+        self.add_text("4: SDA -> A4", 240.03, 51.44, size=1.27, justify="left bottom")
+        self.add_text("3: SCL -> A5", 240.03, 53.98, size=1.27, justify="left bottom")
+        self.add_text("2: GND", 240.03, 56.52, size=1.27, justify="left bottom")
+        self.add_text("1: VCC (3.3V)", 240.03, 59.06, size=1.27, justify="left bottom")
 
-        j2_sda = j2["4"][0][:2]
-        j2_scl = j2["3"][0][:2]
-        j2_gnd = j2["2"][0][:2]
-        j2_vcc = j2["1"][0][:2]
+        j2_cs = j2["6"][0][:2]   # (231.14, 45.72)
+        j2_sdo = j2["5"][0][:2]  # (231.14, 48.26)
+        j2_sda = j2["4"][0][:2]  # (231.14, 50.80)
+        j2_scl = j2["3"][0][:2]  # (231.14, 53.34)
+        j2_gnd = j2["2"][0][:2]  # (231.14, 55.88)
+        j2_vcc = j2["1"][0][:2]  # (231.14, 58.42)
 
         # Point-to-point Right Wires (ZERO crossings!):
         u1_a4 = u1["23"][0][:2]  # (157.48, 106.68)
@@ -573,13 +576,21 @@ class WiringSchematicBuilder:
         self.add_wires([u1_a5, (189.23, u1_a5[1]), (189.23, j2_scl[1]), j2_scl])
         self.add_label("I2C_SCL", 167.64, u1_a5[1], justify="left bottom")
 
-        # J2 Pin 1 (VCC +3V3) -> left to 218.44, down to 76.20, left to 215.90, up to 71.12 (+3V3 upright)
-        self.add_wires([j2_vcc, (218.44, j2_vcc[1]), (218.44, 76.20), (215.90, 76.20), (215.90, 71.12)])
-        self.add_power("+3V3", 215.90, 71.12)
+        # J2 Pin 6 (CS +3V3) -> left to 215.90, up to 35.56 -> +3V3
+        self.add_wires([j2_cs, (215.90, j2_cs[1]), (215.90, 35.56)])
+        self.add_power("+3V3", 215.90, 35.56)
 
-        # J2 Pin 2 (GND) -> left to 205.74, down to 83.82 -> GND
-        self.add_wires([j2_gnd, (205.74, j2_gnd[1]), (205.74, 83.82)])
-        self.add_power("GND", 205.74, 83.82)
+        # J2 Pin 5 (SDO GND) -> left to 205.74, up to 38.10 -> GND (inverted rot=180 so stem points down)
+        self.add_wires([j2_sdo, (205.74, j2_sdo[1]), (205.74, 38.10)])
+        self.add_power("GND", 205.74, 38.10, rot=180)
+
+        # J2 Pin 2 (GND) -> left to 205.74, down to 76.20 -> GND
+        self.add_wires([j2_gnd, (205.74, j2_gnd[1]), (205.74, 76.20)])
+        self.add_power("GND", 205.74, 76.20)
+
+        # J2 Pin 1 (VCC +3V3) -> left to 220.98, down to 73.66, left to 215.90, up to 68.58 -> +3V3
+        self.add_wires([j2_vcc, (220.98, j2_vcc[1]), (220.98, 73.66), (215.90, 73.66), (215.90, 68.58)])
+        self.add_power("+3V3", 215.90, 68.58)
 
         # C3 100nF decoupling across +3V3 / GND cleanly to the right
         self.place_symbol(
@@ -590,6 +601,7 @@ class WiringSchematicBuilder:
             78.74,
             ref_pos=(264.16, 77.47, 0),
             val_pos=(264.16, 81.28, 0),
+            footprint="Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm",
         )
         self.add_wire(259.08, 74.93, 259.08, 71.12)
         self.add_power("+3V3", 259.08, 71.12)
@@ -597,10 +609,10 @@ class WiringSchematicBuilder:
         self.add_power("GND", 259.08, 86.36)
 
         self.add_text(
-            "I2C addr 0x77 / 0x76 auto-probed.\nRaw gas Ohms forwarded to M5 MacBook.",
+            "SDO->GND sets I2C 0x76; CS->3V3 enables I2C.\nKeep BME680 at right edge (Col 23) away from heat.",
             195.58,
             101.60,
-            size=1.27,
+            size=1.22,
             justify="left bottom",
         )
 
@@ -623,15 +635,15 @@ class WiringSchematicBuilder:
         # SECTION 5: WIRING & HOST SUMMARY (above Title Block y=158)
         # ==============================================================
         summary = (
-            "ARDUINO NANO -> MODULES:\n"
-            "  • BME680:   VCC->3V3 | GND->GND | SDA->A4 | SCL->A5\n"
-            "  • LD2410C:  VCC->5V  | GND->GND | OUT->D2 | TX/RX NC\n"
-            "  • LED Ring: 5V->5V   | GND->GND | DIN->330R->D6 (opt)\n\n"
-            "USB & ROBOT HOST CONNECTIONS:\n"
-            "  • Arduino Nano USB  -> M5 MacBook (115200 baud JSON)\n"
-            "  • Reachy Mini       -> M5 MacBook (USB Lite or Wi-Fi)"
+            "3x7 cm PERFBOARD (24x10 HOLES) -> MODULES:\n"
+            "  • BME680:   VCC,CS->3V3 | GND,SDO->GND | SCL->A5 | SDA->A4\n"
+            "  • LD2410C:  VCC->5V     | GND->GND     | OUT->D2 | TX/RX NC\n"
+            "  • LED Out:  DIN->330R->D6 | Common GND -> External 5V PSU GND\n\n"
+            "USB & HOST:\n"
+            "  • Nano USB  -> Mac (115200 baud JSON, 3 s cadence)\n"
+            "  • PCB File  -> hardware/dona-wiring.kicad_pcb"
         )
-        self.add_text(summary, 196.85, 147.32, size=1.25, justify="left bottom")
+        self.add_text(summary, 196.85, 147.32, size=1.22, justify="left bottom")
 
         lib_sym_txt = "\n".join(self.lib_blocks[f"{l}:{n}"] for l, n in self.lib_specs)
         body_txt = "\n".join(self.elements)
@@ -642,13 +654,13 @@ class WiringSchematicBuilder:
 \t(uuid "{ROOT_UUID}")
 \t(paper "A4")
 \t(title_block
-\t\t(title "Dona Care Station - Arduino Nano Wiring")
-\t\t(date "2026-12-02")
-\t\t(rev "v1.0")
-\t\t(company "Dona Smart Home Assistant (Reachy Mini + M5 MacBook)")
-\t\t(comment 1 "BME680 I2C (A4/A5 @ 3.3V) + HLK-LD2410C Radar (D2 @ 5V)")
-\t\t(comment 2 "Optional WS2812B LED Ring (D6 via 330R @ 5V)")
-\t\t(comment 3 "Firmware: arduino/dona_sensor_node/dona_sensor_node.ino")
+\t\t(title "Dona Care Station - Arduino Nano + 3x7 Perfboard")
+\t\t(date "2026-12-10")
+\t\t(rev "v2.0")
+\t\t(company "Dona Smart Home Assistant (Reachy Mini + Mac)")
+\t\t(comment 1 "BME680 6-Pin I2C (A4/A5 @ 3.3V) + HLK-LD2410C Radar (D2 @ 5V)")
+\t\t(comment 2 "External-5V WS2812B LED Out (J3: DIN via 330R -> D6, Common GND)")
+\t\t(comment 3 "3x7 cm Perfboard PCB: hardware/dona-wiring.kicad_pcb")
 \t)
 \t(lib_symbols
 {lib_sym_txt}
