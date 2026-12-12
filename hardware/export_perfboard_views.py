@@ -97,7 +97,7 @@ def build_side_by_side_svg(top_body: str, bot_body: str) -> str:
   <!-- Footer Legend -->
   <text x="94" y="52.6" text-anchor="middle"
         font-family="Helvetica Neue, Arial, sans-serif" font-size="1.95"
-        font-weight="500" fill="#475569">Option 1 All-Flat 3x7 cm (24x10) Perfboard  •  RED = Top Side (F.Cu)  •  BLUE = Bottom Solder Side Mirrored (B.Cu)  •  F20 = I2C_SDA Pass-Thru Hole</text>
+        font-weight="500" fill="#475569">Option 1 All-Flat 3x7 cm (24x10) Perfboard  •  RED = Top Side (F.Cu)  •  BLUE = Bottom Solder Side Mirrored (B.Cu)  •  0 Vias / 0 Split Signals</text>
 </svg>
 """
 

@@ -9,7 +9,7 @@ Generate a DRC-clean KiCad 10 PCB layout for a standard 3x7 cm (70 x 30 mm)
       * J3: External-5V LED 2-pin header (B20=DIN, C20=Common GND)
       * J2: BME680 6-pin flat header at far-right edge (C23..H23, extends rightward)
   - 100% on-grid insulated solid-core hookup wire routing:
-      * 0 crossings on B.Cu (bottom), 0 crossings on F.Cu (top), only 1 pass-through hole (F20).
+      * 0 crossings on B.Cu (bottom), 0 crossings on F.Cu (top), 0 vias / 0 split signals.
 """
 
 from __future__ import annotations
@@ -459,38 +459,15 @@ class PerfboardPCBBuilder:
         self.add_text("BME680 (FLAT)", j2_x + 18.0, (j2_pads["1"][1] + j2_pads["6"][1]) / 2.0, layer="B.Fab", size=0.85, thickness=0.14, mirror=True)
 
         # 3. 100% On-Grid Insulated Solid-Core Hookup Wire Routing
-        #    ZERO crossings on B.Cu, ZERO crossings on F.Cu, only 1 hole pass-thru (F20)!
+        #    ZERO crossings on B.Cu, ZERO crossings on F.Cu, ZERO vias / ZERO split signals!
 
-        # --- BOTTOM SIDE (B.Cu, Blue) ---
-        # +3V3: H3 (U1.17) -> J3 -> J1 -> A1 -> A24 -> H24 -> H23 (J2.6 CS) & C24 -> C23 (J2.1 VCC)
-        self.add_route(
-            [
-                u1_pads["17"],
-                grid_xy(3, "J"),
-                grid_xy(1, "J"),
-                grid_xy(1, "A"),
-                grid_xy(24, "A"),
-                grid_xy(24, "H"),
-                j2_pads["6"],
-            ],
-            layer="B.Cu",
-            net_name="+3V3",
-            width=0.55,
-        )
-        self.add_route(
-            [grid_xy(24, "C"), j2_pads["1"]],
-            layer="B.Cu",
-            net_name="+3V3",
-            width=0.55,
-        )
-
-        # LED_DIN: B8 (U1.9 D6) -> C8 -> C18 -> B18 -> B20 (J3.1)
+        # --- BOTTOM SIDE (B.Cu, Blue — LED_DIN, I2C_SDA, unified GND) ---
+        # LED_DIN: B8 (U1.9 D6) -> A8 -> A20 -> B20 (J3.1)
         self.add_route(
             [
                 u1_pads["9"],
-                grid_xy(8, "C"),
-                grid_xy(18, "C"),
-                grid_xy(18, "B"),
+                grid_xy(8, "A"),
+                grid_xy(20, "A"),
                 j3_pads["1"],
             ],
             layer="B.Cu",
@@ -498,35 +475,73 @@ class PerfboardPCBBuilder:
             width=0.55,
         )
 
-        # GND (Bottom): J7 (J1.2) -> I7 -> I22 -> C22 -> C20 (J3.2)
-        #               & I15 -> H15 (U1.29) & D22 -> D23 (J2.2) & G22 -> G23 (J2.5 SDO)
+        # I2C_SDA: H9 (U1.23 A4) -> F9 -> F23 (J2.4 SDA) — single continuous wire, no F20 split
+        self.add_route(
+            [u1_pads["23"], grid_xy(9, "F"), j2_pads["4"]],
+            layer="B.Cu",
+            net_name="I2C_SDA",
+            width=0.5,
+        )
+
+        # GND (Bottom, all 6 GND pins unified in one continuous bus):
+        #   B13 (U1.4) -> C13 -> C20 (J3.2) -> C22 -> D22 -> D23 (J2.2) -> D24 -> G24
+        #   -> G23 (J2.5 SDO) -> G22 -> I22 -> I7 -> J7 (J1.2)  +  I15 -> H15 (U1.29)
         self.add_route(
             [
-                j1_pads["2"],
-                grid_xy(7, "I"),
-                grid_xy(22, "I"),
-                grid_xy(22, "C"),
+                u1_pads["4"],
+                grid_xy(13, "C"),
                 j3_pads["2"],
+                grid_xy(22, "C"),
+                grid_xy(22, "D"),
+                j2_pads["2"],
+                grid_xy(24, "D"),
+                grid_xy(24, "G"),
+                j2_pads["5"],
+                grid_xy(22, "G"),
+                grid_xy(22, "I"),
+                grid_xy(7, "I"),
+                j1_pads["2"],
             ],
             layer="B.Cu",
             net_name="GND",
             width=0.6,
         )
         self.add_route([grid_xy(15, "I"), u1_pads["29"]], layer="B.Cu", net_name="GND", width=0.6)
-        self.add_route([grid_xy(22, "D"), j2_pads["2"]], layer="B.Cu", net_name="GND", width=0.55)
-        self.add_route([grid_xy(22, "G"), j2_pads["5"]], layer="B.Cu", net_name="GND", width=0.55)
 
-        # I2C_SDA (Bottom leg): H9 (U1.23 A4) -> F9 -> F20 (pass-through hole!)
+        # --- TOP SIDE (F.Cu, Red — +3V3, I2C_SCL, +5V, RADAR_OUT) ---
+        # +3V3: H3 (U1.17) -> D3 -> D22 -> C22 -> C23 (J2.1 VCC) -> C24 -> H24 -> H23 (J2.6 CS)
         self.add_route(
-            [u1_pads["23"], grid_xy(9, "F"), grid_xy(20, "F")],
-            layer="B.Cu",
-            net_name="I2C_SDA",
+            [
+                u1_pads["17"],
+                grid_xy(3, "D"),
+                grid_xy(22, "D"),
+                grid_xy(22, "C"),
+                j2_pads["1"],
+                grid_xy(24, "C"),
+                grid_xy(24, "H"),
+                j2_pads["6"],
+            ],
+            layer="F.Cu",
+            net_name="+3V3",
+            width=0.55,
+        )
+
+        # I2C_SCL: H10 (U1.24 A5) -> E10 -> E23 (J2.3 SCL)
+        self.add_route(
+            [u1_pads["24"], grid_xy(10, "E"), j2_pads["3"]],
+            layer="F.Cu",
+            net_name="I2C_SCL",
             width=0.5,
         )
-        # Pass solid-core wire from Bottom -> Top through empty hole F20:
-        self.add_via(*grid_xy(20, "F"), net_name="I2C_SDA")
 
-        # --- TOP SIDE (F.Cu, Red insulated solid-core wires, 0 crossings) ---
+        # +5V: H13 (U1.27 +5V) -> J13 -> J8 (J1.1 VCC)
+        self.add_route(
+            [u1_pads["27"], grid_xy(13, "J"), j1_pads["1"]],
+            layer="F.Cu",
+            net_name="+5V",
+            width=0.55,
+        )
+
         # RADAR_OUT: B12 (U1.5 D2) -> C12 -> C1 -> I1 -> I6 -> J6 (J1.3 OUT)
         self.add_route(
             [
@@ -542,47 +557,15 @@ class PerfboardPCBBuilder:
             width=0.5,
         )
 
-        # +5V: H13 (U1.27 +5V) -> J13 -> J8 (J1.1 VCC)
-        self.add_route(
-            [u1_pads["27"], grid_xy(13, "J"), j1_pads["1"]],
-            layer="F.Cu",
-            net_name="+5V",
-            width=0.55,
-        )
-
-        # GND (Nano top GND bridge): B13 (U1.4 GND) -> C13 -> C20 (J3.2 GND)
-        self.add_route(
-            [u1_pads["4"], grid_xy(13, "C"), j3_pads["2"]],
-            layer="F.Cu",
-            net_name="GND",
-            width=0.55,
-        )
-
-        # I2C_SCL: H10 (U1.24 A5) -> E10 -> E23 (J2.3 SCL)
-        self.add_route(
-            [u1_pads["24"], grid_xy(10, "E"), j2_pads["3"]],
-            layer="F.Cu",
-            net_name="I2C_SCL",
-            width=0.5,
-        )
-
-        # I2C_SDA (Top finish): F20 -> F23 (J2.4 SDA)
-        self.add_route(
-            [grid_xy(20, "F"), j2_pads["4"]],
-            layer="F.Cu",
-            net_name="I2C_SDA",
-            width=0.5,
-        )
-
         # 4. Crisp PCB Assembly & Pin Labels (Cmts.User top, mirrored B.Fab bottom)
-        self.add_text("TOP SIDE (F.Cu Red Wires) | F20 = Pass-Thru Hole", 48.0, 28.8, layer="Cmts.User", size=0.72, thickness=0.13)
+        self.add_text("TOP SIDE (F.Cu Red) | 0 Vias — Direct Wires", 48.0, 28.8, layer="Cmts.User", size=0.66, thickness=0.12)
         # Nano USB label only on B.Fab (F.SilkS already prints USB on the top side)
         self.add_text("USB", 8.3, 13.7, layer="B.Fab", size=0.78, mirror=True)
         pin_labels: list[tuple[str, tuple[float, float], float, float, float]] = [
-            ("D6", u1_pads["9"], 0.0, -1.38, 0.65),
+            ("D6", u1_pads["9"], 0.0, 1.30, 0.65),
             ("D2", u1_pads["5"], 0.0, -1.38, 0.65),
             ("GND", u1_pads["4"], 0.0, -1.38, 0.60),
-            ("3V3", u1_pads["17"], 0.0, -1.55, 0.65),
+            ("3V3", u1_pads["17"], 0.0, 1.32, 0.65),
             ("A4", u1_pads["23"], 0.0, 1.32, 0.62),
             ("A5", u1_pads["24"], 0.0, 1.32, 0.62),
             ("5V", u1_pads["27"], 0.0, -1.55, 0.65),
@@ -593,9 +576,9 @@ class PerfboardPCBBuilder:
             ("OUT", j1_pads["3"], 0.0, 1.85, 0.55),
             ("GND", j1_pads["2"], 0.0, 1.85, 0.54),
             ("5V", j1_pads["1"], 0.0, 1.85, 0.58),
-            # LED J3 labels (clear of B18..B20 blue wire & C13..C20 red wire)
+            # LED J3 labels (clear of B20/A20 blue wire & C13..C22 blue GND bus)
             ("J3 DIN", j3_pads["1"], 3.3, 0.0, 0.60),
-            ("GND", j3_pads["2"], 0.0, 1.65, 0.60),
+            ("GND", j3_pads["2"], 0.0, 1.30, 0.60),
             # BME680 J2 labels (cleanly outside board edge x=70, inside BME680 outline)
             ("VCC", j2_pads["1"], 10.6, 0.0, 0.65),
             ("GND", j2_pads["2"], 10.6, 0.0, 0.65),
@@ -603,7 +586,6 @@ class PerfboardPCBBuilder:
             ("SDA", j2_pads["4"], 10.6, 0.0, 0.65),
             ("SDO", j2_pads["5"], 10.6, 0.0, 0.65),
             ("CS", j2_pads["6"], 10.4, 0.0, 0.65),
-            ("F20", grid_xy(20, "F"), 0.0, -1.65, 0.62),
         ]
         for label_text, base_xy, dx, dy, sz in pin_labels:
             lx, ly = self._offset_xy(base_xy, dx, dy)
@@ -611,11 +593,11 @@ class PerfboardPCBBuilder:
             self.add_text(label_text, lx, ly, layer="B.Fab", size=sz, mirror=True)
 
         self.add_text(
-            "BOTTOM SIDE MIRRORED (B.Cu Blue Wires) | F20 = Pass-Thru Hole",
+            "BOTTOM MIRRORED (B.Cu Blue) | 0 Vias — Direct Wires",
             48.0,
             28.8,
             layer="B.Fab",
-            size=0.66,
+            size=0.64,
             thickness=0.12,
             mirror=True,
         )
@@ -634,7 +616,7 @@ class PerfboardPCBBuilder:
 \t(title_block
 \t\t(title "Dona Care Station - 3x7 cm Perfboard (Option 1 All-Flat)")
 \t\t(date "2026-12-12")
-\t\t(rev "v2.2")
+\t\t(rev "v2.3")
 \t\t(company "Dona Smart Home Assistant")
 \t\t(comment 1 "24x10 Holes @ 2.54 mm Pitch (70 x 30 mm) — Insulated Solid-Core Wire")
 \t\t(comment 2 "Flat HLK-LD2410C (J4..J8) & Flat BME680 (C23..H23), ~6.8 cm apart")
