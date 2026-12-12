@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
 Generate a DRC-clean KiCad 10 PCB layout for a standard 3x7 cm (70 x 30 mm)
-24x10 hole (2.54 mm pitch) perfboard — Option 1 (All-Flat, Bare Solid Tinned Copper Wire):
+24x10 hole (2.54 mm pitch) perfboard — Option 1 (All-Flat, Insulated Solid-Core Hookup Wire):
   - All modules mount FLAT on straight female 2.54 mm headers (no vertical modules).
   - Maximum thermal separation (~6.8 cm between HLK-LD2410C and BME680):
       * U1: Arduino Nano v3.x (cols 2..16, rows B & H, USB at LEFT edge)
       * J1: HLK-LD2410C 5-pin flat header at bottom-left edge (J4..J8, extends downward)
       * J3: External-5V LED 2-pin header (B20=DIN, C20=Common GND)
       * J2: BME680 6-pin flat header at far-right edge (C23..H23, extends rightward)
-  - 100% on-grid bare solid tinned copper wire routing:
+  - 100% on-grid insulated solid-core hookup wire routing:
       * 0 crossings on B.Cu (bottom), 0 crossings on F.Cu (top), only 1 pass-through hole (F20).
 """
 
@@ -405,6 +405,7 @@ class PerfboardPCBBuilder:
         hlk_cy = grid_xy(6, "J")[1]
         self.add_rect(hlk_cx - 11.0, hlk_cy - 1.8, hlk_cx + 11.0, hlk_cy + 14.2, layer="Dwgs.User", width=0.12, stroke_type="dash")
         self.add_text("HLK-LD2410C (FLAT 22x16mm)", hlk_cx, hlk_cy + 8.0, layer="Cmts.User", size=0.9, thickness=0.15)
+        self.add_text("HLK-LD2410C (FLAT 22x16mm)", hlk_cx, hlk_cy + 8.0, layer="B.Fab", size=0.9, thickness=0.15, mirror=True)
 
         # J3: External-5V LED 2-pin header (B20=DIN, C20=Common GND)
         j3_x, j3_y = grid_xy(20, "B")
@@ -454,9 +455,10 @@ class PerfboardPCBBuilder:
 
         # Flat Purple BME680 overhang outline (25 x 16 mm extending right into cool open air)
         self.add_rect(j2_x - 1.4, j2_pads["1"][1] - 1.65, j2_x + 23.6, j2_pads["6"][1] + 1.65, layer="Dwgs.User", width=0.12, stroke_type="dash")
-        self.add_text("BME680 (FLAT ->)", j2_x + 12.8, (j2_pads["1"][1] + j2_pads["6"][1]) / 2.0, layer="Cmts.User", size=0.95, thickness=0.15)
+        self.add_text("BME680 (FLAT ->)", j2_x + 18.0, (j2_pads["1"][1] + j2_pads["6"][1]) / 2.0, layer="Cmts.User", size=0.85, thickness=0.14)
+        self.add_text("BME680 (FLAT)", j2_x + 18.0, (j2_pads["1"][1] + j2_pads["6"][1]) / 2.0, layer="B.Fab", size=0.85, thickness=0.14, mirror=True)
 
-        # 3. 100% On-Grid Bare Solid Tinned Copper Wire Routing
+        # 3. 100% On-Grid Insulated Solid-Core Hookup Wire Routing
         #    ZERO crossings on B.Cu, ZERO crossings on F.Cu, only 1 hole pass-thru (F20)!
 
         # --- BOTTOM SIDE (B.Cu, Blue) ---
@@ -521,10 +523,10 @@ class PerfboardPCBBuilder:
             net_name="I2C_SDA",
             width=0.5,
         )
-        # Pass bare copper wire from Bottom -> Top through empty hole F20:
+        # Pass solid-core wire from Bottom -> Top through empty hole F20:
         self.add_via(*grid_xy(20, "F"), net_name="I2C_SDA")
 
-        # --- TOP SIDE (F.Cu, Red bare solid tinned copper wires, 0 crossings) ---
+        # --- TOP SIDE (F.Cu, Red insulated solid-core wires, 0 crossings) ---
         # RADAR_OUT: B12 (U1.5 D2) -> C12 -> C1 -> I1 -> I6 -> J6 (J1.3 OUT)
         self.add_route(
             [
@@ -573,45 +575,48 @@ class PerfboardPCBBuilder:
         )
 
         # 4. Crisp PCB Assembly & Pin Labels (Cmts.User top, mirrored B.Fab bottom)
-        self.add_text("DONA 3x7 v2.2 (FLAT) | BLUE=Bottom Wire | RED=Top Wire | F20=Pass-Thru", 44.0, 28.8, layer="Cmts.User", size=0.78, thickness=0.13)
-        self.add_text("USB", 4.6, 13.7, layer="Cmts.User", size=0.8)
-        self.add_text("D6", *self._offset_xy(u1_pads["9"], 0.0, -1.7), layer="Cmts.User", size=0.68)
-        self.add_text("D2", *self._offset_xy(u1_pads["5"], 0.0, -1.7), layer="Cmts.User", size=0.68)
-        self.add_text("GND", *self._offset_xy(u1_pads["4"], 0.0, -1.7), layer="Cmts.User", size=0.62)
-        self.add_text("3V3", *self._offset_xy(u1_pads["17"], 0.0, -1.7), layer="Cmts.User", size=0.68)
-        self.add_text("A4", *self._offset_xy(u1_pads["23"], 0.0, -1.7), layer="Cmts.User", size=0.68)
-        self.add_text("A5", *self._offset_xy(u1_pads["24"], 0.0, -1.7), layer="Cmts.User", size=0.68)
-        self.add_text("5V", *self._offset_xy(u1_pads["27"], 0.0, -1.7), layer="Cmts.User", size=0.68)
-        self.add_text("GND", *self._offset_xy(u1_pads["29"], 0.0, -1.7), layer="Cmts.User", size=0.62)
-
-        # HLK-LD2410C J1 labels (above J4..J8, matching photo order TX RX OUT GND VCC)
-        self.add_text("TX", *self._offset_xy(j1_pads["5"], 0.0, -1.9), layer="Cmts.User", size=0.6)
-        self.add_text("RX", *self._offset_xy(j1_pads["4"], 0.0, -1.9), layer="Cmts.User", size=0.6)
-        self.add_text("OUT", *self._offset_xy(j1_pads["3"], 0.0, -1.9), layer="Cmts.User", size=0.58)
-        self.add_text("GND", *self._offset_xy(j1_pads["2"], 0.0, -1.9), layer="Cmts.User", size=0.56)
-        self.add_text("5V", *self._offset_xy(j1_pads["1"], 0.0, -1.9), layer="Cmts.User", size=0.6)
-
-        # LED J3 labels (left of B20..C20)
-        self.add_text("J3 DIN", *self._offset_xy(j3_pads["1"], -3.0, 0.0), layer="Cmts.User", size=0.62)
-        self.add_text("GND", *self._offset_xy(j3_pads["2"], -2.4, 0.0), layer="Cmts.User", size=0.62)
-
-        # BME680 J2 labels (to the right of C23..H23, clear of col 24 track)
-        self.add_text("VCC", *self._offset_xy(j2_pads["1"], 5.2, 0.0), layer="Cmts.User", size=0.65)
-        self.add_text("GND", *self._offset_xy(j2_pads["2"], 5.2, 0.0), layer="Cmts.User", size=0.65)
-        self.add_text("SCL", *self._offset_xy(j2_pads["3"], 5.1, 0.0), layer="Cmts.User", size=0.65)
-        self.add_text("SDA", *self._offset_xy(j2_pads["4"], 5.1, 0.0), layer="Cmts.User", size=0.65)
-        self.add_text("SDO", *self._offset_xy(j2_pads["5"], 5.2, 0.0), layer="Cmts.User", size=0.65)
-        self.add_text("CS", *self._offset_xy(j2_pads["6"], 5.0, 0.0), layer="Cmts.User", size=0.65)
-
-        self.add_text("F20", *self._offset_xy(grid_xy(20, "F"), -1.8, 0.0), layer="Cmts.User", size=0.62)
+        self.add_text("TOP SIDE (F.Cu Red Wires) | F20 = Pass-Thru Hole", 48.0, 28.8, layer="Cmts.User", size=0.72, thickness=0.13)
+        # Nano USB label only on B.Fab (F.SilkS already prints USB on the top side)
+        self.add_text("USB", 8.3, 13.7, layer="B.Fab", size=0.78, mirror=True)
+        pin_labels: list[tuple[str, tuple[float, float], float, float, float]] = [
+            ("D6", u1_pads["9"], 0.0, -1.38, 0.65),
+            ("D2", u1_pads["5"], 0.0, -1.38, 0.65),
+            ("GND", u1_pads["4"], 0.0, -1.38, 0.60),
+            ("3V3", u1_pads["17"], 0.0, -1.55, 0.65),
+            ("A4", u1_pads["23"], 0.0, 1.32, 0.62),
+            ("A5", u1_pads["24"], 0.0, 1.32, 0.62),
+            ("5V", u1_pads["27"], 0.0, -1.55, 0.65),
+            ("GND", u1_pads["29"], 0.0, -1.55, 0.60),
+            # HLK-LD2410C J1 labels (below J4..J8, matching photo order TX RX OUT GND VCC)
+            ("TX", j1_pads["5"], 0.0, 1.85, 0.58),
+            ("RX", j1_pads["4"], 0.0, 1.85, 0.58),
+            ("OUT", j1_pads["3"], 0.0, 1.85, 0.55),
+            ("GND", j1_pads["2"], 0.0, 1.85, 0.54),
+            ("5V", j1_pads["1"], 0.0, 1.85, 0.58),
+            # LED J3 labels (clear of B18..B20 blue wire & C13..C20 red wire)
+            ("J3 DIN", j3_pads["1"], 3.3, 0.0, 0.60),
+            ("GND", j3_pads["2"], 0.0, 1.65, 0.60),
+            # BME680 J2 labels (cleanly outside board edge x=70, inside BME680 outline)
+            ("VCC", j2_pads["1"], 10.6, 0.0, 0.65),
+            ("GND", j2_pads["2"], 10.6, 0.0, 0.65),
+            ("SCL", j2_pads["3"], 10.6, 0.0, 0.65),
+            ("SDA", j2_pads["4"], 10.6, 0.0, 0.65),
+            ("SDO", j2_pads["5"], 10.6, 0.0, 0.65),
+            ("CS", j2_pads["6"], 10.4, 0.0, 0.65),
+            ("F20", grid_xy(20, "F"), 0.0, -1.65, 0.62),
+        ]
+        for label_text, base_xy, dx, dy, sz in pin_labels:
+            lx, ly = self._offset_xy(base_xy, dx, dy)
+            self.add_text(label_text, lx, ly, layer="Cmts.User", size=sz)
+            self.add_text(label_text, lx, ly, layer="B.Fab", size=sz, mirror=True)
 
         self.add_text(
-            "BOTTOM SOLDER SIDE (B.Cu Bare Wire | Pass I2C_SDA Up Through F20)",
-            44.0,
+            "BOTTOM SIDE MIRRORED (B.Cu Blue Wires) | F20 = Pass-Thru Hole",
+            48.0,
             28.8,
             layer="B.Fab",
-            size=0.76,
-            thickness=0.13,
+            size=0.66,
+            thickness=0.12,
             mirror=True,
         )
 
@@ -631,7 +636,7 @@ class PerfboardPCBBuilder:
 \t\t(date "2026-12-12")
 \t\t(rev "v2.2")
 \t\t(company "Dona Smart Home Assistant")
-\t\t(comment 1 "24x10 Holes @ 2.54 mm Pitch (70 x 30 mm) — Bare Tinned Copper Wire")
+\t\t(comment 1 "24x10 Holes @ 2.54 mm Pitch (70 x 30 mm) — Insulated Solid-Core Wire")
 \t\t(comment 2 "Flat HLK-LD2410C (J4..J8) & Flat BME680 (C23..H23), ~6.8 cm apart")
 \t)
 \t(layers
