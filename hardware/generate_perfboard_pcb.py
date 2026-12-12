@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """
 Generate a DRC-clean KiCad 10 PCB layout for a standard 3x7 cm (70 x 30 mm)
-24x10 hole (2.54 mm pitch) perfboard matching hardware/dona-wiring.kicad_sch.
-
-All modules plug into straight female 2.54 mm headers (no discrete resistors or
-external capacitors; 100% on-grid solder paths, 0 vias, only 2 top jumpers):
-  - U1: Arduino Nano v3.x (cols 2..16, rows B & H, USB port at LEFT edge)
-  - J1: HLK-LD2410C mmWave Radar 5-pin upright header (col 19, rows C..G)
-        Pins bottom->top: 1:VCC(5V)=G19, 2:GND=F19, 3:OUT=E19, 4:RX(NC)=D19, 5:TX(NC)=C19
-  - J3: External-5V LED 2-pin output header (col 21, A21=DIN, B21=Common GND)
-  - J2: BME680 6-pin upright header (col 23, rows B..G)
-        Pins top->bottom: 1:VCC(3.3V)=B23, 2:GND=C23, 3:SCL=D23, 4:SDA=E23, 5:SDO(GND)=F23, 6:CS(3.3V)=G23
+24x10 hole (2.54 mm pitch) perfboard — Option 1 (All-Flat, Bare Solid Tinned Copper Wire):
+  - All modules mount FLAT on straight female 2.54 mm headers (no vertical modules).
+  - Maximum thermal separation (~6.8 cm between HLK-LD2410C and BME680):
+      * U1: Arduino Nano v3.x (cols 2..16, rows B & H, USB at LEFT edge)
+      * J1: HLK-LD2410C 5-pin flat header at bottom-left edge (J4..J8, extends downward)
+      * J3: External-5V LED 2-pin header (B20=DIN, C20=Common GND)
+      * J2: BME680 6-pin flat header at far-right edge (C23..H23, extends rightward)
+  - 100% on-grid bare solid tinned copper wire routing:
+      * 0 crossings on B.Cu (bottom), 0 crossings on F.Cu (top), only 1 pass-through hole (F20).
 """
 
 from __future__ import annotations
@@ -302,6 +301,19 @@ class PerfboardPCBBuilder:
         for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
             self.add_segment(x1, y1, x2, y2, layer=layer, net_name=net_name, width=width)
 
+    def add_via(self, x: float, y: float, net_name: str, size: float = 1.1, drill: float = 0.6) -> None:
+        nid = NET_BY_NAME[net_name]
+        self.elements.append(
+            f"""\t(via
+\t\t(at {round(x, 4)} {round(y, 4)})
+\t\t(size {size})
+\t\t(drill {drill})
+\t\t(layers "F.Cu" "B.Cu")
+\t\t(net {nid})
+\t\t(uuid "{uid()}")
+\t)"""
+        )
+
     def build(self) -> str:
         # 1. Board outline (3x7 cm = 70 x 30 mm) and 24x10 perfboard hole guides
         self.add_rect(0.0, 0.0, BOARD_W, BOARD_H, layer="Edge.Cuts", width=0.15)
@@ -309,7 +321,7 @@ class PerfboardPCBBuilder:
             _, ry = grid_xy(1, r)
             self.add_text(ROW_LETTERS[r], 3.8, ry, layer="Cmts.User", size=0.8, thickness=0.13)
             self.add_text(ROW_LETTERS[r], BOARD_W - 3.8, ry, layer="Cmts.User", size=0.8, thickness=0.13)
-            # Mirrored bottom labels so the flipped solder-side PNG reads forward
+            # Mirrored bottom coordinates so the flipped solder-side PNG reads forward
             self.add_text(ROW_LETTERS[r], 3.8, ry, layer="B.Fab", size=0.8, thickness=0.13, mirror=True)
             self.add_text(ROW_LETTERS[r], BOARD_W - 3.8, ry, layer="B.Fab", size=0.8, thickness=0.13, mirror=True)
             for c in range(1, COLS + 1):
@@ -333,7 +345,7 @@ class PerfboardPCBBuilder:
                 hide_val=True,
             )
 
-        # 2. Place ONLY the 4 straight female header footprints on exact 2.54 mm holes
+        # 2. Place all 4 straight female headers on exact 2.54 mm perfboard holes (Option 1: ALL FLAT)
         # U1: Arduino Nano v3.x (rot=270: Pin 1 TX=B16, Pin 15 D12=B2, Pin 16 D13=H2, Pin 30 VIN=H16)
         u1_x, u1_y = grid_xy(16, "B")
         u1_pads = self.add_footprint(
@@ -363,8 +375,9 @@ class PerfboardPCBBuilder:
         assert u1_pads["16"] == grid_xy(2, "H")
         assert u1_pads["30"] == grid_xy(16, "H")
 
-        # J1: HLK-LD2410C 5-pin upright female header (col 19, rot=180 at G19 -> G19=5V..C19=TX)
-        j1_x, j1_y = grid_xy(19, "G")
+        # J1: HLK-LD2410C 5-pin horizontal header at bottom-left edge (J4..J8, rot=270)
+        # Left->Right: J4=5:TX(NC), J5=4:RX(NC), J6=3:OUT, J7=2:GND, J8=1:VCC(+5V)
+        j1_x, j1_y = grid_xy(8, "J")
         j1_pads = self.add_footprint(
             "Connector_PinHeader_2.54mm",
             "PinHeader_1x05_P2.54mm_Vertical",
@@ -372,25 +385,29 @@ class PerfboardPCBBuilder:
             "HLK-LD2410C",
             j1_x,
             j1_y,
-            rot=180.0,
+            rot=270.0,
             pad_nets={
                 "1": "+5V",
                 "2": "GND",
                 "3": "RADAR_OUT",
             },
-            ref_at=(0.0, -2.5, 0.0),
-            val_at=(0.0, 12.5, 0.0),
+            ref_at=(5.08, -2.5, 0.0),
+            val_at=(5.08, 2.5, 0.0),
+            hide_ref=True,
             hide_val=True,
         )
-        assert j1_pads["1"] == grid_xy(19, "G")
-        assert j1_pads["3"] == grid_xy(19, "E")
-        assert j1_pads["5"] == grid_xy(19, "C")
+        assert j1_pads["1"] == grid_xy(8, "J")
+        assert j1_pads["3"] == grid_xy(6, "J")
+        assert j1_pads["5"] == grid_xy(4, "J")
 
-        # Upright 22 mm x 4 mm HLK-LD2410C module clearance outline (centered on col 19, C..G)
-        self.add_rect(j1_x - 2.0, 2.75, j1_x + 2.0, 24.75, layer="Dwgs.User", width=0.1, stroke_type="dash")
+        # Flat HLK-LD2410C overhang outline (22 x 16 mm extending below bottom edge)
+        hlk_cx = grid_xy(6, "J")[0]
+        hlk_cy = grid_xy(6, "J")[1]
+        self.add_rect(hlk_cx - 11.0, hlk_cy - 1.8, hlk_cx + 11.0, hlk_cy + 14.2, layer="Dwgs.User", width=0.12, stroke_type="dash")
+        self.add_text("HLK-LD2410C (FLAT 22x16mm)", hlk_cx, hlk_cy + 8.0, layer="Cmts.User", size=0.9, thickness=0.15)
 
-        # J3: External-5V LED 2-pin header (col 21: A21=LED_DIN, B21=Common GND)
-        j3_x, j3_y = grid_xy(21, "A")
+        # J3: External-5V LED 2-pin header (B20=DIN, C20=Common GND)
+        j3_x, j3_y = grid_xy(20, "B")
         j3_pads = self.add_footprint(
             "Connector_PinHeader_2.54mm",
             "PinHeader_1x02_P2.54mm_Vertical",
@@ -400,16 +417,17 @@ class PerfboardPCBBuilder:
             j3_y,
             rot=0.0,
             pad_nets={"1": "LED_DIN", "2": "GND"},
-            ref_at=(0.0, 5.2, 0.0),
-            val_at=(0.0, -2.2, 0.0),
+            ref_at=(0.0, -2.2, 0.0),
+            val_at=(0.0, 5.0, 0.0),
+            hide_ref=True,
             hide_val=True,
         )
-        assert j3_pads["1"] == grid_xy(21, "A")
-        assert j3_pads["2"] == grid_xy(21, "B")
+        assert j3_pads["1"] == grid_xy(20, "B")
+        assert j3_pads["2"] == grid_xy(20, "C")
 
-        # J2: BME680 6-pin upright female header (col 23, rows B..G)
-        # B23=1:VCC(3.3V), C23=2:GND, D23=3:SCL, E23=4:SDA, F23=5:SDO(GND), G23=6:CS(3.3V)
-        j2_x, j2_y = grid_xy(23, "B")
+        # J2: Purple BME680 6-pin flat header at far-right edge (C23..H23, rot=0)
+        # Top->Bottom: C23=1:VCC(3.3V), D23=2:GND, E23=3:SCL, F23=4:SDA, G23=5:SDO(GND), H23=6:CS(3.3V)
+        j2_x, j2_y = grid_xy(23, "C")
         j2_pads = self.add_footprint(
             "Connector_PinHeader_2.54mm",
             "PinHeader_1x06_P2.54mm_Vertical",
@@ -428,164 +446,171 @@ class PerfboardPCBBuilder:
             },
             ref_at=(0.0, -2.38, 0.0),
             val_at=(0.0, 15.0, 0.0),
+            hide_ref=True,
             hide_val=True,
         )
-        assert j2_pads["1"] == grid_xy(23, "B")
-        assert j2_pads["6"] == grid_xy(23, "G")
+        assert j2_pads["1"] == grid_xy(23, "C")
+        assert j2_pads["6"] == grid_xy(23, "H")
 
-        # Upright ~16 mm x 4 mm purple BME680 module clearance outline (centered on col 23, B..G)
-        self.add_rect(j2_x - 1.9, j2_pads["1"][1] - 1.65, j2_x + 1.9, j2_pads["6"][1] + 1.65, layer="Dwgs.User", width=0.1, stroke_type="dash")
+        # Flat Purple BME680 overhang outline (25 x 16 mm extending right into cool open air)
+        self.add_rect(j2_x - 1.4, j2_pads["1"][1] - 1.65, j2_x + 23.6, j2_pads["6"][1] + 1.65, layer="Dwgs.User", width=0.12, stroke_type="dash")
+        self.add_text("BME680 (FLAT ->)", j2_x + 12.8, (j2_pads["1"][1] + j2_pads["6"][1]) / 2.0, layer="Cmts.User", size=0.95, thickness=0.15)
 
-        # 3. 100% On-Grid Routing (0 vias; 5 bottom solder paths + 2 top insulated jumpers)
-        # 3a. LED_DIN (B.Cu): U1.D6 (B8) -> A8 -> A21 (J3.1)
-        self.add_route(
-            [u1_pads["9"], grid_xy(8, "A"), j3_pads["1"]],
-            layer="B.Cu",
-            net_name="LED_DIN",
-            width=0.5,
-        )
+        # 3. 100% On-Grid Bare Solid Tinned Copper Wire Routing
+        #    ZERO crossings on B.Cu, ZERO crossings on F.Cu, only 1 hole pass-thru (F20)!
 
-        # 3b. RADAR_OUT (B.Cu): U1.D2 (B12) -> E12 -> E19 (J1.3)
-        self.add_route(
-            [u1_pads["5"], grid_xy(12, "E"), j1_pads["3"]],
-            layer="B.Cu",
-            net_name="RADAR_OUT",
-            width=0.5,
-        )
-
-        # 3c. +5V (B.Cu): U1.27 (H13) -> G13 -> G19 (J1.1)
-        self.add_route(
-            [u1_pads["27"], grid_xy(13, "G"), j1_pads["1"]],
-            layer="B.Cu",
-            net_name="+5V",
-            width=0.6,
-        )
-
-        # 3d. +3V3 (B.Cu, 100% on real grid holes H3 -> J3 -> J24 -> B24 -> B23 & G24 -> G23):
+        # --- BOTTOM SIDE (B.Cu, Blue) ---
+        # +3V3: H3 (U1.17) -> J3 -> J1 -> A1 -> A24 -> H24 -> H23 (J2.6 CS) & C24 -> C23 (J2.1 VCC)
         self.add_route(
             [
                 u1_pads["17"],
                 grid_xy(3, "J"),
-                grid_xy(24, "J"),
-                grid_xy(24, "B"),
-                j2_pads["1"],
+                grid_xy(1, "J"),
+                grid_xy(1, "A"),
+                grid_xy(24, "A"),
+                grid_xy(24, "H"),
+                j2_pads["6"],
             ],
             layer="B.Cu",
             net_name="+3V3",
-            width=0.6,
+            width=0.55,
         )
         self.add_route(
-            [grid_xy(24, "G"), j2_pads["6"]],
+            [grid_xy(24, "C"), j2_pads["1"]],
             layer="B.Cu",
             net_name="+3V3",
-            width=0.6,
+            width=0.55,
         )
 
-        # 3e. GND (B.Cu, connects both Nano GND pins + J1.2 + J3.2 + J2.2 + J2.5 SDO):
-        # Top GND bus: U1.4 (B13) -> C13 -> C18 -> B18 -> B21 (J3.2) -> B22 -> C22 -> C23 (J2.2)
+        # LED_DIN: B8 (U1.9 D6) -> C8 -> C18 -> B18 -> B20 (J3.1)
         self.add_route(
             [
-                u1_pads["4"],
-                grid_xy(13, "C"),
+                u1_pads["9"],
+                grid_xy(8, "C"),
                 grid_xy(18, "C"),
                 grid_xy(18, "B"),
-                j3_pads["2"],
-                grid_xy(22, "B"),
-                grid_xy(22, "C"),
-                j2_pads["2"],
+                j3_pads["1"],
             ],
             layer="B.Cu",
-            net_name="GND",
-            width=0.6,
-        )
-        # Drop GND from J3.2 (B21) down Col 21 to F21 -> F19 (J1.2 Radar GND) & F23 (J2.5 SDO):
-        self.add_route(
-            [j3_pads["2"], grid_xy(21, "F"), j1_pads["2"]],
-            layer="B.Cu",
-            net_name="GND",
-            width=0.6,
-        )
-        self.add_route(
-            [grid_xy(21, "F"), j2_pads["5"]],
-            layer="B.Cu",
-            net_name="GND",
-            width=0.6,
-        )
-        # Bottom Nano GND: U1.29 (H15) -> I15 -> I21 -> F21
-        self.add_route(
-            [u1_pads["29"], grid_xy(15, "I"), grid_xy(21, "I"), grid_xy(21, "F")],
-            layer="B.Cu",
-            net_name="GND",
-            width=0.6,
+            net_name="LED_DIN",
+            width=0.55,
         )
 
-        # 3f. ONLY 2 TOP INSULATED JUMPERS (F.Cu, 0 vias, non-crossing):
-        # Jumper 1 - I2C_SCL: U1.A5 (H10) -> D10 -> D17 -> B17 -> B20 -> D20 -> D23 (J2.3 SCL)
+        # GND (Bottom): J7 (J1.2) -> I7 -> I22 -> C22 -> C20 (J3.2)
+        #               & I15 -> H15 (U1.29) & D22 -> D23 (J2.2) & G22 -> G23 (J2.5 SDO)
         self.add_route(
             [
-                u1_pads["24"],
-                grid_xy(10, "D"),
-                grid_xy(17, "D"),
-                grid_xy(17, "B"),
-                grid_xy(20, "B"),
-                grid_xy(20, "D"),
-                j2_pads["3"],
+                j1_pads["2"],
+                grid_xy(7, "I"),
+                grid_xy(22, "I"),
+                grid_xy(22, "C"),
+                j3_pads["2"],
             ],
+            layer="B.Cu",
+            net_name="GND",
+            width=0.6,
+        )
+        self.add_route([grid_xy(15, "I"), u1_pads["29"]], layer="B.Cu", net_name="GND", width=0.6)
+        self.add_route([grid_xy(22, "D"), j2_pads["2"]], layer="B.Cu", net_name="GND", width=0.55)
+        self.add_route([grid_xy(22, "G"), j2_pads["5"]], layer="B.Cu", net_name="GND", width=0.55)
+
+        # I2C_SDA (Bottom leg): H9 (U1.23 A4) -> F9 -> F20 (pass-through hole!)
+        self.add_route(
+            [u1_pads["23"], grid_xy(9, "F"), grid_xy(20, "F")],
+            layer="B.Cu",
+            net_name="I2C_SDA",
+            width=0.5,
+        )
+        # Pass bare copper wire from Bottom -> Top through empty hole F20:
+        self.add_via(*grid_xy(20, "F"), net_name="I2C_SDA")
+
+        # --- TOP SIDE (F.Cu, Red bare solid tinned copper wires, 0 crossings) ---
+        # RADAR_OUT: B12 (U1.5 D2) -> C12 -> C1 -> I1 -> I6 -> J6 (J1.3 OUT)
+        self.add_route(
+            [
+                u1_pads["5"],
+                grid_xy(12, "C"),
+                grid_xy(1, "C"),
+                grid_xy(1, "I"),
+                grid_xy(6, "I"),
+                j1_pads["3"],
+            ],
+            layer="F.Cu",
+            net_name="RADAR_OUT",
+            width=0.5,
+        )
+
+        # +5V: H13 (U1.27 +5V) -> J13 -> J8 (J1.1 VCC)
+        self.add_route(
+            [u1_pads["27"], grid_xy(13, "J"), j1_pads["1"]],
+            layer="F.Cu",
+            net_name="+5V",
+            width=0.55,
+        )
+
+        # GND (Nano top GND bridge): B13 (U1.4 GND) -> C13 -> C20 (J3.2 GND)
+        self.add_route(
+            [u1_pads["4"], grid_xy(13, "C"), j3_pads["2"]],
+            layer="F.Cu",
+            net_name="GND",
+            width=0.55,
+        )
+
+        # I2C_SCL: H10 (U1.24 A5) -> E10 -> E23 (J2.3 SCL)
+        self.add_route(
+            [u1_pads["24"], grid_xy(10, "E"), j2_pads["3"]],
             layer="F.Cu",
             net_name="I2C_SCL",
-            width=0.45,
+            width=0.5,
         )
-        # Jumper 2 - I2C_SDA: U1.A4 (H9) -> I9 -> I22 -> E22 -> E23 (J2.4 SDA)
+
+        # I2C_SDA (Top finish): F20 -> F23 (J2.4 SDA)
         self.add_route(
-            [
-                u1_pads["23"],
-                grid_xy(9, "I"),
-                grid_xy(22, "I"),
-                grid_xy(22, "E"),
-                j2_pads["4"],
-            ],
+            [grid_xy(20, "F"), j2_pads["4"]],
             layer="F.Cu",
             net_name="I2C_SDA",
-            width=0.45,
+            width=0.5,
         )
 
-        # 4. Crisp PCB Assembly & Pin Labels (Cmts.User, 0 text overlaps)
-        self.add_text("DONA 3x7 PERFBOARD v2.1 | BLUE=Bottom Solder | RED=2 Top Jumpers (SCL/SDA)", 35.0, 28.75, layer="Cmts.User", size=0.82, thickness=0.14)
+        # 4. Crisp PCB Assembly & Pin Labels (Cmts.User top, mirrored B.Fab bottom)
+        self.add_text("DONA 3x7 v2.2 (FLAT) | BLUE=Bottom Wire | RED=Top Wire | F20=Pass-Thru", 44.0, 28.8, layer="Cmts.User", size=0.78, thickness=0.13)
         self.add_text("USB", 4.6, 13.7, layer="Cmts.User", size=0.8)
-        self.add_text("D6", *self._offset_xy(u1_pads["9"], 0.0, 1.8), layer="Cmts.User", size=0.7)
-        self.add_text("D2", *self._offset_xy(u1_pads["5"], 0.0, 1.8), layer="Cmts.User", size=0.7)
-        self.add_text("GND", *self._offset_xy(u1_pads["4"], 0.0, 1.8), layer="Cmts.User", size=0.6)
-        self.add_text("3V3", *self._offset_xy(u1_pads["17"], 0.0, -1.8), layer="Cmts.User", size=0.7)
-        self.add_text("A4", *self._offset_xy(u1_pads["23"], 0.0, -1.8), layer="Cmts.User", size=0.7)
-        self.add_text("A5", *self._offset_xy(u1_pads["24"], 0.0, -1.8), layer="Cmts.User", size=0.7)
-        self.add_text("5V", *self._offset_xy(u1_pads["27"], 0.0, -1.8), layer="Cmts.User", size=0.7)
-        self.add_text("GND", *self._offset_xy(u1_pads["29"], 0.0, -1.8), layer="Cmts.User", size=0.6)
+        self.add_text("D6", *self._offset_xy(u1_pads["9"], 0.0, -1.7), layer="Cmts.User", size=0.68)
+        self.add_text("D2", *self._offset_xy(u1_pads["5"], 0.0, -1.7), layer="Cmts.User", size=0.68)
+        self.add_text("GND", *self._offset_xy(u1_pads["4"], 0.0, -1.7), layer="Cmts.User", size=0.62)
+        self.add_text("3V3", *self._offset_xy(u1_pads["17"], 0.0, -1.7), layer="Cmts.User", size=0.68)
+        self.add_text("A4", *self._offset_xy(u1_pads["23"], 0.0, -1.7), layer="Cmts.User", size=0.68)
+        self.add_text("A5", *self._offset_xy(u1_pads["24"], 0.0, -1.7), layer="Cmts.User", size=0.68)
+        self.add_text("5V", *self._offset_xy(u1_pads["27"], 0.0, -1.7), layer="Cmts.User", size=0.68)
+        self.add_text("GND", *self._offset_xy(u1_pads["29"], 0.0, -1.7), layer="Cmts.User", size=0.62)
 
-        # Radar J1 labels (left of col 19, clear of J1 silkscreen)
-        self.add_text("TX", *self._offset_xy(j1_pads["5"], -2.6, 0.0), layer="Cmts.User", size=0.62)
-        self.add_text("RX", *self._offset_xy(j1_pads["4"], -2.6, 0.0), layer="Cmts.User", size=0.62)
-        self.add_text("OUT", *self._offset_xy(j1_pads["3"], -2.7, 0.0), layer="Cmts.User", size=0.62)
-        self.add_text("GND", *self._offset_xy(j1_pads["2"], -2.7, 0.0), layer="Cmts.User", size=0.62)
-        self.add_text("5V", *self._offset_xy(j1_pads["1"], -2.6, 0.0), layer="Cmts.User", size=0.62)
+        # HLK-LD2410C J1 labels (above J4..J8, matching photo order TX RX OUT GND VCC)
+        self.add_text("TX", *self._offset_xy(j1_pads["5"], 0.0, -1.9), layer="Cmts.User", size=0.6)
+        self.add_text("RX", *self._offset_xy(j1_pads["4"], 0.0, -1.9), layer="Cmts.User", size=0.6)
+        self.add_text("OUT", *self._offset_xy(j1_pads["3"], 0.0, -1.9), layer="Cmts.User", size=0.58)
+        self.add_text("GND", *self._offset_xy(j1_pads["2"], 0.0, -1.9), layer="Cmts.User", size=0.56)
+        self.add_text("5V", *self._offset_xy(j1_pads["1"], 0.0, -1.9), layer="Cmts.User", size=0.6)
 
-        # LED J3 labels (left of col 21, clear of J1/J2)
-        self.add_text("DIN", *self._offset_xy(j3_pads["1"], -2.4, 0.0), layer="Cmts.User", size=0.65)
-        self.add_text("GND", *self._offset_xy(j3_pads["2"], -2.4, 0.0), layer="Cmts.User", size=0.65)
+        # LED J3 labels (left of B20..C20)
+        self.add_text("J3 DIN", *self._offset_xy(j3_pads["1"], -3.0, 0.0), layer="Cmts.User", size=0.62)
+        self.add_text("GND", *self._offset_xy(j3_pads["2"], -2.4, 0.0), layer="Cmts.User", size=0.62)
 
-        # BME680 J2 labels (right of col 23, over col 24/25)
-        self.add_text("VCC", *self._offset_xy(j2_pads["1"], 2.6, 0.0), layer="Cmts.User", size=0.62)
-        self.add_text("GND", *self._offset_xy(j2_pads["2"], 2.6, 0.0), layer="Cmts.User", size=0.62)
-        self.add_text("SCL", *self._offset_xy(j2_pads["3"], 2.5, 0.0), layer="Cmts.User", size=0.62)
-        self.add_text("SDA", *self._offset_xy(j2_pads["4"], 2.5, 0.0), layer="Cmts.User", size=0.62)
-        self.add_text("SDO", *self._offset_xy(j2_pads["5"], 2.6, 0.0), layer="Cmts.User", size=0.62)
-        self.add_text("CS", *self._offset_xy(j2_pads["6"], 2.4, 0.0), layer="Cmts.User", size=0.62)
+        # BME680 J2 labels (to the right of C23..H23, clear of col 24 track)
+        self.add_text("VCC", *self._offset_xy(j2_pads["1"], 5.2, 0.0), layer="Cmts.User", size=0.65)
+        self.add_text("GND", *self._offset_xy(j2_pads["2"], 5.2, 0.0), layer="Cmts.User", size=0.65)
+        self.add_text("SCL", *self._offset_xy(j2_pads["3"], 5.1, 0.0), layer="Cmts.User", size=0.65)
+        self.add_text("SDA", *self._offset_xy(j2_pads["4"], 5.1, 0.0), layer="Cmts.User", size=0.65)
+        self.add_text("SDO", *self._offset_xy(j2_pads["5"], 5.2, 0.0), layer="Cmts.User", size=0.65)
+        self.add_text("CS", *self._offset_xy(j2_pads["6"], 5.0, 0.0), layer="Cmts.User", size=0.65)
+
+        self.add_text("F20", *self._offset_xy(grid_xy(20, "F"), -1.8, 0.0), layer="Cmts.User", size=0.62)
 
         self.add_text(
-            "BOTTOM SOLDER SIDE (B.Cu = Solder Bridges | 0 Vias | 100% On-Grid Holes)",
-            35.0,
-            28.75,
+            "BOTTOM SOLDER SIDE (B.Cu Bare Wire | Pass I2C_SDA Up Through F20)",
+            44.0,
+            28.8,
             layer="B.Fab",
-            size=0.8,
+            size=0.76,
             thickness=0.13,
             mirror=True,
         )
@@ -602,12 +627,12 @@ class PerfboardPCBBuilder:
 \t)
 \t(paper "A4")
 \t(title_block
-\t\t(title "Dona Care Station - 3x7 cm Perfboard Layout")
+\t\t(title "Dona Care Station - 3x7 cm Perfboard (Option 1 All-Flat)")
 \t\t(date "2026-12-12")
-\t\t(rev "v2.1")
+\t\t(rev "v2.2")
 \t\t(company "Dona Smart Home Assistant")
-\t\t(comment 1 "24x10 Holes @ 2.54 mm Pitch (70 x 30 mm) — Straight Female Headers")
-\t\t(comment 2 "BME680 6-Pin (3.3V) + HLK-LD2410C (5V) + External-5V LED (2-Pin)")
+\t\t(comment 1 "24x10 Holes @ 2.54 mm Pitch (70 x 30 mm) — Bare Tinned Copper Wire")
+\t\t(comment 2 "Flat HLK-LD2410C (J4..J8) & Flat BME680 (C23..H23), ~6.8 cm apart")
 \t)
 \t(layers
 \t\t(0 "F.Cu" signal)

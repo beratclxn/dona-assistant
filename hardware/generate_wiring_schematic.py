@@ -562,10 +562,10 @@ class WiringSchematicBuilder:
         self.add_power("+3V3", 215.90, 68.58)
 
         self.add_text(
-            "Straight 6-pin female header at Col 23 (B23..G23).\nSDO->GND sets 0x76; CS->3V3 enables I2C.",
+            "Flat 6-pin female header at Col 23 (C23..H23), extending right.\nSDO->GND sets 0x76; CS->3V3 enables I2C (~6.8 cm from Radar).",
             195.58,
             101.60,
-            size=1.22,
+            size=1.18,
             justify="left bottom",
         )
 
@@ -588,14 +588,14 @@ class WiringSchematicBuilder:
         # SECTION 5: WIRING & HOST SUMMARY (above Title Block y=158)
         # ==============================================================
         summary = (
-            "3x7 cm PERFBOARD (24x10 HOLES, STRAIGHT HEADERS):\n"
-            "  • BME680:   VCC,CS->3V3 | GND,SDO->GND | SCL->A5 | SDA->A4\n"
-            "  • LD2410C:  VCC->5V     | GND->GND     | OUT->D2 | RX/TX NC\n"
-            "  • LED Out:  DIN->D6     | Common GND -> External 5V PSU GND\n"
-            "  • 100% On-Grid (0 vias, 2 top jumpers SCL/SDA, no R/C)\n"
+            "3x7 cm PERFBOARD (OPTION 1 ALL-FLAT, BARE TINNED WIRE):\n"
+            "  • BME680:   C23..H23 (flat right) | VCC,CS->3V3 | SCL/SDA->A5/A4\n"
+            "  • LD2410C:  J4..J8 (flat bottom)  | 5V, GND, OUT->D2, RX/TX NC\n"
+            "  • LED Out:  B20..C20 (DIN->D6, Common GND -> External 5V PSU)\n"
+            "  • Zero wire crossings; 1 pass-thru hole (F20 for I2C_SDA)\n"
             "  • PCB File: hardware/dona-wiring.kicad_pcb"
         )
-        self.add_text(summary, 196.85, 147.32, size=1.18, justify="left bottom")
+        self.add_text(summary, 196.85, 147.32, size=1.15, justify="left bottom")
 
         lib_sym_txt = "\n".join(self.lib_blocks[f"{l}:{n}"] for l, n in self.lib_specs)
         body_txt = "\n".join(self.elements)
@@ -608,11 +608,11 @@ class WiringSchematicBuilder:
 \t(title_block
 \t\t(title "Dona Care Station - Arduino Nano + 3x7 Perfboard")
 \t\t(date "2026-12-12")
-\t\t(rev "v2.1")
+\t\t(rev "v2.2")
 \t\t(company "Dona Smart Home Assistant (Reachy Mini + Mac)")
-\t\t(comment 1 "BME680 6-Pin I2C (A4/A5 @ 3.3V) + HLK-LD2410C Radar (D2 @ 5V)")
-\t\t(comment 2 "External-5V LED Out (J3: DIN -> D6, Common GND, no discrete R/C)")
-\t\t(comment 3 "3x7 cm Perfboard PCB: hardware/dona-wiring.kicad_pcb (100% on-grid)")
+\t\t(comment 1 "Option 1 All-Flat: BME680 (C23..H23) & LD2410C (J4..J8), ~6.8 cm apart")
+\t\t(comment 2 "Bare Solid Tinned Copper Wire: 0 crossings, 1 pass-thru hole (F20)")
+\t\t(comment 3 "3x7 cm Perfboard PCB: hardware/dona-wiring.kicad_pcb")
 \t)
 \t(lib_symbols
 {lib_sym_txt}
