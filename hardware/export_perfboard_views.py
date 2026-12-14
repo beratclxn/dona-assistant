@@ -54,15 +54,15 @@ BOARD_SPECS: tuple[BoardViewSpec, ...] = (
     BoardViewSpec(
         prefix="dona-perfboard-4x6",
         pcb_filename="dona-perfboard-4x6.kicad_pcb",
-        footer_label="Option 1 All-Flat 4x6 cm (20x14) Perfboard  •  RED = Top Side (F.Cu)  •  BLUE = Bottom Solder Side Mirrored (B.Cu)  •  0 Vias / 0 Split Signals",
-        panel_w=82.0,
-        panel_h=62.0,
-        top_tx=3.4,
-        bot_tx=18.6,
+        footer_label="4x6 cm (20x14) Zero-Overhang Perfboard  •  RED = Top (F.Cu)  •  BLUE = Bottom Mirrored (B.Cu)  •  0 Vias / 0 Split Signals",
+        panel_w=72.0,
+        panel_h=54.0,
+        top_tx=6.0,
+        bot_tx=6.0,
         board_ty=9.0,
-        sbs_w=168.0,
-        sbs_h=65.0,
-        sbs_bot_tx=104.6,
+        sbs_w=148.0,
+        sbs_h=56.0,
+        sbs_bot_tx=82.0,
     ),
 )
 
