@@ -5,9 +5,9 @@ Generate a DRC-clean KiCad 10 PCB layout for a standard 3x7 cm (70 x 30 mm)
   - All modules mount FLAT on straight female 2.54 mm headers (no vertical modules).
   - Maximum thermal separation (~6.8 cm between HLK-LD2410C and BME680):
       * U1: Arduino Nano v3.x (cols 2..16, rows B & H, USB at LEFT edge)
-      * J1: HLK-LD2410C 5-pin flat header at bottom-left edge (J4..J8, extends downward)
+      * J1: HLK-LD2410C 3-pin flat header at bottom-left edge (J6..J8, extends downward)
       * J3: External-5V LED 2-pin header (B20=DIN, C20=Common GND)
-      * J2: BME680 6-pin flat header at far-right edge (C23..H23, extends rightward)
+      * J2: BME680 4-pin flat header at far-right edge (C23..F23, extends rightward)
   - 100% on-grid insulated solid-core hookup wire routing:
       * 0 crossings on B.Cu (bottom), 0 crossings on F.Cu (top), 0 vias / 0 split signals.
 """
@@ -375,12 +375,12 @@ class PerfboardPCBBuilder:
         assert u1_pads["16"] == grid_xy(2, "H")
         assert u1_pads["30"] == grid_xy(16, "H")
 
-        # J1: HLK-LD2410C 5-pin horizontal header at bottom-left edge (J4..J8, rot=270)
-        # Left->Right: J4=5:TX(NC), J5=4:RX(NC), J6=3:OUT, J7=2:GND, J8=1:VCC(+5V)
+        # J1: HLK-LD2410C 3-pin horizontal header at bottom-left edge (J6..J8, rot=270)
+        # Left->Right: J6=3:OUT, J7=2:GND, J8=1:VCC(+5V) (TX/RX unused & omitted)
         j1_x, j1_y = grid_xy(8, "J")
         j1_pads = self.add_footprint(
             "Connector_PinHeader_2.54mm",
-            "PinHeader_1x05_P2.54mm_Vertical",
+            "PinHeader_1x03_P2.54mm_Vertical",
             "J1",
             "HLK-LD2410C",
             j1_x,
@@ -391,14 +391,13 @@ class PerfboardPCBBuilder:
                 "2": "GND",
                 "3": "RADAR_OUT",
             },
-            ref_at=(5.08, -2.5, 0.0),
-            val_at=(5.08, 2.5, 0.0),
+            ref_at=(2.54, -2.5, 0.0),
+            val_at=(2.54, 2.5, 0.0),
             hide_ref=True,
             hide_val=True,
         )
         assert j1_pads["1"] == grid_xy(8, "J")
         assert j1_pads["3"] == grid_xy(6, "J")
-        assert j1_pads["5"] == grid_xy(4, "J")
 
         # Flat HLK-LD2410C overhang outline (22 x 16 mm extending below bottom edge)
         hlk_cx = grid_xy(6, "J")[0]
@@ -426,14 +425,14 @@ class PerfboardPCBBuilder:
         assert j3_pads["1"] == grid_xy(20, "B")
         assert j3_pads["2"] == grid_xy(20, "C")
 
-        # J2: Purple BME680 6-pin flat header at far-right edge (C23..H23, rot=0)
-        # Top->Bottom: C23=1:VCC(3.3V), D23=2:GND, E23=3:SCL, F23=4:SDA, G23=5:SDO(GND), H23=6:CS(3.3V)
+        # J2: Purple BME680 4-pin flat header at far-right edge (C23..F23, rot=0)
+        # Top->Bottom: C23=1:VCC(3.3V), D23=2:GND, E23=3:SCL, F23=4:SDA (SDO/CS unused & omitted)
         j2_x, j2_y = grid_xy(23, "C")
         j2_pads = self.add_footprint(
             "Connector_PinHeader_2.54mm",
-            "PinHeader_1x06_P2.54mm_Vertical",
+            "PinHeader_1x04_P2.54mm_Vertical",
             "J2",
-            "BME680_6PIN",
+            "BME680_4PIN",
             j2_x,
             j2_y,
             rot=0.0,
@@ -442,21 +441,22 @@ class PerfboardPCBBuilder:
                 "2": "GND",
                 "3": "I2C_SCL",
                 "4": "I2C_SDA",
-                "5": "GND",
-                "6": "+3V3",
             },
             ref_at=(0.0, -2.38, 0.0),
-            val_at=(0.0, 15.0, 0.0),
+            val_at=(0.0, 10.0, 0.0),
             hide_ref=True,
             hide_val=True,
         )
         assert j2_pads["1"] == grid_xy(23, "C")
-        assert j2_pads["6"] == grid_xy(23, "H")
+        assert j2_pads["4"] == grid_xy(23, "F")
 
         # Flat Purple BME680 overhang outline (25 x 16 mm extending right into cool open air)
-        self.add_rect(j2_x - 1.4, j2_pads["1"][1] - 1.65, j2_x + 23.6, j2_pads["6"][1] + 1.65, layer="Dwgs.User", width=0.12, stroke_type="dash")
-        self.add_text("BME680 (FLAT ->)", j2_x + 18.0, (j2_pads["1"][1] + j2_pads["6"][1]) / 2.0, layer="Cmts.User", size=0.85, thickness=0.14)
-        self.add_text("BME680 (FLAT)", j2_x + 18.0, (j2_pads["1"][1] + j2_pads["6"][1]) / 2.0, layer="B.Fab", size=0.85, thickness=0.14, mirror=True)
+        bme_top_y = grid_xy(23, "C")[1] - 1.65
+        bme_bot_y = grid_xy(23, "H")[1] + 1.65
+        bme_mid_y = (bme_top_y + bme_bot_y) / 2.0
+        self.add_rect(j2_x - 1.4, bme_top_y, j2_x + 23.6, bme_bot_y, layer="Dwgs.User", width=0.12, stroke_type="dash")
+        self.add_text("BME680 (FLAT ->)", j2_x + 18.0, bme_mid_y, layer="Cmts.User", size=0.85, thickness=0.14)
+        self.add_text("BME680 (FLAT)", j2_x + 18.0, bme_mid_y, layer="B.Fab", size=0.85, thickness=0.14, mirror=True)
 
         # 3. 100% On-Grid Insulated Solid-Core Hookup Wire Routing
         #    ZERO crossings on B.Cu, ZERO crossings on F.Cu, ZERO vias / ZERO split signals!
@@ -483,9 +483,9 @@ class PerfboardPCBBuilder:
             width=0.5,
         )
 
-        # GND (Bottom, all 6 GND pins unified in one continuous bus):
-        #   B13 (U1.4) -> C13 -> C20 (J3.2) -> C22 -> D22 -> D23 (J2.2) -> D24 -> G24
-        #   -> G23 (J2.5 SDO) -> G22 -> I22 -> I7 -> J7 (J1.2)  +  I15 -> H15 (U1.29)
+        # GND (Bottom, all 5 GND pins unified cleanly without touching G23/H23 or J4/J5):
+        #   B13 (U1.4) -> C13 -> C20 (J3.2) -> C22 -> D22 -> D23 (J2.2) -> D24 -> I24 -> I7 -> J7 (J1.2)
+        #   + I15 -> H15 (U1.29)
         self.add_route(
             [
                 u1_pads["4"],
@@ -495,10 +495,7 @@ class PerfboardPCBBuilder:
                 grid_xy(22, "D"),
                 j2_pads["2"],
                 grid_xy(24, "D"),
-                grid_xy(24, "G"),
-                j2_pads["5"],
-                grid_xy(22, "G"),
-                grid_xy(22, "I"),
+                grid_xy(24, "I"),
                 grid_xy(7, "I"),
                 j1_pads["2"],
             ],
@@ -509,7 +506,7 @@ class PerfboardPCBBuilder:
         self.add_route([grid_xy(15, "I"), u1_pads["29"]], layer="B.Cu", net_name="GND", width=0.6)
 
         # --- TOP SIDE (F.Cu, Red — +3V3, I2C_SCL, +5V, RADAR_OUT) ---
-        # +3V3: H3 (U1.17) -> D3 -> D22 -> C22 -> C23 (J2.1 VCC) -> C24 -> H24 -> H23 (J2.6 CS)
+        # +3V3: H3 (U1.17) -> D3 -> D22 -> C22 -> C23 (J2.1 VCC) — no Col-24 wrap needed
         self.add_route(
             [
                 u1_pads["17"],
@@ -517,9 +514,6 @@ class PerfboardPCBBuilder:
                 grid_xy(22, "D"),
                 grid_xy(22, "C"),
                 j2_pads["1"],
-                grid_xy(24, "C"),
-                grid_xy(24, "H"),
-                j2_pads["6"],
             ],
             layer="F.Cu",
             net_name="+3V3",
@@ -570,22 +564,18 @@ class PerfboardPCBBuilder:
             ("A5", u1_pads["24"], 0.0, 1.32, 0.62),
             ("5V", u1_pads["27"], 0.0, -1.55, 0.65),
             ("GND", u1_pads["29"], 0.0, -1.55, 0.60),
-            # HLK-LD2410C J1 labels (below J4..J8, matching photo order TX RX OUT GND VCC)
-            ("TX", j1_pads["5"], 0.0, 1.85, 0.58),
-            ("RX", j1_pads["4"], 0.0, 1.85, 0.58),
+            # HLK-LD2410C J1 labels (below J6..J8: OUT, GND, 5V; TX/RX omitted)
             ("OUT", j1_pads["3"], 0.0, 1.85, 0.55),
             ("GND", j1_pads["2"], 0.0, 1.85, 0.54),
             ("5V", j1_pads["1"], 0.0, 1.85, 0.58),
             # LED J3 labels (clear of B20/A20 blue wire & C13..C22 blue GND bus)
             ("J3 DIN", j3_pads["1"], 3.3, 0.0, 0.60),
             ("GND", j3_pads["2"], 0.0, 1.30, 0.60),
-            # BME680 J2 labels (cleanly outside board edge x=70, inside BME680 outline)
+            # BME680 J2 labels (cleanly outside board edge x=70, inside BME680 outline; SDO/CS omitted)
             ("VCC", j2_pads["1"], 10.6, 0.0, 0.65),
             ("GND", j2_pads["2"], 10.6, 0.0, 0.65),
             ("SCL", j2_pads["3"], 10.6, 0.0, 0.65),
             ("SDA", j2_pads["4"], 10.6, 0.0, 0.65),
-            ("SDO", j2_pads["5"], 10.6, 0.0, 0.65),
-            ("CS", j2_pads["6"], 10.4, 0.0, 0.65),
         ]
         for label_text, base_xy, dx, dy, sz in pin_labels:
             lx, ly = self._offset_xy(base_xy, dx, dy)
@@ -616,10 +606,10 @@ class PerfboardPCBBuilder:
 \t(title_block
 \t\t(title "Dona Care Station - 3x7 cm Perfboard (Option 1 All-Flat)")
 \t\t(date "2026-12-12")
-\t\t(rev "v2.3")
+\t\t(rev "v2.4")
 \t\t(company "Dona Smart Home Assistant")
 \t\t(comment 1 "24x10 Holes @ 2.54 mm Pitch (70 x 30 mm) — Insulated Solid-Core Wire")
-\t\t(comment 2 "Flat HLK-LD2410C (J4..J8) & Flat BME680 (C23..H23), ~6.8 cm apart")
+\t\t(comment 2 "Flat HLK-LD2410C 3-pin (J6..J8) & Flat BME680 4-pin (C23..F23), ~6.8 cm apart")
 \t)
 \t(layers
 \t\t(0 "F.Cu" signal)

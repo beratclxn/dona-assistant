@@ -7,10 +7,10 @@
 	(title_block
 		(title "Dona Care Station - Arduino Nano + 3x7 Perfboard")
 		(date "2026-12-12")
-		(rev "v2.2")
+		(rev "v2.4")
 		(company "Dona Smart Home Assistant (Reachy Mini + Mac)")
-		(comment 1 "Option 1 All-Flat: BME680 (C23..H23) & LD2410C (J4..J8), ~6.8 cm apart")
-		(comment 2 "Bare Solid Tinned Copper Wire: 0 crossings, 1 pass-thru hole (F20)")
+		(comment 1 "Option 1 All-Flat: BME680 4-pin (C23..F23) & LD2410C 3-pin (J6..J8)")
+		(comment 2 "Insulated Solid-Core Hookup Wire: 0 vias, 0 crossings, 0 split signals")
 		(comment 3 "3x7 cm Perfboard PCB: hardware/dona-wiring.kicad_pcb")
 	)
 	(lib_symbols
@@ -655,7 +655,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Connector:Conn_01x06_Pin"
+		(symbol "Connector:Conn_01x04_Pin"
 			(pin_names
 				(offset 1.016)
 				(hide yes)
@@ -666,7 +666,7 @@
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
 			(property "Reference" "J"
-				(at 0 7.62 0)
+				(at 0 5.08 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -675,352 +675,7 @@
 					)
 				)
 			)
-			(property "Value" "Conn_01x06_Pin"
-				(at 0 -10.16 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Footprint" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "Generic connector, single row, 01x06, script generated"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_locked" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_keywords" "connector"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_fp_filters" "Connector*:*_1x??_*"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "Conn_01x06_Pin_1_1"
-				(rectangle
-					(start 0.8636 5.207)
-					(end 0 4.953)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(rectangle
-					(start 0.8636 2.667)
-					(end 0 2.413)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(rectangle
-					(start 0.8636 0.127)
-					(end 0 -0.127)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(rectangle
-					(start 0.8636 -2.413)
-					(end 0 -2.667)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(rectangle
-					(start 0.8636 -4.953)
-					(end 0 -5.207)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(rectangle
-					(start 0.8636 -7.493)
-					(end 0 -7.747)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 5.08) (xy 0.8636 5.08)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 2.54) (xy 0.8636 2.54)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 0) (xy 0.8636 0)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 -2.54) (xy 0.8636 -2.54)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 -5.08) (xy 0.8636 -5.08)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 -7.62) (xy 0.8636 -7.62)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(pin passive line
-					(at 5.08 5.08 180)
-					(length 3.81)
-					(name "Pin_1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 5.08 2.54 180)
-					(length 3.81)
-					(name "Pin_2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 5.08 0 180)
-					(length 3.81)
-					(name "Pin_3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 5.08 -2.54 180)
-					(length 3.81)
-					(name "Pin_4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 5.08 -5.08 180)
-					(length 3.81)
-					(name "Pin_5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 5.08 -7.62 180)
-					(length 3.81)
-					(name "Pin_6"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "6"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
-		(symbol "Connector:Conn_01x05_Pin"
-			(pin_names
-				(offset 1.016)
-				(hide yes)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "J"
-				(at 0 7.62 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Value" "Conn_01x05_Pin"
+			(property "Value" "Conn_01x04_Pin"
 				(at 0 -7.62 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1052,7 +707,7 @@
 					)
 				)
 			)
-			(property "Description" "Generic connector, single row, 01x05, script generated"
+			(property "Description" "Generic connector, single row, 01x04, script generated"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1095,18 +750,7 @@
 					)
 				)
 			)
-			(symbol "Conn_01x05_Pin_1_1"
-				(rectangle
-					(start 0.8636 5.207)
-					(end 0 4.953)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
+			(symbol "Conn_01x04_Pin_1_1"
 				(rectangle
 					(start 0.8636 2.667)
 					(end 0 2.413)
@@ -1149,18 +793,6 @@
 					)
 					(fill
 						(type outline)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 5.08) (xy 0.8636 5.08)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
 					)
 				)
 				(polyline
@@ -1212,7 +844,7 @@
 					)
 				)
 				(pin passive line
-					(at 5.08 5.08 180)
+					(at 5.08 2.54 180)
 					(length 3.81)
 					(name "Pin_1"
 						(effects
@@ -1230,7 +862,7 @@
 					)
 				)
 				(pin passive line
-					(at 5.08 2.54 180)
+					(at 5.08 0 180)
 					(length 3.81)
 					(name "Pin_2"
 						(effects
@@ -1248,7 +880,7 @@
 					)
 				)
 				(pin passive line
-					(at 5.08 0 180)
+					(at 5.08 -2.54 180)
 					(length 3.81)
 					(name "Pin_3"
 						(effects
@@ -1266,7 +898,7 @@
 					)
 				)
 				(pin passive line
-					(at 5.08 -2.54 180)
+					(at 5.08 -5.08 180)
 					(length 3.81)
 					(name "Pin_4"
 						(effects
@@ -1283,17 +915,221 @@
 						)
 					)
 				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "Connector:Conn_01x03_Pin"
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "J"
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Conn_01x03_Pin"
+				(at 0 -5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Generic connector, single row, 01x03, script generated"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_locked" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "connector"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "Connector*:*_1x??_*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Conn_01x03_Pin_1_1"
+				(rectangle
+					(start 0.8636 2.667)
+					(end 0 2.413)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type outline)
+					)
+				)
+				(rectangle
+					(start 0.8636 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type outline)
+					)
+				)
+				(rectangle
+					(start 0.8636 -2.413)
+					(end 0 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type outline)
+					)
+				)
+				(polyline
+					(pts
+						(xy 1.27 2.54) (xy 0.8636 2.54)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 1.27 0) (xy 0.8636 0)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 1.27 -2.54) (xy 0.8636 -2.54)
+					)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
 				(pin passive line
-					(at 5.08 -5.08 180)
+					(at 5.08 2.54 180)
 					(length 3.81)
-					(name "Pin_5"
+					(name "Pin_1"
 						(effects
 							(font
 								(size 1.27 1.27)
 							)
 						)
 					)
-					(number "5"
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 5.08 0 180)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 5.08 -2.54 180)
+					(length 3.81)
+					(name "Pin_3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2002,7 +1838,7 @@
 			(width 0.254)
 			(type dash)
 		)
-		(uuid "90b83501-0a84-49c2-bb99-e47208579714")
+		(uuid "df8318f4-2e41-4e22-abb7-4d14fa9c5abd")
 	)
 	(text "1. HLK-LD2410C mmWave RADAR (5V)"
 		(exclude_from_sim no)
@@ -2014,7 +1850,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "379244f1-1bb7-4e20-ba8b-952a76eed5d9")
+		(uuid "3c9ad40c-e4ce-4a3c-abe3-0dcadfc75c1c")
 	)
 	(polyline
 		(pts
@@ -2024,7 +1860,7 @@
 			(width 0.254)
 			(type dash)
 		)
-		(uuid "041b9c51-86d2-4f36-95f8-bb9782bd64ee")
+		(uuid "65ed3499-d32d-4f4a-8959-5b168bc624f5")
 	)
 	(text "2. EXTERNAL 5V LED OUTPUT (2-PIN)"
 		(exclude_from_sim no)
@@ -2036,7 +1872,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "a164fc4a-48a4-4635-a115-51089081c128")
+		(uuid "541e5a21-931d-4137-a91f-9891f7582f3e")
 	)
 	(polyline
 		(pts
@@ -2046,7 +1882,7 @@
 			(width 0.254)
 			(type dash)
 		)
-		(uuid "a92876df-6c44-4e72-ae25-4cc2561b36de")
+		(uuid "92181fd4-568f-4963-982e-9117a23d9d74")
 	)
 	(text "3. ARDUINO NANO v3.x (USB -> MAC)"
 		(exclude_from_sim no)
@@ -2058,7 +1894,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "972310ce-227b-4199-b1c2-02f6f540c605")
+		(uuid "6cfc505b-0873-41c3-b8fe-b8cbe0749292")
 	)
 	(polyline
 		(pts
@@ -2068,9 +1904,9 @@
 			(width 0.254)
 			(type dash)
 		)
-		(uuid "9d019f06-f13a-49f4-b380-6734cd6ce9ec")
+		(uuid "c7c7375d-5a51-4836-b3d9-d3e72fce790c")
 	)
-	(text "4. BME680 6-PIN I2C SENSOR (3.3V)"
+	(text "4. BME680 4-PIN I2C SENSOR (3.3V)"
 		(exclude_from_sim no)
 		(at 195.58 17.78 0)
 		(effects
@@ -2080,7 +1916,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "9fa5aaed-6ba0-4e98-ac24-b6371fe4bf15")
+		(uuid "7f39bfeb-7cb0-4793-96e4-78baaa0634ea")
 	)
 	(polyline
 		(pts
@@ -2090,7 +1926,7 @@
 			(width 0.254)
 			(type dash)
 		)
-		(uuid "49a36cf6-d36a-469d-8e19-09a50ee2d79e")
+		(uuid "61b18518-f6cd-4d51-8da0-d166415ab799")
 	)
 	(text "5. 3x7 cm PERFBOARD & WIRING SUMMARY"
 		(exclude_from_sim no)
@@ -2102,17 +1938,17 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "0c58dcb6-a0e2-44b3-81b7-6ae9191b7113")
+		(uuid "659dbe42-e0f3-4d0c-ad61-48fc8fa8fa37")
 	)
 	(symbol
-		(lib_id "Connector:Conn_01x05_Pin")
+		(lib_id "Connector:Conn_01x03_Pin")
 		(at 38.1 58.42 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "08b58edc-1e2f-4faa-aba6-0bebb29332d5")
+		(uuid "44e6e611-1bfd-4c23-9533-0dc8b02fc78c")
 		(property "Reference" "J1"
 			(at 38.1 48.26 0)
 			(effects
@@ -2122,14 +1958,14 @@
 			)
 		)
 		(property "Value" "HLK-LD2410C"
-			(at 38.1 71.12 0)
+			(at 38.1 68.58 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical"
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
 			(at 38.1 58.42 0)
 			(effects
 				(font
@@ -2148,19 +1984,13 @@
 			)
 		)
 		(pin "1"
-			(uuid "ed2fd4ad-a138-4659-a445-d6803a9314d1")
+			(uuid "4e608419-9d90-4ffa-9af0-076b04fb2e92")
 		)
 		(pin "2"
-			(uuid "8700c533-e70a-4b16-8d0c-798e5bf03adf")
+			(uuid "67a1412b-c9f5-41ca-bd30-0db88cbd2550")
 		)
 		(pin "3"
-			(uuid "ce786453-b332-437f-8328-3614689d3707")
-		)
-		(pin "4"
-			(uuid "28399512-9cc7-4593-95e2-57f060ca5141")
-		)
-		(pin "5"
-			(uuid "5f01a9dd-9a15-46ba-bac1-ce9b9d71bb3b")
+			(uuid "6e4bb7ef-c4e3-40c6-8860-08aa4ffde8b5")
 		)
 		(instances
 			(project "dona-wiring"
@@ -2173,17 +2003,6 @@
 	)
 	(text "1: VCC (5V)"
 		(exclude_from_sim no)
-		(at 34.29 53.98 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "3a3c4135-7c6b-4250-937b-3ddce0c66001")
-	)
-	(text "2: GND"
-		(exclude_from_sim no)
 		(at 34.29 56.52 0)
 		(effects
 			(font
@@ -2191,9 +2010,9 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "b269d3ea-f8f9-4897-8144-6084626ac7c5")
+		(uuid "7939db72-0287-4287-857c-d8e6055da655")
 	)
-	(text "3: OUT -> D2"
+	(text "2: GND"
 		(exclude_from_sim no)
 		(at 34.29 59.06 0)
 		(effects
@@ -2202,9 +2021,9 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "c4926206-6bff-414f-b48f-8c8fbba24bc0")
+		(uuid "3746a8bb-a5de-414f-be20-29285886f978")
 	)
-	(text "4: RX (NC)"
+	(text "3: OUT -> D2"
 		(exclude_from_sim no)
 		(at 34.29 61.6 0)
 		(effects
@@ -2213,38 +2032,27 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "9c93097b-13f9-4d49-8d90-c02d154a3f37")
-	)
-	(text "5: TX (NC)"
-		(exclude_from_sim no)
-		(at 34.29 64.14 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "b1468a46-1a51-42de-af4e-bc6a42f44ec0")
+		(uuid "43b5c73e-d3c4-4bdb-b85b-c8af959fbed4")
 	)
 	(wire
 		(pts
-			(xy 43.18 53.34) (xy 53.34 53.34)
+			(xy 43.18 55.88) (xy 53.34 55.88)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "4ccb33d0-57a5-4065-a4be-2ef4178ea13a")
+		(uuid "8fcfd02e-32e7-41c6-81fc-ee33e0656710")
 	)
 	(wire
 		(pts
-			(xy 53.34 53.34) (xy 53.34 33.02)
+			(xy 53.34 55.88) (xy 53.34 33.02)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "feb40c88-c85c-4906-9c05-e369c3207e13")
+		(uuid "9cf0017e-7bc3-43e4-94a9-7590a8a8e4de")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -2254,7 +2062,7 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "db9f3b7b-3f96-4578-bf07-e6f1641a3f66")
+		(uuid "04f0d36d-2d63-408b-b518-69db05ea2382")
 		(property "Reference" "#PWR0001"
 			(at 53.34 39.37 0)
 			(effects
@@ -2291,7 +2099,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "4bafe7ae-5627-4fa7-959a-f244a7cf0a66")
+			(uuid "d5535b42-c078-4bac-8dfe-513a372ca101")
 		)
 		(instances
 			(project "dona-wiring"
@@ -2304,23 +2112,23 @@
 	)
 	(wire
 		(pts
-			(xy 43.18 55.88) (xy 63.5 55.88)
+			(xy 43.18 58.42) (xy 63.5 58.42)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "01509867-47de-44f0-a7a9-c1ecb73487aa")
+		(uuid "509fc346-bec7-492b-80ee-3abd2da1708b")
 	)
 	(wire
 		(pts
-			(xy 63.5 55.88) (xy 63.5 48.26)
+			(xy 63.5 58.42) (xy 63.5 48.26)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "89fa88d3-7773-461a-be39-2a615986323a")
+		(uuid "23e4170a-738d-4c64-b6a1-f3d37c14993b")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2330,7 +2138,7 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "02cb5d0e-d811-45d1-8b11-24ffa2c9c9b5")
+		(uuid "cadd3b29-b0de-42ae-9c2a-6871f0c9089e")
 		(property "Reference" "#PWR0002"
 			(at 63.5 54.61 0)
 			(effects
@@ -2367,7 +2175,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "c9e2ef65-d875-47e0-a968-6dbf2f368339")
+			(uuid "9b08d0d6-22d8-422e-bdfb-1dce37e323d1")
 		)
 		(instances
 			(project "dona-wiring"
@@ -2378,15 +2186,7 @@
 			)
 		)
 	)
-	(no_connect
-		(at 43.18 60.96)
-		(uuid "ff5f25df-0d45-4d9a-b295-9259f6d12a08")
-	)
-	(no_connect
-		(at 43.18 63.5)
-		(uuid "5e750093-0913-4944-a068-3d965e2ab644")
-	)
-	(text "Default UART is 256000 baud (unused).\nConfigure range/sensitivity via Bluetooth\nin Hi-Link HLKRadarTool app; OUT -> D2."
+	(text "3-pin header at J6..J8 (TX/RX UART unused & omitted).\nConfigure range/sensitivity via Bluetooth\nin Hi-Link HLKRadarTool app; OUT -> D2."
 		(exclude_from_sim no)
 		(at 15.24 93.98 0)
 		(effects
@@ -2395,7 +2195,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "ec693fd0-aefa-46dd-b0ef-79b317d203ef")
+		(uuid "0f6102bf-7bc4-4c01-9e65-79bac8173087")
 	)
 	(symbol
 		(lib_id "Connector:Conn_01x02_Pin")
@@ -2405,7 +2205,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "2d796195-6f5b-4963-9143-f6fef6d852bc")
+		(uuid "87ae0271-fd7f-4cf5-898b-5c4a435e9eac")
 		(property "Reference" "J3"
 			(at 43.18 149.86 0)
 			(effects
@@ -2441,10 +2241,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "4ab68790-7dfb-42c7-b13d-88bb6b782b3e")
+			(uuid "99cc7fa7-7556-4924-8792-0851f4f014c9")
 		)
 		(pin "2"
-			(uuid "cba69db9-7d22-4b3f-a580-6e204e2ab318")
+			(uuid "3d1c775b-d351-48f8-b66d-57170af300b6")
 		)
 		(instances
 			(project "dona-wiring"
@@ -2464,7 +2264,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "ea4ec6a1-2c2d-48ff-8afb-3cbaca80a9d2")
+		(uuid "dbb91697-8448-48ea-9b22-b9214008cbf4")
 	)
 	(text "2: GND (Common)"
 		(exclude_from_sim no)
@@ -2475,7 +2275,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "329314ff-450f-4a5a-8df1-984efd5dfd60")
+		(uuid "e91b1877-161c-4703-b879-82e8edafb37d")
 	)
 	(wire
 		(pts
@@ -2485,7 +2285,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f3f76148-a525-4e6b-84b7-a08bc7c0665e")
+		(uuid "c50a3f57-01f7-4878-a536-19143678f621")
 	)
 	(wire
 		(pts
@@ -2495,7 +2295,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ff57b53e-2481-410a-9322-2898503dce7a")
+		(uuid "7b8cd276-a348-46a9-9a4d-8068cadfb72c")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2505,7 +2305,7 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "1fc5c75c-6ac2-41e2-8e03-7c6e03396132")
+		(uuid "fccc6396-cfab-46c1-8865-473dd1e48a52")
 		(property "Reference" "#PWR0003"
 			(at 58.42 176.53 0)
 			(effects
@@ -2542,7 +2342,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "11add5f3-eba2-45f2-8d7b-284c8618a36f")
+			(uuid "233d3a93-4bb4-4487-80bc-ddae6c310e1f")
 		)
 		(instances
 			(project "dona-wiring"
@@ -2562,7 +2362,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "0f8f854b-87c8-4c4c-9552-8b39c145686b")
+		(uuid "15a5af02-f221-4b3f-98a0-a70429e03405")
 	)
 	(symbol
 		(lib_id "MCU_Module:Arduino_Nano_v3.x")
@@ -2572,7 +2372,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "3eba5ddf-c737-4520-9e7a-4c550e1bf0d5")
+		(uuid "64172e92-015b-47ec-af65-bda57970bd6b")
 		(property "Reference" "U1"
 			(at 129.54 71.12 0)
 			(effects
@@ -2608,94 +2408,94 @@
 			)
 		)
 		(pin "1"
-			(uuid "5f46d357-d633-4fb6-8f13-8e00ceab0269")
+			(uuid "47278175-08c2-4a89-af34-c03acbf8a0a0")
 		)
 		(pin "2"
-			(uuid "03f0c2d5-e8bb-4aa1-ae00-aad2c32a2b08")
+			(uuid "76375785-7d5e-40a1-96d8-45c364a3a840")
 		)
 		(pin "3"
-			(uuid "4dc51672-89a3-4dc6-8b54-57388697ba57")
+			(uuid "c976bf16-ccaa-4a82-b3a7-0adeac883e3d")
 		)
 		(pin "4"
-			(uuid "63928d3f-1c72-435f-a6eb-8295cb6c6602")
+			(uuid "8b666a50-db05-4e64-ae5b-53e10f6e27cf")
 		)
 		(pin "5"
-			(uuid "96a1fe1a-b5eb-4b9f-86cc-a5fcd0cb812a")
+			(uuid "92d907cd-e5f6-4cbc-8aa2-66efd3e47c80")
 		)
 		(pin "6"
-			(uuid "60d790af-6609-4b58-b5a7-41b6a9722ca0")
+			(uuid "8af03f99-ccb9-48d4-9d98-449e4ac669c3")
 		)
 		(pin "7"
-			(uuid "d2fab5c7-3b30-4118-a52f-3f050face770")
+			(uuid "cd452315-c7f8-4eff-86e5-f278febf7d6f")
 		)
 		(pin "8"
-			(uuid "f2c026b3-c961-4ea0-936e-2d976dde6810")
+			(uuid "b0f0f651-b3b6-4c03-9c56-c579bdbd38ab")
 		)
 		(pin "9"
-			(uuid "146c1b3c-5817-4b6c-82b8-3c7a669560d6")
+			(uuid "2c35eadc-2dfe-42f9-90d8-5ff21c20227d")
 		)
 		(pin "10"
-			(uuid "a3321ccf-12f2-48f8-aff5-f985705c7913")
+			(uuid "1e81f196-bc46-445f-b956-abd8f98ef393")
 		)
 		(pin "11"
-			(uuid "e07b7cb5-4e1e-4e50-9ea4-4d378636abc9")
+			(uuid "3fde7857-6d72-4e0f-a0cb-b8cce6f28360")
 		)
 		(pin "12"
-			(uuid "7a943f2e-3e20-44ba-a0b2-c25477780c8f")
+			(uuid "c71ab853-a7c8-4c0a-8927-c819f94431b7")
 		)
 		(pin "13"
-			(uuid "1bc51de9-6302-40f5-be5b-24c40382499a")
+			(uuid "88c0a00a-5321-4b44-a0a2-e208f32edcb3")
 		)
 		(pin "14"
-			(uuid "860a410d-b8b4-4931-96e2-6530e2883dea")
+			(uuid "55283af8-9816-4e57-9817-be73d50581c5")
 		)
 		(pin "15"
-			(uuid "02e9b069-21b0-4d82-90e2-73ab6519b98e")
+			(uuid "23354cd3-5bfb-494d-b469-a3c5533f6e07")
 		)
 		(pin "16"
-			(uuid "34b4d214-4386-4c49-bbb8-00eb2a8c2dee")
+			(uuid "98c1f62a-860e-4bbd-bd73-31eb851b41ba")
 		)
 		(pin "17"
-			(uuid "a8201451-0181-4c8f-ac3e-a1eb543dbb95")
+			(uuid "f36d3568-6542-42a9-9858-5660a77775b6")
 		)
 		(pin "18"
-			(uuid "ee2e3c90-1e1f-4656-88d1-85071a058ed0")
+			(uuid "b0de3fac-f5ea-492f-912d-8a9b39ac8fdd")
 		)
 		(pin "19"
-			(uuid "1087ba62-8405-4bfb-a064-a02c848aeb2d")
+			(uuid "b46f4514-5822-43a9-83ad-27d93dffc1ad")
 		)
 		(pin "20"
-			(uuid "81754230-dad8-49a2-b2fd-1ea5c5fa1154")
+			(uuid "5cc5ab7e-a2ae-4ad0-b4dd-bc0c4197db4b")
 		)
 		(pin "21"
-			(uuid "080cd327-c00b-4260-ba37-c45d31e43e70")
+			(uuid "d81869f1-df86-4314-8ae7-52b18c419c53")
 		)
 		(pin "22"
-			(uuid "50e3c21f-5224-44b0-9926-1ed8efd2ffec")
+			(uuid "07cde244-66dd-4ecf-adb6-6acf5fa5afd4")
 		)
 		(pin "23"
-			(uuid "6ba9af93-7ee4-4e3d-b2d3-cb48885eff1d")
+			(uuid "817e64ca-7d49-4bc6-8437-49b851c97dc1")
 		)
 		(pin "24"
-			(uuid "9920d12f-2f43-4a4d-8c5f-c168b9b813bb")
+			(uuid "c664ea9c-b204-45ef-acd0-1739a68938ea")
 		)
 		(pin "25"
-			(uuid "6c03e303-3845-451a-a36e-e2a9fd16df91")
+			(uuid "ff84141f-5771-4249-b666-520b92cfb4cb")
 		)
 		(pin "26"
-			(uuid "b5280610-d218-4edd-913e-dc752cbab4b3")
+			(uuid "3b237404-23e7-43c5-88af-7764e3528c0b")
 		)
 		(pin "27"
-			(uuid "f0931a67-e109-4721-8452-a4d1d36c702d")
+			(uuid "d636c4e8-b205-4c2f-a57d-7b0ffb61a1bc")
 		)
 		(pin "28"
-			(uuid "31b8f3a7-0d4c-4782-bf40-de264eae3da6")
+			(uuid "724cd428-a574-49db-bc4d-665c533340f6")
 		)
 		(pin "29"
-			(uuid "24f61d30-42f8-4601-8b68-28b92d8cdbb4")
+			(uuid "6bcaa5dd-7017-4287-807e-59100b61a995")
 		)
 		(pin "30"
-			(uuid "df56107b-3cb1-4d69-8677-c19ec1154f4a")
+			(uuid "c13bc7e4-20f1-4d8f-b63a-673c940c132c")
 		)
 		(instances
 			(project "dona-wiring"
@@ -2714,7 +2514,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8558acae-a707-4607-99a7-a6d5f6303b84")
+		(uuid "bf0f6067-a120-4bf2-a9f2-e084c2528ca1")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -2724,7 +2524,7 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "736c05a8-6ef5-43b8-a93d-14babe2f4d4c")
+		(uuid "01e66cab-50cc-4ede-9471-8c6408429b6a")
 		(property "Reference" "#PWR0004"
 			(at 149.86 62.23 0)
 			(effects
@@ -2761,7 +2561,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "ff2b05b4-4347-4738-8955-86aa60584b73")
+			(uuid "955a1041-a9e8-42a7-8388-72e375859994")
 		)
 		(instances
 			(project "dona-wiring"
@@ -2780,7 +2580,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0518ab9b-0fc0-483d-b71e-b6a6a4ddcaab")
+		(uuid "2f7bcf34-3506-40a7-9f45-e5a7210d0979")
 	)
 	(wire
 		(pts
@@ -2790,7 +2590,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2e70b25c-9c36-4d45-aef8-569f9c0342f3")
+		(uuid "5fded605-ddf4-4286-af7f-c1c2a98f1fcb")
 	)
 	(wire
 		(pts
@@ -2800,7 +2600,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "46587dbf-742a-4167-be3b-a74e1989b420")
+		(uuid "43b5f98d-f585-40d3-851d-2af78055da69")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -2810,7 +2610,7 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "342b8e3d-1df7-47b7-b5fc-9ea116213a24")
+		(uuid "81587555-50df-4663-9eac-e319821cdf9b")
 		(property "Reference" "#PWR0005"
 			(at 137.16 62.23 0)
 			(effects
@@ -2847,7 +2647,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "8c3f3c8e-f61f-4b3d-b3b7-af4058088c1f")
+			(uuid "01880380-dbd2-4472-8665-2fe1d3182e6d")
 		)
 		(instances
 			(project "dona-wiring"
@@ -2866,7 +2666,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d37346c1-c6c2-4998-8524-f9b47f22dde7")
+		(uuid "9e2b2929-42d7-4a7d-b83a-697da8596735")
 	)
 	(wire
 		(pts
@@ -2876,7 +2676,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3e4ce018-2326-46dc-8c93-03390abe1b05")
+		(uuid "f88c090a-9c43-4847-9ff8-4d1b5751dc0e")
 	)
 	(wire
 		(pts
@@ -2886,13 +2686,13 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "349d84df-00c0-4f57-8966-b5e5072263d5")
+		(uuid "10fbd279-58aa-4430-a7b7-115b7dfa1b7c")
 	)
 	(junction
 		(at 144.78 132.08)
 		(diameter 0)
 		(color 0 0 0 0)
-		(uuid "750835ec-49be-4168-a3d5-805378575eac")
+		(uuid "d6b2144e-e397-4714-be34-5944bd86be71")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2902,7 +2702,7 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "82aa6296-9de7-480e-bf77-7a1a0324f063")
+		(uuid "c1a85f4a-35e1-4523-923c-f8391ad57e8f")
 		(property "Reference" "#PWR0006"
 			(at 144.78 138.43 0)
 			(effects
@@ -2939,7 +2739,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "b0664711-1001-49e6-b991-7545ea64c226")
+			(uuid "1376e763-fa94-46f4-a75f-fd3923380c48")
 		)
 		(instances
 			(project "dona-wiring"
@@ -2958,7 +2758,7 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "5ebbf1a9-d44e-4a77-952c-8ecfc38ae537")
+		(uuid "06320201-cb5f-47bb-9813-2685fa258787")
 		(property "Reference" "#FLG0001"
 			(at 134.62 132.08 0)
 			(effects
@@ -2995,7 +2795,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "55029df6-b61e-4bf5-be50-038cdf5499c7")
+			(uuid "517179f1-3928-43ae-a697-47ab32074457")
 		)
 		(instances
 			(project "dona-wiring"
@@ -3014,27 +2814,27 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "921bef5a-4d8f-460f-a9d6-7087c484b899")
+		(uuid "c944286b-c7cc-44ca-97b8-f82df697e718")
 	)
 	(wire
 		(pts
-			(xy 43.18 58.42) (xy 101.6 58.42)
+			(xy 43.18 60.96) (xy 101.6 60.96)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "6ee95d08-fce7-4372-b735-763df087fe5e")
+		(uuid "8efa4a41-2acf-4385-9484-a3aa52bf792f")
 	)
 	(wire
 		(pts
-			(xy 101.6 58.42) (xy 101.6 86.36)
+			(xy 101.6 60.96) (xy 101.6 86.36)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "a8ec87dc-6b13-47c7-805e-7afc4be624be")
+		(uuid "038786fb-7539-4e57-aaf5-cde427f10106")
 	)
 	(wire
 		(pts
@@ -3044,7 +2844,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3cc3508b-5095-48ca-b9be-30b1564391d9")
+		(uuid "ae1cedab-34d7-45e2-9ca3-5f876025110c")
 	)
 	(label "RADAR_OUT"
 		(at 111.76 86.36 0)
@@ -3055,7 +2855,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "6bdc6c81-a5c5-4de4-aedb-9854a8d61a04")
+		(uuid "8ce3e57d-89ca-4ead-a455-80fdbf517118")
 	)
 	(wire
 		(pts
@@ -3065,7 +2865,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "37b8c0ba-4756-45cc-be00-249f551882f9")
+		(uuid "05ffe032-ae47-4632-b228-ed5212db0f3a")
 	)
 	(wire
 		(pts
@@ -3075,7 +2875,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5339cc54-7fc2-4b2e-8e3b-acb4190b47ac")
+		(uuid "31fadec7-cc1e-485e-90f6-2b4258c35570")
 	)
 	(wire
 		(pts
@@ -3085,7 +2885,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b384ff2c-1de8-4aad-a28a-efdb088324e5")
+		(uuid "5f67cdd6-0569-409b-bf9d-4cb58f629441")
 	)
 	(label "LED_DIN"
 		(at 111.76 96.52 0)
@@ -3096,34 +2896,34 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "be40831f-ee90-4a22-85a3-759e77eb5aac")
+		(uuid "98db1271-3c74-4e0f-8984-28e242e5c329")
 	)
 	(symbol
-		(lib_id "Connector:Conn_01x06_Pin")
+		(lib_id "Connector:Conn_01x04_Pin")
 		(at 236.22 53.34 180)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "1dd90bc4-179a-4bc1-bece-0ae019c51db2")
+		(uuid "938696df-6453-4f29-94a4-cae7faf8fc18")
 		(property "Reference" "J2"
-			(at 236.22 40.64 0)
+			(at 236.22 43.18 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "BME680_6PIN"
-			(at 236.22 64.77 0)
+		(property "Value" "BME680_4PIN"
+			(at 236.22 62.23 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical"
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
 			(at 236.22 53.34 0)
 			(effects
 				(font
@@ -3142,22 +2942,16 @@
 			)
 		)
 		(pin "1"
-			(uuid "959b0a31-bbe1-4b99-81e8-1fe92e2f9933")
+			(uuid "42e67eee-bb6f-420a-ae78-b6371e83fdae")
 		)
 		(pin "2"
-			(uuid "69f06160-927d-4c3e-9073-ecd24685bd79")
+			(uuid "b10c5097-f85a-4008-96be-c2c77c7859d4")
 		)
 		(pin "3"
-			(uuid "08e4f84d-c881-40d5-8a3e-4fc151ce3048")
+			(uuid "ff059cfc-71c9-4813-bca8-b510feb6165f")
 		)
 		(pin "4"
-			(uuid "1244a231-0334-4e9f-a21b-2d7ed06711ca")
-		)
-		(pin "5"
-			(uuid "e7189062-e805-4f9b-89a7-aa5c04822242")
-		)
-		(pin "6"
-			(uuid "430d7527-a60e-4035-b521-ae940983da51")
+			(uuid "613e53b5-e0e8-4589-93ba-9f560001b728")
 		)
 		(instances
 			(project "dona-wiring"
@@ -3168,18 +2962,7 @@
 			)
 		)
 	)
-	(text "6: CS (+3V3 = I2C)"
-		(exclude_from_sim no)
-		(at 240.03 46.36 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "490f23f9-1124-4478-85dc-ea7abdd42d53")
-	)
-	(text "5: SDO (GND = 0x76)"
+	(text "4: SDA -> A4"
 		(exclude_from_sim no)
 		(at 240.03 48.9 0)
 		(effects
@@ -3188,9 +2971,9 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "d738ac88-b41d-4faa-b279-223ea2da5e9e")
+		(uuid "1ae17454-3ef8-4a12-8955-cf2c5fa2e7ce")
 	)
-	(text "4: SDA -> A4"
+	(text "3: SCL -> A5"
 		(exclude_from_sim no)
 		(at 240.03 51.44 0)
 		(effects
@@ -3199,9 +2982,9 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "4acf12ea-deaa-4c4d-8889-813483a7a1e8")
+		(uuid "0e8d455d-d842-43c6-b412-da8b381e88e9")
 	)
-	(text "3: SCL -> A5"
+	(text "2: GND"
 		(exclude_from_sim no)
 		(at 240.03 53.98 0)
 		(effects
@@ -3210,9 +2993,9 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "f1d0a927-9ebe-479b-849e-5b8191bc9d49")
+		(uuid "506b0df8-e463-4d54-a911-e21c10102972")
 	)
-	(text "2: GND"
+	(text "1: VCC (3.3V)"
 		(exclude_from_sim no)
 		(at 240.03 56.52 0)
 		(effects
@@ -3221,18 +3004,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "c3d64401-7a4c-4a6e-beda-56bfe13594a8")
-	)
-	(text "1: VCC (3.3V)"
-		(exclude_from_sim no)
-		(at 240.03 59.06 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "ecb73b12-8074-4360-9a92-34c6757b5e07")
+		(uuid "7de41a4e-ba71-495e-9423-1cd5be7d58f8")
 	)
 	(wire
 		(pts
@@ -3242,27 +3014,27 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6b089e05-646d-4853-9ed3-f2882df03689")
+		(uuid "c09f4ba8-1c3b-45cf-866d-b3cbb88a9816")
 	)
 	(wire
 		(pts
-			(xy 185.42 106.68) (xy 185.42 50.8)
+			(xy 185.42 106.68) (xy 185.42 48.26)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "94d7156e-ea89-4563-8e6d-48a592b750af")
+		(uuid "80127952-f785-42ac-8fe4-f9fc14e3cc2d")
 	)
 	(wire
 		(pts
-			(xy 185.42 50.8) (xy 231.14 50.8)
+			(xy 185.42 48.26) (xy 231.14 48.26)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "caadcafb-7659-49cc-8993-fd09c7046b16")
+		(uuid "93470df6-7e2c-4af1-bcb5-7e5cfadbd1a1")
 	)
 	(label "I2C_SDA"
 		(at 167.64 106.68 0)
@@ -3273,7 +3045,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "e78cfec5-72ab-443c-959e-a5c3f8419e42")
+		(uuid "6807d09e-70e3-4a0c-8803-a2bb84a20963")
 	)
 	(wire
 		(pts
@@ -3283,27 +3055,27 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b61ec900-bd3d-41a8-839b-a2fc642ec276")
+		(uuid "6d37818e-f8e4-4e3b-9905-eb5ba8896e8f")
 	)
 	(wire
 		(pts
-			(xy 189.23 109.22) (xy 189.23 53.34)
+			(xy 189.23 109.22) (xy 189.23 50.8)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "67bc4b3f-ac3d-4335-9909-1adc6f7311b9")
+		(uuid "ba14c02d-380b-4fb7-86af-58a5b4dc8bc9")
 	)
 	(wire
 		(pts
-			(xy 189.23 53.34) (xy 231.14 53.34)
+			(xy 189.23 50.8) (xy 231.14 50.8)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "98dd198f-028d-413b-a996-e5ab753dfbc8")
+		(uuid "3d52a608-1bcc-4aa3-bcd7-d7c47c1e64bf")
 	)
 	(label "I2C_SCL"
 		(at 167.64 109.22 0)
@@ -3314,179 +3086,27 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "45760a28-2959-4973-b4a8-36ed967c3382")
+		(uuid "874e2cbe-ee2c-4ddf-b3d8-4afe416403c5")
 	)
 	(wire
 		(pts
-			(xy 231.14 45.72) (xy 215.9 45.72)
+			(xy 231.14 53.34) (xy 205.74 53.34)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "cae2a430-a2ca-42c3-8e05-51646c329768")
+		(uuid "615e5f08-a0db-496f-9b92-4c4c41448407")
 	)
 	(wire
 		(pts
-			(xy 215.9 45.72) (xy 215.9 35.56)
+			(xy 205.74 53.34) (xy 205.74 76.2)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "ae319638-b359-4221-bca2-3303ad45b8ab")
-	)
-	(symbol
-		(lib_id "power:+3V3")
-		(at 215.9 35.56 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(dnp no)
-		(uuid "85abac74-9ac8-4052-a0d8-47d12af1e6ad")
-		(property "Reference" "#PWR0007"
-			(at 215.9 41.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			(hide yes)
-			)
-		)
-		(property "Value" "+3V3"
-			(at 215.9 32.004 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 215.9 35.56 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" "~"
-			(at 215.9 35.56 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "55a596c6-f10c-46cf-95bd-5de87388797c")
-		)
-		(instances
-			(project "dona-wiring"
-				(path "/d0a1b2c3-4455-6677-8899-000000000001"
-					(reference "#PWR0007")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(wire
-		(pts
-			(xy 231.14 48.26) (xy 205.74 48.26)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3f287f7b-e3c1-4e5a-8a81-7cee28c1c07f")
-	)
-	(wire
-		(pts
-			(xy 205.74 48.26) (xy 205.74 38.1)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "7c8c2b0c-126d-454f-870a-a85ecf8eb1ea")
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 205.74 38.1 180)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(dnp no)
-		(uuid "5e314d41-ae6c-48b3-ac69-e29d0fdcddfa")
-		(property "Reference" "#PWR0008"
-			(at 205.74 44.45 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			(hide yes)
-			)
-		)
-		(property "Value" "GND"
-			(at 205.74 41.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 205.74 38.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" "~"
-			(at 205.74 38.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "1ac53dcb-2559-4f6f-8974-4407faecf161")
-		)
-		(instances
-			(project "dona-wiring"
-				(path "/d0a1b2c3-4455-6677-8899-000000000001"
-					(reference "#PWR0008")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(wire
-		(pts
-			(xy 231.14 55.88) (xy 205.74 55.88)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "c0edb249-3732-476b-a0d3-18fcc8f0017a")
-	)
-	(wire
-		(pts
-			(xy 205.74 55.88) (xy 205.74 76.2)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "2d00cc03-2c31-4ba7-b783-2f03ca5c5089")
+		(uuid "d58aebde-102d-4b10-ba2f-fe0cf632b3d9")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3496,8 +3116,8 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "e19b4411-8226-475d-b644-f12412f58cbd")
-		(property "Reference" "#PWR0009"
+		(uuid "9a3d2aeb-68ae-4dde-a405-a91581fc4a87")
+		(property "Reference" "#PWR0007"
 			(at 205.74 82.55 0)
 			(effects
 				(font
@@ -3533,12 +3153,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "34f8456e-58f4-4f2b-86b0-122b5e6b5639")
+			(uuid "cf7e52df-41b8-4220-99a7-25e242655afe")
 		)
 		(instances
 			(project "dona-wiring"
 				(path "/d0a1b2c3-4455-6677-8899-000000000001"
-					(reference "#PWR0009")
+					(reference "#PWR0007")
 					(unit 1)
 				)
 			)
@@ -3546,23 +3166,23 @@
 	)
 	(wire
 		(pts
-			(xy 231.14 58.42) (xy 220.98 58.42)
+			(xy 231.14 55.88) (xy 220.98 55.88)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "d830603f-e807-4e38-93d3-a71995feedbb")
+		(uuid "d6da5168-7d4a-49d1-ba2f-c4614facce3e")
 	)
 	(wire
 		(pts
-			(xy 220.98 58.42) (xy 220.98 73.66)
+			(xy 220.98 55.88) (xy 220.98 73.66)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "053c8f99-5c6b-467e-93ad-f3ece0c06dd5")
+		(uuid "f294d780-9e93-4be7-b4fe-3b958a52b18d")
 	)
 	(wire
 		(pts
@@ -3572,7 +3192,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1614b3d2-3eaf-4226-9120-27647fe7fbb8")
+		(uuid "d5c49576-7a20-475e-aff1-c46d68fead6e")
 	)
 	(wire
 		(pts
@@ -3582,7 +3202,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7744df9d-d0bb-429b-8be2-82aa950de8e2")
+		(uuid "299c8c5e-629f-4534-b5a3-b688d3fe2c42")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -3592,8 +3212,8 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "d0bdc0c2-8da6-4168-b4de-dba592aa7910")
-		(property "Reference" "#PWR0010"
+		(uuid "e2a0cd82-ee5e-47bb-a3c4-fc7124e6c7ae")
+		(property "Reference" "#PWR0008"
 			(at 215.9 74.93 0)
 			(effects
 				(font
@@ -3629,18 +3249,18 @@
 			)
 		)
 		(pin "1"
-			(uuid "69334277-1f2e-4a94-afaa-ded350caa1ba")
+			(uuid "503ce821-1943-4833-b6c6-739889695f32")
 		)
 		(instances
 			(project "dona-wiring"
 				(path "/d0a1b2c3-4455-6677-8899-000000000001"
-					(reference "#PWR0010")
+					(reference "#PWR0008")
 					(unit 1)
 				)
 			)
 		)
 	)
-	(text "Flat 6-pin female header at Col 23 (C23..H23), extending right.\nSDO->GND sets 0x76; CS->3V3 enables I2C (~6.8 cm from Radar)."
+	(text "Flat 4-pin female header at Col 23 (C23..F23), extending right.\nOnboard pull-ups keep SDO/CS unused in I2C mode (~6.8 cm from Radar)."
 		(exclude_from_sim no)
 		(at 195.58 101.6 0)
 		(effects
@@ -3649,95 +3269,95 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "d15b4e36-53f2-449a-977e-bfe3f732e746")
+		(uuid "2022894c-c260-4aa2-b94c-3d876c429c52")
 	)
 	(no_connect
 		(at 132.08 83.82)
-		(uuid "07628fa8-369b-41f0-b556-c6988e4fef61")
+		(uuid "2338fbc1-1dab-47df-a44e-f8b27fba2586")
 	)
 	(no_connect
 		(at 132.08 81.28)
-		(uuid "9f13811c-f893-4cb4-8416-d46a1cbb95a4")
+		(uuid "6da5bd6e-1a6d-44e9-b326-50bd741e19bd")
 	)
 	(no_connect
 		(at 157.48 83.82)
-		(uuid "ca181eb8-59aa-4106-ba0f-40196a98acf7")
+		(uuid "d992e35d-ca50-47dc-94ef-aeb024fe49f5")
 	)
 	(no_connect
 		(at 132.08 88.9)
-		(uuid "b9b7a34c-27b5-41ad-886a-7b4190a52c0a")
+		(uuid "007e7fff-9dd8-4c60-99cc-e23d85a1b579")
 	)
 	(no_connect
 		(at 132.08 91.44)
-		(uuid "85bc0e46-3ec7-45ca-ba12-a5d514e97eab")
+		(uuid "74c6847d-6e43-45f8-bbcc-d4b8fc32999e")
 	)
 	(no_connect
 		(at 132.08 93.98)
-		(uuid "eb724c12-bd20-4705-a1e9-b228223c936c")
+		(uuid "e18b8005-8b32-488c-957f-43f79017e5be")
 	)
 	(no_connect
 		(at 132.08 99.06)
-		(uuid "b12b9f05-d2ad-42e2-98c7-6eb1ce84bdcd")
+		(uuid "12f40848-bbfa-426f-90e5-c7a2ba575cac")
 	)
 	(no_connect
 		(at 132.08 101.6)
-		(uuid "5dd6a116-9dcb-4eb3-9e1d-60db43bcb4d8")
+		(uuid "5cd15acd-a879-4a19-b512-7eca9d1e46c2")
 	)
 	(no_connect
 		(at 132.08 104.14)
-		(uuid "c9e03032-a170-4b80-812f-88e598e96920")
+		(uuid "302457a4-2041-44b9-988f-fa34e6fd8507")
 	)
 	(no_connect
 		(at 132.08 106.68)
-		(uuid "44441df0-883d-4453-8ce4-7e33c3e58504")
+		(uuid "944f3f15-daec-4f43-9d9e-0515536f289f")
 	)
 	(no_connect
 		(at 132.08 109.22)
-		(uuid "5a8faeed-885c-41d4-81b8-900ff1acaef9")
+		(uuid "1d49c66b-ff40-492e-979d-181188d2a130")
 	)
 	(no_connect
 		(at 132.08 111.76)
-		(uuid "f5492891-48b8-4651-ab1b-7887c3f3d688")
+		(uuid "5a553087-af43-492a-bd69-3693ffd51730")
 	)
 	(no_connect
 		(at 132.08 114.3)
-		(uuid "32432203-143b-4e5d-b25c-0458e4d83602")
+		(uuid "1006bc39-4a06-4924-9519-1bfc0b8abccc")
 	)
 	(no_connect
 		(at 157.48 91.44)
-		(uuid "4a491787-cf84-4298-8f8b-3790b0066f1c")
+		(uuid "241925b9-03f4-48ff-925b-8b53c35324d1")
 	)
 	(no_connect
 		(at 157.48 96.52)
-		(uuid "67de945a-5d57-4d18-bcda-61cbdf04a2de")
+		(uuid "35e3babc-da44-43cb-bdcc-1044c25b87bd")
 	)
 	(no_connect
 		(at 157.48 99.06)
-		(uuid "ef9305dc-55d1-459d-817e-20f2fec1d269")
+		(uuid "b161e890-8707-4e0c-ab3d-7b4918f4944a")
 	)
 	(no_connect
 		(at 157.48 101.6)
-		(uuid "4da00bab-9043-45e5-99c3-ef015f136e51")
+		(uuid "f16df570-8efc-4bb9-a520-de1325ee76b5")
 	)
 	(no_connect
 		(at 157.48 104.14)
-		(uuid "21ff5a18-bc68-42c0-8426-3c4a870ef0dc")
+		(uuid "a3def612-125f-419c-a9f7-b88877c9a940")
 	)
 	(no_connect
 		(at 157.48 111.76)
-		(uuid "55bc9d7e-4ea2-439a-b0bb-c392d7117631")
+		(uuid "1c1cd10b-c198-4eb2-ace4-96bd24276bae")
 	)
 	(no_connect
 		(at 157.48 114.3)
-		(uuid "06794642-5e7f-4aa6-b6db-ca5fbfb27b28")
+		(uuid "b134ebe2-0f7a-4be8-9618-50fd1ab1a2a3")
 	)
 	(no_connect
 		(at 157.48 81.28)
-		(uuid "a6c4ed43-2d32-47a3-9161-61c00810c5a4")
+		(uuid "29b80d0a-528d-411f-af05-229ae5d53366")
 	)
 	(no_connect
 		(at 142.24 71.12)
-		(uuid "a19f63ea-c8b2-4c36-abd5-42827407793e")
+		(uuid "450993d6-1ca5-47ea-a1d3-e4703529231b")
 	)
 	(text "D0/RX & D1/TX kept free for USB Serial (115200 baud).\nPower supplied via Arduino Nano USB cable."
 		(exclude_from_sim no)
@@ -3748,9 +3368,9 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "c92f2a76-b434-45ac-a248-2a0b1bb0708a")
+		(uuid "7b04db24-1778-4186-a3c2-c5f93ad79e29")
 	)
-	(text "3x7 cm PERFBOARD (OPTION 1 ALL-FLAT, BARE TINNED WIRE):\n  • BME680:   C23..H23 (flat right) | VCC,CS->3V3 | SCL/SDA->A5/A4\n  • LD2410C:  J4..J8 (flat bottom)  | 5V, GND, OUT->D2, RX/TX NC\n  • LED Out:  B20..C20 (DIN->D6, Common GND -> External 5V PSU)\n  • Zero wire crossings; 1 pass-thru hole (F20 for I2C_SDA)\n  • PCB File: hardware/dona-wiring.kicad_pcb"
+	(text "3x7 cm PERFBOARD (OPTION 1 ALL-FLAT, INSULATED SOLID WIRE):\n  • BME680:   C23..F23 (4-pin flat) | VCC->3V3, GND, SCL->A5, SDA->A4\n  • LD2410C:  J6..J8 (3-pin flat)   | 5V, GND, OUT->D2 (TX/RX omitted)\n  • LED Out:  B20..C20 (DIN->D6, Common GND -> External 5V PSU)\n  • 0 vias, 0 crossings, 0 split signals (direct single-layer wires)\n  • PCB File: hardware/dona-wiring.kicad_pcb"
 		(exclude_from_sim no)
 		(at 196.85 147.32 0)
 		(effects
@@ -3759,7 +3379,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "1bf2142d-570f-4ac1-92cf-a097d656ae37")
+		(uuid "7332c2a9-cdf8-48b8-ae78-1a639b711239")
 	)
 	(sheet_instances
 		(path "/"
