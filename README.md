@@ -4,14 +4,58 @@
 
 ---
 
+## Prerequisites (Install Before Running Setup)
+
+Before double-clicking `Setup-Dona.bat` or `Setup-Dona.command`, make sure the following tools are installed on your computer. The setup scripts create the Python `.venv` and install Python packages, **not** system-level apps like Python, Git, or Ollama.
+
+### Windows 10 / 11
+- **Python 3.12** *(required)* — Install from https://www.python.org/downloads/ (check **"Add python.exe to PATH"**) or via `winget`:
+  ```powershell
+  winget install Python.Python.3.12
+  ```
+  > **Note:** Windows includes a dummy Microsoft Store `python.exe` alias that fails or opens the Store instead of running Python. Make sure real Python 3.12 is installed (and disable `python.exe` / `python3.exe` under *Settings → Apps → Advanced app settings → App execution aliases* if `Setup-Dona.bat` picks up the Store stub).
+- **Git** *(required for `git clone` / updates; skip only if downloading the ZIP)* — Install from https://git-scm.com/downloads or:
+  ```powershell
+  winget install Git.Git
+  ```
+- **Ollama** *(required for local LLM inference on Windows)* — Install from https://ollama.com or:
+  ```powershell
+  winget install Ollama.Ollama
+  ```
+  `Setup-Dona.bat` does **not** install Ollama itself — it only pulls `qwen3:8b` (~5.2 GB) if `ollama` is already installed and running. *(Alternative: LM Studio or any OpenAI-compatible server configured via `OPENAI_BASE_URL` in `.env`.)*
+  - **6 GB+ VRAM GPU (e.g. RTX 3060):** Default `qwen3:8b` (`ollama pull qwen3:8b`).
+  - **4 GB VRAM GPU (e.g. RTX 2050):** Run **`Setup-RTX2050-ReachyApp.bat`** / **`Start-Dona-RTX2050.bat`** to use the lighter `qwen2.5:1.5b` model (~1.1 GB VRAM) and CPU `int8` Whisper.
+- **NVIDIA GPU Driver** *(recommended)* — Needed for GPU-accelerated Ollama and CUDA `faster-whisper` STT (CPU fallback still works without an NVIDIA GPU).
+- **Reachy Mini Control** *(optional — only for physical Reachy Mini or Control App integration)* — Open **Reachy Mini Control** at least once (Sim or Physical mode) so it initializes `apps_venv`, then run **`Register-Reachy-App.bat`** (or `Setup-Dona.bat`).
+- **Arduino IDE + CH340 / FTDI USB Serial Driver** *(optional — only when connecting/flashing a physical Arduino Nano; not needed for `--mock-sensors`)*.
+- **Kokoro ONNX voice weights** *(optional on Windows)* — Place `kokoro-v1.0.onnx` and `voices-v1.0.bin` in the repo root (or `models/`) to use Kokoro ONNX; otherwise Dona automatically falls back to `WoofTTS` (pre-downloaded by `Setup-Dona.bat`, ~41 MB) or Windows SAPI.
+- **Quick install all required Windows tools in PowerShell:**
+  ```powershell
+  winget install Python.Python.3.12
+  winget install Git.Git
+  winget install Ollama.Ollama
+  ```
+  *(Open a **new** terminal after installing so `PATH` refreshes, ensure Ollama is running, then run `Setup-Dona.bat`. Expect ~7–8 GB total disk usage including Ollama, `qwen3:8b`, and `.venv`.)*
+
+### macOS (Apple Silicon)
+- **Python 3.12** or **`uv`** *(required)* — `brew install python@3.12` or `brew install uv`
+- **Homebrew + `espeak-ng`** *(recommended for Kokoro TTS)* — `Setup-Dona.command` automatically runs `brew install espeak-ng` if Homebrew is installed.
+- **Git / Xcode Command Line Tools** — `xcode-select --install`
+- **Reachy Mini Control.app** *(optional)* — Launch once before running `Setup-Dona.command` so Dona registers automatically.
+- **Arduino IDE + USB Serial driver** *(optional — only for physical Arduino Nano)*.
+- *(Ollama is **not** required on Apple Silicon macOS — Dona runs local LLMs natively via MLX.)*
+
+---
+
 ## One-Click Install & Launch
 
 - **macOS (Apple Silicon):**
   1. Double-click **`Setup-Dona.command`** *(creates a Python 3.12 `.venv`, installs dependencies, and creates `.env`)*.
   2. Double-click **`Start-Dona.command`** *(opens the Admin Panel at `http://127.0.0.1:8765` and prompts for launch mode `[1-6]`: Voice + Arduino, Voice + Mock, Admin Only, Physical Reachy + Arduino, Reachy 3D Sim + Mock, or Reachy 3D Sim + Live Arduino)*.
 - **Windows PC (Windows 10/11 + CUDA GPU):**
-  1. Double-click **`Setup-Dona.bat`** *(installs dependencies into `.venv`, creates `.env`, pre-fetches `WoofTTS`, and pulls `qwen3:8b` if Ollama is available)*.
-  2. Double-click **`Start-Dona.bat`** *(opens the Admin Panel at `http://127.0.0.1:8765` and prompts for launch mode `[1-5]`: Voice + Arduino, Voice + Mock, Admin Only, Physical Reachy + Arduino, or Reachy 3D Sim + Live Arduino)*.
+  1. Make sure **Python 3.12**, **Git**, and **Ollama** are installed (see [Prerequisites](#prerequisites-install-before-running-setup) above).
+  2. Double-click **`Setup-Dona.bat`** *(installs dependencies into `.venv`, creates `.env`, pre-fetches `WoofTTS`, and pulls `qwen3:8b` if Ollama is available)*.
+  3. Double-click **`Start-Dona.bat`** *(opens the Admin Panel at `http://127.0.0.1:8765` and prompts for launch mode `[1-6]`: Voice + Arduino, Voice + Mock, Admin Only, Reachy Mini Control + Live Arduino, Reachy 3D Sim + Live Arduino, or Reachy 3D Sim + Mock)*. *(For 4 GB VRAM GPUs like RTX 2050, use **`Start-Dona-RTX2050.bat`** / **`Setup-RTX2050-ReachyApp.bat`**.)*
 
 ---
 
@@ -88,16 +132,18 @@ source .venv/bin/activate
 ## 4. Setup & Running on Windows (CUDA PC)
 
 Dona runs natively on **Windows 10/11**:
-1. Install **Python 3.12** and **Ollama** (https://ollama.com), then pull a local model:
+1. Install **Python 3.12**, **Git**, and **Ollama** (see [Prerequisites](#prerequisites-install-before-running-setup)), then pull a local model:
    ```powershell
    ollama pull qwen3:8b
    ```
-2. Create a virtual environment and install Windows dependencies:
+   *(On 4 GB VRAM GPUs like RTX 2050, use `ollama pull qwen2.5:1.5b` or run `Setup-RTX2050-ReachyApp.bat`.)*
+2. Create a virtual environment and install Windows dependencies (or simply double-click `Setup-Dona.bat`):
    ```powershell
    cd C:\path\to\dona-assistant
-   python -m venv .venv
+   py -3.12 -m venv .venv
    .\.venv\Scripts\activate
    pip install -r requirements-windows.txt
+   pip install --no-deps -e .
    copy .env.example .env
    ```
 3. `LLM_BACKEND=auto`, `STT_BACKEND=auto`, `WEATHER_CITY=auto`, and `SERIAL_PORT=auto` automatically select your **Arduino COM port**, **Ollama (`http://127.0.0.1:11434/v1`)**, and **Faster-Whisper CUDA**.
