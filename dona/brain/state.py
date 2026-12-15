@@ -34,11 +34,14 @@ class ScheduleItem:
 class ProactiveEvent:
     """Actionable proactive alert produced by DonaStateMachine.evaluate()."""
 
-    kind: str  # smoke | air_quality | punctuality | temperature | humidity | hydration | empty_room
+    kind: str  # smoke | air_quality | punctuality | temperature | humidity | hydration | empty_room | sees_you
     priority: int
     target_mood: str
     escalation_level: int
     prompt_hint: str
+    minutes_left: Optional[float] = None
+    expression_category: Optional[str] = None
+    expression_event_type: Optional[str] = None
 
 
 @dataclass
@@ -47,10 +50,16 @@ class DonaStateMachine:
 
     config: DonaConfig
     current_mood: str = "calm"
+    patience: int = 100
     last_hydrated_monotonic: float = field(default_factory=time.monotonic)
     last_present_monotonic: float = field(default_factory=time.monotonic)
+    last_away_monotonic: Optional[float] = None
     was_present: bool = True
+    _presence_initialized: bool = False
     empty_room_called_out: bool = False
+    _last_temp_sample: Optional[float] = None
+    _last_humidity_sample: Optional[float] = None
+    _last_sudden_change_mono: Optional[float] = None
     schedule: list[ScheduleItem] = field(default_factory=list)
     escalation_levels: dict[str, int] = field(default_factory=dict)
     last_triggered: dict[str, float] = field(default_factory=dict)
@@ -68,8 +77,14 @@ class DonaStateMachine:
             "humidity": 1800.0,
             "hydration": 900.0,
             "empty_room": 900.0,
+            "sees_you": 120.0,
         }
     )
+
+    def adjust_patience(self, delta: int) -> int:
+        """Adjust Dona's 0-100 patience level cleanly within bounds."""
+        self.patience = max(0, min(100, int(self.patience) + int(delta)))
+        return self.patience
 
     def apply_demo_fast_cooldowns(self) -> None:
         """Shorten proactive cooldowns for live demos."""
@@ -82,6 +97,7 @@ class DonaStateMachine:
                 "humidity": 45.0,
                 "hydration": 45.0,
                 "empty_room": 20.0,
+                "sees_you": 25.0,
             }
         )
 
@@ -151,6 +167,33 @@ class DonaStateMachine:
         self.condition_since.clear()
         self.escalation_levels.clear()
         self.current_mood = "calm"
+        self.patience = 100
+
+    def detect_sudden_sensor_change(
+        self,
+        reading: Optional[SensorReading],
+        now_mono: Optional[float] = None,
+    ) -> Optional[str]:
+        """Detect sudden ambient spikes/drops for immediate surprised body expressions."""
+        if reading is None:
+            return None
+        now_m = time.monotonic() if now_mono is None else now_mono
+        prev_t = self._last_temp_sample
+        prev_h = self._last_humidity_sample
+        self._last_temp_sample = float(reading.temperature_c)
+        self._last_humidity_sample = float(reading.humidity_pct)
+
+        if prev_t is None or prev_h is None:
+            return None
+        if self._last_sudden_change_mono is not None and (now_m - self._last_sudden_change_mono) < 30.0:
+            return None
+
+        temp_delta = abs(float(reading.temperature_c) - prev_t)
+        hum_delta = abs(float(reading.humidity_pct) - prev_h)
+        if temp_delta >= 3.0 or hum_delta >= 15.0:
+            self._last_sudden_change_mono = now_m
+            return "surprised"
+        return None
 
     def get_debug_timers(self, now_mono: Optional[float] = None) -> dict[str, Any]:
         """Expose live cooldowns and sustained-condition timers for the Admin X-Ray."""
@@ -198,18 +241,31 @@ class DonaStateMachine:
         now_dt = now_wall or datetime.now()
 
         present = reading.present if reading is not None else True
+        returned_after_away = False
+        if reading is not None:
+            if not self._presence_initialized:
+                self._presence_initialized = True
+            elif present and not self.was_present:
+                away_dur = (now_m - self.last_away_monotonic) if self.last_away_monotonic is not None else 0.0
+                if away_dur >= 10.0:
+                    returned_after_away = True
+
         if present:
             if not self.was_present:
                 self.empty_room_called_out = False
             self.last_present_monotonic = now_m
             self.was_present = True
+            self.last_away_monotonic = None
         else:
+            if self.was_present or self.last_away_monotonic is None:
+                self.last_away_monotonic = now_m
             self.was_present = False
 
         # 1. Smoke / VOC sudden drop (highest priority, fires even if momentarily away)
         if iaq is not None and iaq.is_calibrated and iaq.smoke_alert:
             if self._can_trigger("smoke", now_m):
                 lvl, mood = self._record_trigger("smoke", now_m, base_mood_idx=2)
+                self.adjust_patience(-20)
                 return ProactiveEvent(
                     kind="smoke",
                     priority=100,
@@ -220,6 +276,8 @@ class DonaStateMachine:
                         "React like an overprotective mom catching someone smoking or leaving something burning. "
                         "Demand they open a window immediately."
                     ),
+                    expression_category="sudden_change",
+                    expression_event_type="fear",
                 )
 
         # 2. Empty-room call-out when user leaves for >= empty_room_callout_sec
@@ -229,6 +287,7 @@ class DonaStateMachine:
                 if self._can_trigger("empty_room", now_m):
                     self.empty_room_called_out = True
                     lvl, mood = self._record_trigger("empty_room", now_m, base_mood_idx=1)
+                    self.adjust_patience(-10)
                     return ProactiveEvent(
                         kind="empty_room",
                         priority=40,
@@ -238,6 +297,7 @@ class DonaStateMachine:
                             "The mmWave radar shows the room has been empty. Call out loudly to ask "
                             "where they went, whether they locked the door, or if they took a jacket."
                         ),
+                        expression_category="sad_ignored",
                     )
             return None
 
@@ -265,6 +325,7 @@ class DonaStateMachine:
         if iaq_sustained and iaq is not None:
             if self._can_trigger("air_quality", now_m):
                 lvl, mood = self._record_trigger("air_quality", now_m, base_mood_idx=1)
+                self.adjust_patience(-8)
                 return ProactiveEvent(
                     kind="air_quality",
                     priority=90,
@@ -274,16 +335,18 @@ class DonaStateMachine:
                         f"Room air quality has stayed low at {iaq.iaq_score:.0f}/100 ({iaq.label}). "
                         f"Gently suggest opening a window for fresh air (you cannot open it yourself)."
                     ),
+                    expression_category="suspicious",
                 )
 
-        # 4. Punctuality check (due within 10 min or overdue while still in the room)
+        # 4. Punctuality check (due within 15 min or overdue while still in the room)
         for item in self.schedule:
             if item.acknowledged:
                 continue
             mins_left = (item.due_at - now_dt).total_seconds() / 60.0
-            if mins_left <= 10.0 and self._can_trigger("punctuality", now_m):
+            if mins_left <= 15.0 and self._can_trigger("punctuality", now_m):
                 base_idx = 3 if mins_left <= 0 else 2
                 lvl, mood = self._record_trigger("punctuality", now_m, base_mood_idx=base_idx)
+                self.adjust_patience(-12 if mins_left <= 0 else -5)
                 status = f"OVERDUE by {abs(mins_left):.0f} minutes" if mins_left <= 0 else f"in {mins_left:.0f} minutes"
                 weather_tip = (
                     f" Also mention outdoor weather ({weather.condition}, {weather.temperature_c:.0f} C)."
@@ -299,12 +362,15 @@ class DonaStateMachine:
                         f"Punctuality reminder: '{item.title}' is {status}. "
                         f"Warn them briefly to head out.{weather_tip}"
                     ),
+                    minutes_left=mins_left,
+                    expression_category="being_late",
                 )
 
         # 5. Sustained temperature discomfort (extreme threshold)
         if temp_sustained and reading is not None:
             if self._can_trigger("temperature", now_m):
                 lvl, mood = self._record_trigger("temperature", now_m, base_mood_idx=1)
+                self.adjust_patience(-6)
                 if reading.temperature_c < self.config.temp_low_c:
                     hint = (
                         f"The room has been cold ({reading.temperature_c:.1f} C) for a while. "
@@ -321,12 +387,15 @@ class DonaStateMachine:
                     target_mood=mood,
                     escalation_level=lvl,
                     prompt_hint=hint,
+                    expression_category="sudden_change",
+                    expression_event_type="surprised",
                 )
 
         # 6. Sustained humidity discomfort
         if hum_sustained and reading is not None:
             if self._can_trigger("humidity", now_m):
                 lvl, mood = self._record_trigger("humidity", now_m, base_mood_idx=1)
+                self.adjust_patience(-5)
                 dry_or_damp = "too dry" if reading.humidity_pct < self.config.humidity_low else "too damp"
                 return ProactiveEvent(
                     kind="humidity",
@@ -337,12 +406,15 @@ class DonaStateMachine:
                         f"Room humidity has stayed at {reading.humidity_pct:.0f}% ({dry_or_damp}). "
                         "Mention it briefly and suggest ventilating or adjusting moisture."
                     ),
+                    expression_category="sudden_change",
+                    expression_event_type="surprised",
                 )
 
         # 7. Hydration obsession (only when explicitly enabled)
         if self.config.hydration_enabled and self.minutes_since_hydration(now_m) >= self.config.hydration_interval_min:
             if self._can_trigger("hydration", now_m):
                 lvl, mood = self._record_trigger("hydration", now_m, base_mood_idx=0)
+                self.adjust_patience(-5)
                 return ProactiveEvent(
                     kind="hydration",
                     priority=60,
@@ -353,6 +425,22 @@ class DonaStateMachine:
                         f"(reminder #{lvl}). Remind them firmly yet sweetly to drink a full glass of water right now."
                     ),
                 )
+
+        # 8. User walks back into the room after being away
+        if returned_after_away and self._can_trigger("sees_you", now_m):
+            lvl, mood = self._record_trigger("sees_you", now_m, base_mood_idx=0)
+            self.adjust_patience(5)
+            return ProactiveEvent(
+                kind="sees_you",
+                priority=35,
+                target_mood=mood,
+                escalation_level=lvl,
+                prompt_hint=(
+                    "The user just walked back into the room! Greet them warmly like an affectionate mom "
+                    "(e.g. 'There's my sweetheart!') and briefly ask how they are doing."
+                ),
+                expression_category="sees_you",
+            )
 
         return None
 
@@ -382,6 +470,70 @@ class DonaStateMachine:
             self.escalation_levels.pop("temperature", None)
             cleared.append("temperature")
 
-        if cleared and not self.escalation_levels:
-            self.current_mood = "calm"
+        if cleared:
+            self.adjust_patience(12)
+            if not self.escalation_levels:
+                self.current_mood = "calm"
         return cleared
+
+    def classify_user_intent(self, user_text: str) -> Optional[str]:
+        """Classify user utterance cues into expression intent labels without LLM latency."""
+        text = user_text.strip().lower()
+        if not text:
+            return None
+
+        smoke_recent = "smoke" in self.escalation_levels or "air_quality" in self.escalation_levels
+        if any(k in text for k in ("perfume", "deodorant", "cologne", "just steam", "cooking", "false alarm", "not smoke")):
+            if smoke_recent:
+                self.escalation_levels.pop("smoke", None)
+                self.escalation_levels.pop("air_quality", None)
+                self.current_mood = "calm"
+                self.adjust_patience(10)
+                return "false_alarm"
+
+        if any(k in text for k in ("cigarette", "smoking", "vaping", "vape", "lit a", "light up")):
+            self.adjust_patience(-25)
+            return "furious_smoking"
+
+        if any(k in text for k in ("calm down", "relax", "deep breath", "chill", "overreacting")):
+            self.adjust_patience(15)
+            self.current_mood = "calm"
+            return "calming_down"
+
+        if any(
+            k in text
+            for k in (
+                "skip lunch",
+                "skip dinner",
+                "skip breakfast",
+                "not eating",
+                "won't eat",
+                "stay up",
+                "on my phone",
+                "late night",
+            )
+        ):
+            self.adjust_patience(-8)
+            return "disagreeing"
+
+        return None
+
+    @staticmethod
+    def classify_reply_expression(reply_text: str, user_text: str = "") -> Optional[str]:
+        """Select a fitting conversational expression category from Dona's reply or context."""
+        rep = reply_text.lower()
+        usr = user_text.lower()
+
+        if any(k in rep for k in ("cats and dogs", "haha", "back in my day", "old saying", "stitch in time", "no use crying")):
+            return "funny_idiom"
+        if any(k in rep for k in ("put that", "instant", "don't you dare", "screen time", "too late")):
+            return "disapproving"
+        if any(k in rep for k in ("oh no, no", "you're eating", "won't let you", "bundle up", "put on a")):
+            return "disagreeing"
+        if any(k in rep for k in ("good kiddo", "proud of you", "that's my", "good job", "well done")):
+            return "obeyed"
+        if any(k in rep for k in ("how was i supposed to know", "my bad", "oops", "i suppose i")):
+            return "embarrassed"
+        if any(k in usr for k in ("haha", "joke", "funny")):
+            return "funny_idiom"
+        return None

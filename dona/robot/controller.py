@@ -64,6 +64,20 @@ class RobotInterface(ABC):
     def gesture(self, name: str, doa_rad: Optional[float] = None) -> None:
         """Trigger a Dona head/antenna expression."""
 
+    def play_move(
+        self,
+        move: Any,
+        initial_goto_duration: float = 1.0,
+        play_frequency: float = 100.0,
+        sound: bool = False,
+    ) -> bool:
+        """Play a Reachy Mini Move / RecordedMove object (blocking until done or cancelled)."""
+        return False
+
+    def cancel_move(self, stop_audio: bool = False) -> None:
+        """Cancel any currently running Move playback."""
+        return None
+
     def get_doa(self) -> Optional[float]:
         """Return speech Direction-of-Arrival in radians if supported."""
         return None
@@ -338,6 +352,40 @@ class ReachyMiniRobot(RobotInterface):
         with self._motor_lock:
             perform_gesture(self._mini, name, doa_rad=doa_rad)
 
+    def play_move(
+        self,
+        move: Any,
+        initial_goto_duration: float = 1.0,
+        play_frequency: float = 100.0,
+        sound: bool = False,
+    ) -> bool:
+        if self._mini is None:
+            return False
+        try:
+            with self._motor_lock:
+                self._mini.play_move(
+                    move,
+                    play_frequency=float(play_frequency),
+                    initial_goto_duration=float(initial_goto_duration),
+                    sound=bool(sound),
+                )
+            return True
+        except Exception as exc:
+            logger.warning("Reachy Mini play_move failed: %s", exc)
+            return False
+
+    def cancel_move(self, stop_audio: bool = False) -> None:
+        if self._mini is None:
+            return
+        try:
+            if stop_audio and hasattr(self._mini, "cancel_move"):
+                self._mini.cancel_move()
+            else:
+                # Signal the playback loop to exit without stopping active TTS audio.
+                self._mini._move_cancelled = True
+        except Exception as exc:
+            logger.debug("cancel_move failed: %s", exc)
+
     def get_doa(self) -> Optional[float]:
         if self._mini is None:
             return None
@@ -512,6 +560,21 @@ class DesktopFallbackRobot(RobotInterface):
 
     def gesture(self, name: str, doa_rad: Optional[float] = None) -> None:
         logger.info("[Gesture -> %s%s]", name, f", doa={doa_rad:.2f}" if doa_rad is not None else "")
+
+    def play_move(
+        self,
+        move: Any,
+        initial_goto_duration: float = 1.0,  # noqa: ARG002
+        play_frequency: float = 100.0,  # noqa: ARG002
+        sound: bool = False,  # noqa: ARG002
+    ) -> bool:
+        desc = getattr(move, "description", type(move).__name__)
+        dur = getattr(move, "duration", 0.0)
+        logger.info("[Desktop Move -> %s (duration=%.2fs)]", desc, float(dur))
+        return True
+
+    def cancel_move(self, stop_audio: bool = False) -> None:  # noqa: ARG002
+        return None
 
     def set_pose(
         self,

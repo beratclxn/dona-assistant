@@ -39,6 +39,7 @@ from dona.brain.persona import build_system_prompt
 from dona.brain.state import DonaStateMachine, ProactiveEvent
 from dona.config import DonaConfig
 from dona.robot.controller import DesktopFallbackRobot, ReachyMiniRobot, RobotInterface
+from dona.robot.expression_manager import ExpressionManager
 from dona.sensors.calendar_ics import ICSCalendarManager
 from dona.sensors.scenarios import ScenarioManager
 from dona.sensors.serial_bridge import ArduinoSerialBridge, MockSensorBridge, SensorBridge
@@ -183,6 +184,13 @@ class DonaRuntime:
             managed_dir=config.cache_dir / "calendars",
         )
         self.speech_lock = asyncio.Lock()
+        self.expressions = ExpressionManager(
+            robot=robot,
+            config_path=config.expressions_config_path or None,
+            primary_dataset=config.emotions_dataset,
+            side_eye_dataset=config.side_eye_dataset,
+            dry_run=ui_only,
+        )
         self._stop_event = asyncio.Event()
         self._uvicorn_server = None
         self.last_stt_info: dict[str, Any] = {"text": "", "decision": "idle", "time": ""}
@@ -235,6 +243,7 @@ class DonaRuntime:
             await asyncio.gather(*tasks, return_exceptions=True)
             if not self.ui_only:
                 self.robot.close()
+            self.expressions.close()
             self.sensors.stop()
 
     def stop(self) -> None:
@@ -277,6 +286,12 @@ class DonaRuntime:
         while not self._stop_event.is_set():
             reading, iaq = self.get_effective_sensors()
             self.hub.record_sample(reading, iaq)
+            if self.state.detect_sudden_sensor_change(reading) == "surprised":
+                self.expressions.play(
+                    "sudden_change",
+                    patience=self.state.patience,
+                    event_type="surprised",
+                )
             await asyncio.sleep(1.0)
 
     async def _weather_loop(self) -> None:
@@ -318,10 +333,11 @@ class DonaRuntime:
         if self.ui_only or self.tts is None:
             return
 
-        chime, chime_sr = synthesize_alarm_chime(urgent=(alarm.ring_count >= 3))
+        snooze_step = self.alarms.get_ringing_snooze_count()
+        chime, chime_sr = synthesize_alarm_chime(urgent=(alarm.ring_count >= 3 or snooze_step >= 3))
         self.vad.set_speaking(True)
         try:
-            await asyncio.to_thread(self.robot.gesture, mood)
+            self.expressions.play("morning_alarm", patience=self.state.patience, step=snooze_step)
             if len(chime) > 0:
                 await asyncio.to_thread(self.robot.play_audio, chime, chime_sr)
             audio, tts_sr = await asyncio.to_thread(self.tts.synthesize, line, mood)
@@ -329,7 +345,6 @@ class DonaRuntime:
                 await asyncio.to_thread(self.robot.play_audio, audio, tts_sr)
         finally:
             self.vad.set_speaking(False, tail_sec=0.35)
-            await asyncio.to_thread(self.robot.gesture, "calm_idle")
 
     def try_handle_alarm_command(self, text: str) -> Optional[str]:
         cmd = parse_alarm_command(text, has_ringing=self.alarms.has_ringing())
@@ -343,6 +358,8 @@ class DonaRuntime:
             names = ", ".join(a.label for a in stopped)
             self.state.current_mood = "calm"
             self.sensors.send_mood("calm")
+            self.expressions.reset_escalation("morning_alarm")
+            self.expressions.play("obeyed", patience=self.state.patience)
             self.hub.add_event("alarm", f"Stopped alarm(s): {names}")
             return f"Good morning sweetheart, I turned off your {names} alarm."
         if act == "snooze":
@@ -350,6 +367,7 @@ class DonaRuntime:
             snoozed = self.alarms.snooze_alarm(minutes=mins)
             if not snoozed:
                 return None
+            self.state.adjust_patience(-10)
             next_t = snoozed[0].trigger_at.strftime("%H:%M")
             self.state.current_mood = "calm"
             self.sensors.send_mood("calm")
@@ -407,22 +425,83 @@ class DonaRuntime:
         logger.info("Proactive event [%s] mood=%s lvl=%d", event.kind, event.target_mood, event.escalation_level)
         self.sensors.send_mood("smoke" if event.kind == "smoke" else event.target_mood)
 
-        gesture_name = event.target_mood
+        expr_category: Optional[str] = event.expression_category
+        expr_event_type: Optional[str] = event.expression_event_type
+        expr_step: Optional[int] = None
+
         if event.kind == "smoke":
-            gesture_name = "smoke_alarm"
+            expr_category = "sudden_change"
+            expr_event_type = "fear"
+        elif event.kind == "air_quality":
+            expr_category = "suspicious"
+        elif event.kind in ("temperature", "humidity"):
+            expr_category = "sudden_change"
+            expr_event_type = "surprised"
+        elif event.kind == "sees_you":
+            expr_category = "sees_you"
         elif event.kind == "empty_room":
-            gesture_name = "empty_room_callout"
-        await asyncio.to_thread(self.robot.gesture, gesture_name)
+            expr_category = "sad_ignored"
+            self.expressions.reset_escalation("being_late")
+        elif event.kind == "punctuality":
+            expr_category = "being_late"
+            mins_left = event.minutes_left if event.minutes_left is not None else 0.0
+            expr_step = self.expressions.being_late_step_for_minutes(mins_left)
+
+        if expr_category is not None:
+            self.expressions.play(
+                expr_category,
+                patience=self.state.patience,
+                event_type=expr_event_type,
+                step=expr_step,
+            )
 
         reading, iaq = self.get_effective_sensors()
         sys_prompt = build_system_prompt(self.state, reading, iaq, self.weather.latest, alarms=self.alarms)
         trigger_prompt = f"[INTERNAL SENSOR ALERT - DO NOT READ BRACKETS ALOUD] {event.prompt_hint}"
-        await self._generate_and_speak(sys_prompt, trigger_prompt, record_user_text=None)
-        await asyncio.to_thread(self.robot.gesture, "calm_idle")
+        await self._generate_and_speak(
+            sys_prompt,
+            trigger_prompt,
+            record_user_text=None,
+            expression_category=expr_category,
+            expression_event_type=expr_event_type,
+            expression_step=expr_step,
+        )
+
+    def _resolve_user_expression_hints(self, user_text: str) -> tuple[Optional[str], Optional[str], Optional[list[str]]]:
+        """Determine immediate and reply-sync expressions from user text cues."""
+        cleared = self.state.process_user_acknowledgement(user_text)
+        intent = self.state.classify_user_intent(user_text)
+
+        if intent == "false_alarm":
+            self.expressions.play(
+                "sudden_change",
+                patience=self.state.patience,
+                event_type="oops",
+                extra_categories=["embarrassed"],
+            )
+            return "embarrassed", None, None
+        if intent == "furious_smoking":
+            self.expressions.play(
+                "sudden_change",
+                patience=self.state.patience,
+                event_type="furious",
+            )
+            return "sudden_change", "furious", None
+        if intent == "calming_down":
+            self.expressions.play("calming_down", patience=self.state.patience)
+            return "calming_down", None, None
+        if cleared:
+            if "punctuality" in cleared:
+                self.expressions.reset_escalation("being_late")
+            self.expressions.play("obeyed", patience=self.state.patience)
+            return "obeyed", None, None
+        if intent == "disagreeing":
+            return "disagreeing", None, None
+        return None, None, None
 
     async def handle_web_chat(self, user_text: str) -> str:
         """Handle a message submitted from the Admin Panel chat box."""
-        self.state.process_user_acknowledgement(user_text)
+        expr_cat, expr_ev, _ = self._resolve_user_expression_hints(user_text)
         self.hub.add_chat("user", user_text)
 
         alarm_reply = self.try_handle_alarm_command(user_text)
@@ -456,7 +535,13 @@ class DonaRuntime:
         async with self.speech_lock:
             reading, iaq = self.get_effective_sensors()
             sys_prompt = build_system_prompt(self.state, reading, iaq, self.weather.latest, alarms=self.alarms)
-            return await self._generate_and_speak(sys_prompt, user_text, record_user_text=user_text)
+            return await self._generate_and_speak(
+                sys_prompt,
+                user_text,
+                record_user_text=user_text,
+                expression_category=expr_cat,
+                expression_event_type=expr_ev,
+            )
 
     async def _voice_loop(self) -> None:
         if self.wake_gate.enabled:
@@ -483,12 +568,20 @@ class DonaRuntime:
             ev = self.vad.process_chunk(chunk)
             if ev.speech_started:
                 if not self.wake_gate.enabled or self.wake_gate.is_awake():
-                    doa = await asyncio.to_thread(self.robot.get_doa)
                     self.sensors.send_mood("listening")
-                    asyncio.create_task(asyncio.to_thread(self.robot.gesture, "attentive_listen", doa))
+                    self.expressions.play("listening", patience=self.state.patience)
             elif ev.utterance_audio is not None:
                 async with self.speech_lock:
                     await self._handle_user_audio(ev.utterance_audio)
+
+    async def _play_failure_fallback(self, tier: str = "stt_failure") -> None:
+        """Play STT/TTS failure expression together with a pre-recorded fallback audio line."""
+        self.expressions.play("stt_tts_failure", patience=self.state.patience)
+        if self.fillers is None:
+            return
+        wav = self.fillers.get_random_wav(tier) or self.fillers.get_random_wav("error")
+        if wav is not None:
+            await asyncio.to_thread(self.robot.play_wav, wav)
 
     async def _handle_user_audio(self, audio_16k) -> None:
         assert self.stt is not None
@@ -496,6 +589,7 @@ class DonaRuntime:
         self.vad.set_speaking(True)
         first_real_audio = asyncio.Event()
         filler_tasks: list[asyncio.Task[None]] = []
+        audio_duration_sec = len(audio_16k) / 16000.0 if audio_16k is not None else 0.0
 
         try:
             user_text = await asyncio.to_thread(self.stt.transcribe, audio_16k)
@@ -503,6 +597,14 @@ class DonaRuntime:
             self.hub.update_metrics(stt_ms=stt_ms)
             logger.info("Heard (STT %.0f ms): %s", stt_ms, user_text)
             if not user_text:
+                # Avoid spamming fallback audio on brief background clicks when wake-word gate is idle.
+                if (not self.wake_gate.enabled or self.wake_gate.is_awake()) or audio_duration_sec >= 0.8:
+                    self.last_stt_info = {
+                        "text": "",
+                        "decision": "empty_transcript",
+                        "time": datetime.now().strftime("%H:%M:%S"),
+                    }
+                    await self._play_failure_fallback("stt_failure")
                 return
 
             if self.alarms.has_ringing():
@@ -533,9 +635,8 @@ class DonaRuntime:
                 return
 
             if decision.wake_only:
-                doa = await asyncio.to_thread(self.robot.get_doa)
                 self.sensors.send_mood("listening")
-                await asyncio.to_thread(self.robot.gesture, "attentive_listen", doa)
+                self.expressions.play("listening", patience=self.state.patience)
                 self.hub.add_chat("user", user_text)
                 wake_wav = self.fillers.get_random_wav("wake") if self.fillers is not None else None
                 if wake_wav is not None:
@@ -563,11 +664,12 @@ class DonaRuntime:
                 asyncio.create_task(_filler_timer(self.config.filler_4s_delay_sec, "4s")),
                 asyncio.create_task(_filler_timer(self.config.filler_7s_delay_sec, "7s")),
             ]
-            await asyncio.to_thread(self.robot.gesture, "thinking")
+            # Mask STT/LLM latency with a thoughtful expression until the first TTS audio arrives.
+            self.expressions.play("thinking", patience=self.state.patience)
 
             prompt_text = decision.cleaned_text
             self.hub.add_chat("user", prompt_text)
-            self.state.process_user_acknowledgement(prompt_text)
+            expr_cat, expr_ev, _ = self._resolve_user_expression_hints(prompt_text)
 
             alarm_reply = self.try_handle_alarm_command(prompt_text)
             if alarm_reply is not None:
@@ -582,7 +684,6 @@ class DonaRuntime:
                     self.wake_gate.mark_active()
                 else:
                     self.wake_gate.sleep()
-                await asyncio.to_thread(self.robot.gesture, "calm_idle")
                 return
 
             reading, iaq = self.get_effective_sensors()
@@ -593,6 +694,8 @@ class DonaRuntime:
                 prompt_text,
                 record_user_text=prompt_text,
                 on_first_audio=first_real_audio.set,
+                expression_category=expr_cat,
+                expression_event_type=expr_ev,
             )
             if is_sleep_phrase(user_text):
                 self.wake_gate.sleep()
@@ -601,15 +704,11 @@ class DonaRuntime:
                 self.wake_gate.mark_active()
             else:
                 self.wake_gate.sleep()
-            await asyncio.to_thread(self.robot.gesture, "calm_idle")
         except Exception as exc:
             logger.exception("Voice turn failed: %s", exc)
             self.hub.add_event("error", f"Voice turn failed: {exc}", level="danger")
             first_real_audio.set()
-            if self.fillers is not None:
-                err_wav = self.fillers.get_random_wav("error")
-                if err_wav is not None:
-                    await asyncio.to_thread(self.robot.play_wav, err_wav)
+            await self._play_failure_fallback("stt_failure")
         finally:
             first_real_audio.set()
             for ft in filler_tasks:
@@ -781,6 +880,9 @@ class DonaRuntime:
         user_prompt: str,
         record_user_text: Optional[str],
         on_first_audio=None,
+        expression_category: Optional[str] = None,
+        expression_event_type: Optional[str] = None,
+        expression_step: Optional[int] = None,
     ) -> str:
         """Stream LLM tokens -> sentences -> TTS audio -> Reachy speaker."""
         assert self.llm is not None and self.tts is not None
@@ -836,10 +938,9 @@ class DonaRuntime:
                 if sentence is None:
                     break
                 if sentence == "__ERROR__":
-                    if self.fillers is not None:
-                        err_wav = self.fillers.get_random_wav("error")
-                        if err_wav is not None:
-                            await asyncio.to_thread(self.robot.play_wav, err_wav)
+                    if on_first_audio is not None:
+                        on_first_audio()
+                    await self._play_failure_fallback("error")
                     break
 
                 if len(spoken_sentences) >= max_sentences:
@@ -847,16 +948,43 @@ class DonaRuntime:
 
                 spoken_sentences.append(sentence)
                 t_tts = time.monotonic()
-                audio, sr = await asyncio.to_thread(self.tts.synthesize, sentence, active_mood)
+                try:
+                    audio, sr = await asyncio.to_thread(self.tts.synthesize, sentence, active_mood)
+                except Exception as exc:
+                    logger.warning("TTS synthesis failed: %s", exc)
+                    self.hub.add_event("tts", f"TTS synthesis failed: {exc}", level="danger")
+                    if on_first_audio is not None:
+                        on_first_audio()
+                    await self._play_failure_fallback("error")
+                    break
                 tts_total_ms += (time.monotonic() - t_tts) * 1000.0
                 if not first_chunk_sent:
                     first_chunk_sent = True
                     if on_first_audio is not None:
                         on_first_audio()
-                    await asyncio.to_thread(self.robot.gesture, active_mood)
+                    reply_cat = expression_category or self.state.classify_reply_expression(
+                        sentence, record_user_text or ""
+                    )
+                    if reply_cat is None:
+                        reply_cat = (
+                            "disapproving"
+                            if active_mood == "scolding"
+                            else "embarrassed"
+                            if active_mood in ("worried", "anxious")
+                            else "sees_you"
+                        )
+                    self.expressions.play(
+                        reply_cat,
+                        patience=self.state.patience,
+                        event_type=expression_event_type if reply_cat == expression_category else None,
+                        step=expression_step if reply_cat == expression_category else None,
+                    )
                 if len(audio) > 0:
                     print(f"Dona [{active_mood}]: {sentence}")
                     await asyncio.to_thread(self.robot.play_audio, audio, sr)
+                else:
+                    logger.warning("TTS returned empty audio for sentence; playing failure fallback.")
+                    await self._play_failure_fallback("error")
         finally:
             await producer_task
             self.vad.set_speaking(False, tail_sec=0.35)
@@ -929,10 +1057,16 @@ class DonaRuntime:
 
             self.hub.add_chat("user", cmd)
             async with self.speech_lock:
-                self.state.process_user_acknowledgement(cmd)
+                expr_cat, expr_ev, _ = self._resolve_user_expression_hints(cmd)
                 reading, iaq = self.get_effective_sensors()
                 sys_prompt = build_system_prompt(self.state, reading, iaq, self.weather.latest, alarms=self.alarms)
-                await self._generate_and_speak(sys_prompt, cmd, record_user_text=cmd)
+                await self._generate_and_speak(
+                    sys_prompt,
+                    cmd,
+                    record_user_text=cmd,
+                    expression_category=expr_cat,
+                    expression_event_type=expr_ev,
+                )
 
 
 def parse_args() -> argparse.Namespace:

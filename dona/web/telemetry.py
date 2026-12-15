@@ -132,6 +132,7 @@ class TelemetryHub:
         llm: Any = None,
         alarms: Any = None,
         calendar: Any = None,
+        expressions: Any = None,
     ) -> dict[str, Any]:
         real_reading, real_iaq = sensors.get_latest()
         if scenarios is not None:
@@ -284,12 +285,21 @@ class TelemetryHub:
                 "weather": weather_dict,
                 "brain": {
                     "mood": state.current_mood,
+                    "patience": int(getattr(state, "patience", 100)),
                     "escalation_levels": dict(state.escalation_levels),
                     "hydration_enabled": bool(config.hydration_enabled),
                     "minutes_since_hydration": round(state.minutes_since_hydration(now_mono), 1),
                     "away_sec": round(away_sec, 1),
                     "schedule": schedule_list,
                     "timers": state.get_debug_timers(now_mono),
+                },
+                "expression": expressions.get_status() if expressions is not None else {
+                    "is_playing": False,
+                    "active_category": None,
+                    "active_priority": 0,
+                    "active_moves": [],
+                    "escalation": {},
+                    "last_played": None,
                 },
                 "thresholds": {
                     "temp_low_c": config.temp_low_c,

@@ -80,6 +80,9 @@ class DonaConfig:
 
     # Reachy Mini
     reachy_media_backend: str = "default"
+    emotions_dataset: str = "pollen-robotics/reachy-mini-emotions-library"
+    side_eye_dataset: str = ""
+    expressions_config_path: str = ""
 
     # Weather (Open-Meteo; "auto" uses free IP geolocation, lat/lon are offline fallback)
     weather_lat: float = 41.0082
@@ -146,6 +149,9 @@ class DonaConfig:
             web_port=_env_int("WEB_PORT", 8765),
             enable_web_ui=_env_bool("ENABLE_WEB_UI", True),
             reachy_media_backend=_env_str("REACHY_MEDIA_BACKEND", "default"),
+            emotions_dataset=_env_str("REACHY_EMOTIONS_DATASET", "pollen-robotics/reachy-mini-emotions-library"),
+            side_eye_dataset=_env_str("REACHY_SIDE_EYE_DATASET", ""),
+            expressions_config_path=_env_str("EXPRESSIONS_CONFIG_PATH", ""),
             weather_lat=_env_float("WEATHER_LAT", 41.0082),
             weather_lon=_env_float("WEATHER_LON", 28.9784),
             weather_city=_env_str("WEATHER_CITY", "auto"),

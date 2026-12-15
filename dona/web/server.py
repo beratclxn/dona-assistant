@@ -31,6 +31,12 @@ class GesturePayload(BaseModel):
     name: str
 
 
+class ExpressionPayload(BaseModel):
+    category: str
+    event_type: str | None = None
+    step: int | None = None
+
+
 class MoodPayload(BaseModel):
     mood: str
 
@@ -161,6 +167,7 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
             llm=getattr(runtime, "llm", None),
             alarms=getattr(runtime, "alarms", None),
             calendar=getattr(runtime, "calendar", None),
+            expressions=getattr(runtime, "expressions", None),
         )
 
     @app.get("/", response_class=HTMLResponse)
@@ -198,6 +205,30 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
         await asyncio.to_thread(runtime.robot.gesture, payload.name)
         hub.add_event("gesture", f"Triggered Reachy Mini gesture: {payload.name}")
         return {"ok": True, "gesture": payload.name}
+
+    @app.post("/api/expression")
+    async def post_expression(payload: ExpressionPayload) -> dict[str, Any]:
+        mgr = getattr(runtime, "expressions", None)
+        if mgr is None:
+            raise HTTPException(status_code=503, detail="ExpressionManager not initialized")
+        try:
+            res = mgr.play(
+                payload.category,
+                patience=getattr(runtime.state, "patience", None),
+                event_type=payload.event_type,
+                step=payload.step,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        hub.add_event("expression", f"Expression '{payload.category}' -> {res.moves}")
+        return {
+            "ok": res.accepted,
+            "category": res.category,
+            "moves": res.moves,
+            "priority": res.priority,
+            "preempted": res.preempted,
+            "reason": res.reason,
+        }
 
     @app.post("/api/mood")
     async def post_mood(payload: MoodPayload) -> dict[str, Any]:
@@ -260,6 +291,9 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
         stopped = runtime.alarms.dismiss_alarm()
         runtime.state.current_mood = "calm"
         runtime.sensors.send_mood("calm")
+        if stopped and getattr(runtime, "expressions", None) is not None:
+            runtime.expressions.reset_escalation("morning_alarm")
+            runtime.expressions.play("obeyed", patience=getattr(runtime.state, "patience", None))
         hub.add_event("alarm", f"Stopped {len(stopped)} ringing alarm(s) from Admin UI")
         return {"ok": True, "stopped": len(stopped)}
 
@@ -271,6 +305,9 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
         if not runtime.alarms.has_ringing():
             runtime.state.current_mood = "calm"
             runtime.sensors.send_mood("calm")
+            if getattr(runtime, "expressions", None) is not None:
+                runtime.expressions.reset_escalation("morning_alarm")
+                runtime.expressions.play("obeyed", patience=getattr(runtime.state, "patience", None))
         hub.add_event("alarm", f"Dismissed alarm '{stopped[0].label}'")
         return {"ok": True}
 
@@ -279,6 +316,8 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
         snoozed = runtime.alarms.snooze_alarm(alarm_id, minutes=payload.minutes)
         if not snoozed:
             raise HTTPException(status_code=404, detail="Alarm not found")
+        if hasattr(runtime.state, "adjust_patience"):
+            runtime.state.adjust_patience(-10)
         if not runtime.alarms.has_ringing():
             runtime.state.current_mood = "calm"
             runtime.sensors.send_mood("calm")

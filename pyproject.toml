@@ -22,6 +22,7 @@ dependencies = [
     "uvicorn>=0.32.0",
     "websockets>=13.0",
     "huggingface-hub>=0.24.0",
+    "pyyaml>=6.0",
     "mlx-lm>=0.22.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "mlx-whisper>=0.4.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "mlx-audio>=0.1.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
@@ -46,4 +47,4 @@ where = ["."]
 include = ["dona*"]
 
 [tool.setuptools.package-data]
-dona = ["web/static/*"]
+dona = ["web/static/*", "robot/*.yaml"]

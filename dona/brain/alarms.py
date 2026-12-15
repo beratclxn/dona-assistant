@@ -180,6 +180,7 @@ class AlarmItem:
     trigger_at: datetime
     ringing: bool = False
     ring_count: int = 0
+    snooze_count: int = 0
     last_rung_monotonic: float = 0.0
     dismissed: bool = False
     snooze_minutes: int = 5
@@ -195,6 +196,7 @@ class AlarmItem:
             "due_in_min": due_in_min,
             "ringing": self.ringing,
             "ring_count": self.ring_count,
+            "snooze_count": self.snooze_count,
             "dismissed": self.dismissed,
             "snooze_minutes": self.snooze_minutes,
         }
@@ -207,6 +209,7 @@ class AlarmItem:
             trigger_at=datetime.fromisoformat(str(data["trigger_at"])),
             ringing=bool(data.get("ringing", False)),
             ring_count=int(data.get("ring_count", 0)),
+            snooze_count=int(data.get("snooze_count", 0)),
             last_rung_monotonic=0.0,  # Never persist monotonic clock across restarts
             dismissed=bool(data.get("dismissed", False)),
             snooze_minutes=int(data.get("snooze_minutes", 5)),
@@ -315,6 +318,7 @@ class AlarmManager:
                 if alarm_id is None and not item.ringing:
                     continue
                 item.ringing = False
+                item.snooze_count = 0
                 item.dismissed = True
                 changed.append(item)
             if changed:
@@ -341,6 +345,7 @@ class AlarmManager:
                     continue
                 item.ringing = False
                 item.ring_count = 0
+                item.snooze_count += 1
                 item.last_rung_monotonic = 0.0
                 item.trigger_at = ref + timedelta(minutes=snooze_mins)
                 item.snooze_minutes = snooze_mins
@@ -360,6 +365,11 @@ class AlarmManager:
     def has_ringing(self) -> bool:
         with self._lock:
             return any(a.ringing and not a.dismissed for a in self._alarms)
+
+    def get_ringing_snooze_count(self) -> int:
+        with self._lock:
+            counts = [a.snooze_count for a in self._alarms if a.ringing and not a.dismissed]
+            return max(counts) if counts else 0
 
     def list_active(self, now: Optional[datetime] = None) -> list[dict[str, Any]]:
         ref = now or datetime.now()

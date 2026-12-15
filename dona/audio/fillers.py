@@ -31,6 +31,10 @@ FILLER_SCRIPTS: dict[str, list[tuple[str, str]]] = {
         ("err_2", "Never mind that, sweetheart — tell me, are you wearing warm socks?"),
         ("err_3", "Oh dear, I lost my train of thought! Did you open a window today?"),
     ],
+    "stt_failure": [
+        ("stt_fail_1", "Sorry honey, I didn't catch that, you know my ears aren't what they used to be."),
+        ("stt_fail_2", "Come again, sweetheart? My old ears missed that one."),
+    ],
     "wake": [
         ("wake_1", "Yes, honey? Dona is right here, listening!"),
         ("wake_2", "I'm right here, sweetheart! What do you need from Dona?"),

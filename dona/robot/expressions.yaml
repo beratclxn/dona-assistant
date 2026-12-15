@@ -1,0 +1,165 @@
+# Dona Reachy Mini Expression Mapping Configuration
+# Maps conversational and sensor situations to pollen-robotics/reachy-mini-emotions-library
+# RecordedMoves (plus an optional community dataset for "side-eye").
+
+datasets:
+  primary: "pollen-robotics/reachy-mini-emotions-library"
+  # Optional community Hugging Face dataset ID containing "side-eye".
+  # Can also be overridden via the REACHY_SIDE_EYE_DATASET environment variable.
+  community_side_eye: ""
+
+playback:
+  initial_goto_duration: 1.0
+  play_frequency: 100.0
+  # Keep false so recorded emotion audio files do not collide with Kokoro TTS speech.
+  play_sound: false
+
+# Higher values preempt currently playing lower-priority expressions.
+# Equal or lower priority requests do not interrupt an active move.
+priorities:
+  smoke: 100
+  alarm: 80
+  normal: 50
+  thinking: 25
+  listening: 15
+
+categories:
+  disagreeing:
+    priority: normal
+    fallback_gesture: scolding
+    moves:
+      - no1
+      - displeased1
+      - displeased2
+
+  sees_you:
+    priority: normal
+    fallback_gesture: warm_nod
+    moves:
+      - welcoming1
+      - loving1
+
+  thinking:
+    priority: thinking
+    fallback_gesture: thinking
+    moves:
+      - thoughtful1
+      - thoughtful2
+
+  disapproving:
+    priority: normal
+    fallback_gesture: scolding
+    moves:
+      - no_excited1
+
+  embarrassed:
+    priority: normal
+    fallback_gesture: worried
+    # shy2 is used automatically when present in the loaded emotions library.
+    moves:
+      - shy1
+      - shy2
+
+  suspicious:
+    priority: normal
+    fallback_gesture: curious_tilt
+    sequence:
+      - move: curious1
+        speed: 0.7
+        hold_sec: 1.5
+      - move: side-eye
+        dataset: community_side_eye
+        optional: true
+
+  listening:
+    priority: listening
+    fallback_gesture: attentive_listen
+    moves:
+      - attentive1
+      - attentive2
+
+  sudden_change:
+    priority: normal
+    fallback_gesture: anxious
+    default_event_type: surprised
+    event_types:
+      surprised:
+        priority: normal
+        fallback_gesture: curious_tilt
+        moves:
+          - surprised1
+          - surprised2
+      fear:
+        priority: smoke
+        fallback_gesture: smoke_alarm
+        moves:
+          - fear1
+      furious:
+        priority: smoke
+        fallback_gesture: scolding
+        moves:
+          - furious1
+      oops:
+        priority: normal
+        fallback_gesture: worried
+        moves:
+          - oops1
+          - oops2
+
+  calming_down:
+    priority: normal
+    fallback_gesture: calm_idle
+    moves:
+      - calming1
+
+  funny_idiom:
+    priority: normal
+    fallback_gesture: warm_nod
+    moves:
+      - laughing1
+      - laughing2
+
+  being_late:
+    priority: normal
+    fallback_gesture: anxious
+    # Escalates by time remaining until the user needs to leave:
+    # ~15m left -> ~5m left -> at departure time -> overdue
+    escalation_steps:
+      - [inquiring2]
+      - [come1]
+      - [uncertain1]
+      - [frustrated1]
+
+  obeyed:
+    priority: normal
+    fallback_gesture: warm_nod
+    moves:
+      - success1
+      - proud1
+
+  sad_ignored:
+    priority: normal
+    fallback_gesture: empty_room_callout
+    moves:
+      - sad1
+      - lonely1
+
+  stt_tts_failure:
+    priority: normal
+    fallback_gesture: worried
+    moves:
+      - confused1
+      - incomprehensible2
+      - lost1
+
+  morning_alarm:
+    priority: alarm
+    fallback_gesture: scolding
+    # Escalates per snooze:
+    # initial ring -> 1st snooze -> 2nd snooze -> 3rd snooze -> 4th+ snooze
+    escalation_steps:
+      - [cheerful1]
+      - [impatient1, impatient2]
+      - [irritated1]
+      - [frustrated1]
+      - [rage1]
