@@ -40,6 +40,7 @@ from dona.brain.state import DonaStateMachine, ProactiveEvent
 from dona.config import DonaConfig
 from dona.robot.controller import DesktopFallbackRobot, ReachyMiniRobot, RobotInterface
 from dona.robot.expression_manager import ExpressionManager
+from dona.robot.face_tracker import FaceTracker
 from dona.sensors.calendar_ics import ICSCalendarManager
 from dona.sensors.scenarios import ScenarioManager
 from dona.sensors.serial_bridge import ArduinoSerialBridge, MockSensorBridge, SensorBridge
@@ -184,12 +185,19 @@ class DonaRuntime:
             managed_dir=config.cache_dir / "calendars",
         )
         self.speech_lock = asyncio.Lock()
+        self.face_tracker = FaceTracker(
+            robot=robot,
+            enabled=config.face_tracking_enabled,
+            poll_hz=config.face_tracking_hz,
+            reappear_sec=config.face_reappear_sec,
+        )
         self.expressions = ExpressionManager(
             robot=robot,
             config_path=config.expressions_config_path or None,
             primary_dataset=config.emotions_dataset,
             side_eye_dataset=config.side_eye_dataset,
             dry_run=ui_only,
+            gaze_provider=self.face_tracker.get_gaze_target,
         )
         self._stop_event = asyncio.Event()
         self._uvicorn_server = None
@@ -205,8 +213,10 @@ class DonaRuntime:
         self.hub.add_event("system", "Sensor bridge started.")
         if not self.ui_only:
             self.robot.connect()
-            if isinstance(self.robot, ReachyMiniRobot) and self.config.idle_motion_enabled:
-                self.expressions.start_idle()
+            if isinstance(self.robot, ReachyMiniRobot):
+                self.face_tracker.start()
+                if self.config.idle_motion_enabled:
+                    self.expressions.start_idle()
             if self.tts is not None:
                 await asyncio.to_thread(self.tts.warmup)
             if self.fillers is not None:
@@ -243,9 +253,10 @@ class DonaRuntime:
             for t in tasks:
                 t.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            self.face_tracker.stop()
+            self.expressions.close()
             if not self.ui_only:
                 self.robot.close()
-            self.expressions.close()
             self.sensors.stop()
 
     def stop(self) -> None:
@@ -404,7 +415,15 @@ class DonaRuntime:
                 continue
 
             reading, iaq = self.get_effective_sensors()
-            event = self.state.evaluate(reading, iaq, self.weather.latest)
+            face_appeared = self.face_tracker.consume_face_appeared()
+            sec_since_face = self.face_tracker.seconds_since_face_seen()
+            event = self.state.evaluate(
+                reading,
+                iaq,
+                self.weather.latest,
+                face_just_appeared=face_appeared,
+                seconds_since_face=sec_since_face,
+            )
             if event is None:
                 continue
 
@@ -441,9 +460,10 @@ class DonaRuntime:
             expr_event_type = "surprised"
         elif event.kind == "sees_you":
             expr_category = "sees_you"
-        elif event.kind == "empty_room":
+        elif event.kind in ("empty_room", "ignored_no_eye_contact"):
             expr_category = "sad_ignored"
-            self.expressions.reset_escalation("being_late")
+            if event.kind == "empty_room":
+                self.expressions.reset_escalation("being_late")
         elif event.kind == "punctuality":
             expr_category = "being_late"
             mins_left = event.minutes_left if event.minutes_left is not None else 0.0

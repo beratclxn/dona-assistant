@@ -133,6 +133,7 @@ class TelemetryHub:
         alarms: Any = None,
         calendar: Any = None,
         expressions: Any = None,
+        face_tracker: Any = None,
     ) -> dict[str, Any]:
         real_reading, real_iaq = sensors.get_latest()
         if scenarios is not None:
@@ -302,6 +303,17 @@ class TelemetryHub:
                     "is_idle_moving": False,
                     "escalation": {},
                     "last_played": None,
+                },
+                "face_tracking": face_tracker.get_status() if face_tracker is not None else {
+                    "enabled": bool(config.face_tracking_enabled),
+                    "running": False,
+                    "backend_available": False,
+                    "camera_available": False,
+                    "face_visible": False,
+                    "target_yaw_deg": 0.0,
+                    "target_pitch_deg": 0.0,
+                    "tracking_weight": 0.0,
+                    "seconds_since_seen": None,
                 },
                 "thresholds": {
                     "temp_low_c": config.temp_low_c,

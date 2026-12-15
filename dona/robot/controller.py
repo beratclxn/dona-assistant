@@ -103,6 +103,10 @@ class RobotInterface(ABC):
     def get_camera_jpeg(self) -> Optional[bytes]:
         return None
 
+    def get_camera_frame(self) -> Optional[np.ndarray]:
+        """Return the latest BGR camera frame (H, W, 3) if available."""
+        return None
+
     def get_audio_source_name(self) -> str:
         return "desktop_mic"
 
@@ -462,9 +466,25 @@ class ReachyMiniRobot(RobotInterface):
         media = getattr(self._mini, "media", None)
         if media is None or not hasattr(media, "get_frame_jpeg"):
             return None
+        if hasattr(media, "camera") and getattr(media, "camera", None) is None:
+            return None
         try:
             data = media.get_frame_jpeg()
             return bytes(data) if data else None
+        except Exception:
+            return None
+
+    def get_camera_frame(self) -> Optional[np.ndarray]:
+        if self._mini is None:
+            return None
+        media = getattr(self._mini, "media", None)
+        if media is None or not hasattr(media, "get_frame"):
+            return None
+        if hasattr(media, "camera") and getattr(media, "camera", None) is None:
+            return None
+        try:
+            frame = media.get_frame()
+            return np.asarray(frame) if frame is not None else None
         except Exception:
             return None
 

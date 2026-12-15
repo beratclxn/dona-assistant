@@ -84,6 +84,10 @@ class DonaConfig:
     side_eye_dataset: str = ""
     expressions_config_path: str = ""
     idle_motion_enabled: bool = True
+    face_tracking_enabled: bool = True
+    face_tracking_hz: float = 6.0
+    face_reappear_sec: float = 15.0
+    face_ignored_sec: float = 300.0
 
     # Weather (Open-Meteo; "auto" uses free IP geolocation, lat/lon are offline fallback)
     weather_lat: float = 41.0082
@@ -154,6 +158,10 @@ class DonaConfig:
             side_eye_dataset=_env_str("REACHY_SIDE_EYE_DATASET", ""),
             expressions_config_path=_env_str("EXPRESSIONS_CONFIG_PATH", ""),
             idle_motion_enabled=_env_bool("IDLE_MOTION_ENABLED", True),
+            face_tracking_enabled=_env_bool("FACE_TRACKING_ENABLED", True),
+            face_tracking_hz=_env_float("FACE_TRACKING_HZ", 6.0),
+            face_reappear_sec=_env_float("FACE_REAPPEAR_SEC", 15.0),
+            face_ignored_sec=_env_float("FACE_IGNORED_SEC", 300.0),
             weather_lat=_env_float("WEATHER_LAT", 41.0082),
             weather_lon=_env_float("WEATHER_LON", 28.9784),
             weather_city=_env_str("WEATHER_CITY", "auto"),
@@ -180,3 +188,5 @@ class DonaConfig:
         self.empty_room_callout_sec = 15.0
         self.alert_persist_sec = 4.0
         self.global_alert_cooldown_sec = 15.0
+        self.face_reappear_sec = 8.0
+        self.face_ignored_sec = 45.0

@@ -78,6 +78,7 @@ class DonaStateMachine:
             "hydration": 900.0,
             "empty_room": 900.0,
             "sees_you": 120.0,
+            "ignored_no_eye_contact": 600.0,
         }
     )
 
@@ -98,6 +99,7 @@ class DonaStateMachine:
                 "hydration": 45.0,
                 "empty_room": 20.0,
                 "sees_you": 25.0,
+                "ignored_no_eye_contact": 45.0,
             }
         )
 
@@ -235,6 +237,9 @@ class DonaStateMachine:
         weather: Optional[WeatherSnapshot] = None,
         now_mono: Optional[float] = None,
         now_wall: Optional[datetime] = None,
+        *,
+        face_just_appeared: bool = False,
+        seconds_since_face: Optional[float] = None,
     ) -> Optional[ProactiveEvent]:
         """Evaluate sensors, presence, hydration, and schedule in priority order."""
         now_m = time.monotonic() if now_mono is None else now_mono
@@ -426,8 +431,8 @@ class DonaStateMachine:
                     ),
                 )
 
-        # 8. User walks back into the room after being away
-        if returned_after_away and self._can_trigger("sees_you", now_m):
+        # 8. User walks back into the room (radar transition or camera face appearance)
+        if (returned_after_away or face_just_appeared) and self._can_trigger("sees_you", now_m):
             lvl, mood = self._record_trigger("sees_you", now_m, base_mood_idx=0)
             self.adjust_patience(5)
             return ProactiveEvent(
@@ -436,10 +441,31 @@ class DonaStateMachine:
                 target_mood=mood,
                 escalation_level=lvl,
                 prompt_hint=(
-                    "The user just walked back into the room! Greet them warmly like an affectionate mom "
+                    "The user just walked into view! Greet them warmly like an affectionate mom "
                     "(e.g. 'There's my sweetheart!') and briefly ask how they are doing."
                 ),
                 expression_category="sees_you",
+            )
+
+        # 9. Present in room via radar, yet avoiding eye contact / ignoring Dona for long
+        if (
+            present
+            and seconds_since_face is not None
+            and seconds_since_face >= self.config.face_ignored_sec
+            and self._can_trigger("ignored_no_eye_contact", now_m)
+        ):
+            lvl, mood = self._record_trigger("ignored_no_eye_contact", now_m, base_mood_idx=1)
+            self.adjust_patience(-8)
+            return ProactiveEvent(
+                kind="ignored_no_eye_contact",
+                priority=30,
+                target_mood=mood,
+                escalation_level=lvl,
+                prompt_hint=(
+                    "You can tell they are in the room, yet they haven't looked at you or talked to you in ages. "
+                    "Sound playfully hurt and lonely like an old-fashioned mom ('Nobody talks to their mother anymore...')."
+                ),
+                expression_category="sad_ignored",
             )
 
         return None

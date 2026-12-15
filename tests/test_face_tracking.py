@@ -1,0 +1,158 @@
+"""Unit tests for Dona's Reachy Mini face tracking, gaze blending, state triggers, and Admin API."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from dona.brain.state import DonaStateMachine
+from dona.config import DonaConfig
+from dona.robot.expression_manager import IdleBreathingMove
+from dona.robot.face_tracker import FaceDetection, FaceTracker, _OpenCVFaceDetector
+from dona.sensors.iaq import IAQAssessment, make_reading
+
+
+class TestFaceTracker(unittest.TestCase):
+    def test_coordinate_mapping_deadzone_ema_and_hold_decay(self) -> None:
+        det_holder: list[FaceDetection | None] = [FaceDetection(0.5, 0.4, 0.2, 0.2)]
+        tracker = FaceTracker(
+            enabled=True,
+            max_yaw_deg=30.0,
+            max_pitch_deg=15.0,
+            ema_alpha=0.5,
+            deadzone_norm=0.06,
+            hold_sec=2.0,
+            decay_sec=2.0,
+            reappear_sec=10.0,
+            detector=lambda _frame: det_holder[0],
+        )
+        dummy_frame = np.zeros((120, 160, 3), dtype=np.uint8)
+
+        # First frame with no face sets baseline so later appearance triggers sees_you.
+        det_holder[0] = None
+        tracker.process_frame(dummy_frame, now_mono=100.0)
+        self.assertFalse(tracker.consume_face_appeared())
+        self.assertEqual(tracker.get_gaze_target(now_mono=100.0), (0.0, 0.0, 0.0))
+
+        # Face appears on right/bottom side of image -> yaw negative (right), pitch positive (down).
+        det_holder[0] = FaceDetection(0.5, 0.4, 0.2, 0.2)
+        tracker.process_frame(dummy_frame, now_mono=101.0)
+        self.assertTrue(tracker.consume_face_appeared())
+        self.assertFalse(tracker.consume_face_appeared())
+        yaw, pitch, weight = tracker.get_gaze_target(now_mono=101.0)
+        self.assertLess(yaw, 0.0)
+        self.assertGreater(pitch, 0.0)
+        self.assertEqual(weight, 1.0)
+        self.assertEqual(tracker.seconds_since_face_seen(now_mono=101.0), 0.0)
+
+        # Hold period (within 2.0s after face vanishes) keeps weight == 1.0
+        det_holder[0] = None
+        tracker.process_frame(dummy_frame, now_mono=102.5)
+        _, _, hold_w = tracker.get_gaze_target(now_mono=102.5)
+        self.assertEqual(hold_w, 1.0)
+
+        # Mid-decay (lost for 3.0s -> 1.0s past 2.0s hold over 2.0s decay => 0.5 weight)
+        _, _, mid_w = tracker.get_gaze_target(now_mono=104.0)
+        self.assertAlmostEqual(mid_w, 0.5, places=3)
+
+        # Fully decayed after hold + decay (4.0s lost -> 0.0 weight)
+        y_end, p_end, end_w = tracker.get_gaze_target(now_mono=105.5)
+        self.assertEqual((y_end, p_end, end_w), (0.0, 0.0, 0.0))
+
+        # Deadzone keeps tiny center offsets at 0
+        det_holder[0] = FaceDetection(0.02, -0.02, 0.2, 0.2)
+        tracker.process_frame(dummy_frame, now_mono=120.0)
+        yaw_dz, pitch_dz, w_dz = tracker.get_gaze_target(now_mono=120.0)
+        self.assertEqual(w_dz, 1.0)
+        self.assertAlmostEqual(yaw_dz, 0.0, places=5)
+        self.assertAlmostEqual(pitch_dz, 0.0, places=5)
+
+    def test_opencv_haar_detector_loads_and_handles_blank_frame(self) -> None:
+        detector = _OpenCVFaceDetector()
+        self.assertTrue(detector._ensure_loaded())
+        blank = np.zeros((240, 320, 3), dtype=np.uint8)
+        self.assertIsNone(detector(blank))
+
+    def test_idle_breathing_blends_with_gaze_provider(self) -> None:
+        gaze = [20.0, -10.0, 1.0]
+        move = IdleBreathingMove(
+            duration_sec=10.0,
+            yaw_amp_deg=8.0,
+            pitch_amp_deg=0.0,
+            roll_amp_deg=0.0,
+            gaze_provider=lambda: (gaze[0], gaze[1], gaze[2]),
+        )
+        head_locked, _, _ = move.evaluate(1.5)
+        # Rotation forward x axis should point +y left for +20 deg yaw.
+        self.assertGreater(head_locked[1, 0], 0.25)
+
+        # Dropping weight to 0 returns to symmetric wander without errors.
+        gaze[2] = 0.0
+        head_wander, antennas, body_yaw = move.evaluate(1.5)
+        self.assertEqual(head_wander.shape, (4, 4))
+        self.assertEqual(antennas.shape, (2,))
+        self.assertEqual(body_yaw, 0.0)
+
+
+class TestFaceStateAndAdminAPI(unittest.TestCase):
+    def test_state_triggers_sees_you_and_ignored_no_eye_contact(self) -> None:
+        cfg = DonaConfig()
+        cfg.face_ignored_sec = 120.0
+        cfg.global_alert_cooldown_sec = 30.0
+        state = DonaStateMachine(config=cfg)
+        reading = make_reading(22.0, 45.0, 1013.0, 190_000.0, present=True)
+        iaq = IAQAssessment(95.0, "excellent", 190_000.0, False, True)
+
+        # Face just appeared triggers sees_you immediately
+        ev1 = state.evaluate(reading, iaq, now_mono=100.0, face_just_appeared=True, seconds_since_face=0.0)
+        self.assertIsNotNone(ev1)
+        assert ev1 is not None
+        self.assertEqual(ev1.kind, "sees_you")
+        self.assertEqual(ev1.expression_category, "sees_you")
+
+        # Present on radar, no face seen for >= 120s -> ignored_no_eye_contact (sad_ignored)
+        ev2 = state.evaluate(reading, iaq, now_mono=200.0, face_just_appeared=False, seconds_since_face=135.0)
+        self.assertIsNotNone(ev2)
+        assert ev2 is not None
+        self.assertEqual(ev2.kind, "ignored_no_eye_contact")
+        self.assertEqual(ev2.expression_category, "sad_ignored")
+        self.assertLess(state.patience, 100)
+
+    def test_admin_face_tracking_endpoint_snapshot_and_ui(self) -> None:
+        from starlette.testclient import TestClient
+
+        from dona.main import build_runtime
+        from dona.web.server import create_admin_app
+
+        cfg = DonaConfig()
+        runtime = build_runtime(cfg, mock_sensors=True, ui_only=True)
+        app = create_admin_app(runtime, runtime.hub)
+        try:
+            with TestClient(app) as client:
+                html = client.get("/").text
+                self.assertIn("btn-face-track-toggle", html)
+                self.assertIn("toggleFaceTracking", html)
+
+                st = client.get("/api/state").json()
+                self.assertIn("face_tracking", st)
+                self.assertTrue(st["face_tracking"]["enabled"])
+
+                off_res = client.post("/api/face_tracking", json={"enabled": False})
+                self.assertEqual(off_res.status_code, 200)
+                self.assertFalse(off_res.json()["face_tracking"]["enabled"])
+
+                on_res = client.post("/api/face_tracking", json={"enabled": True})
+                self.assertEqual(on_res.status_code, 200)
+                self.assertTrue(on_res.json()["face_tracking"]["enabled"])
+        finally:
+            runtime.face_tracker.stop()
+            runtime.expressions.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -463,6 +463,7 @@
         <div class="card-title">
           One-Shot Reachy Mini Expressions &amp; Living Idle
           <span>
+            <span id="badge-face-track" class="badge badge-neutral" style="margin-right:6px;">No Camera</span>
             <span id="expr-patience" class="badge badge-neutral" style="margin-right:6px;">Patience: 100 / 100</span>
             <span id="badge-expr-status" class="badge badge-ok">Ready</span>
           </span>
@@ -471,10 +472,12 @@
           <div>
             <div class="metric-sub" id="expr-feedback">Click any expression below to play it once on Reachy Mini.</div>
             <div class="metric-sub" id="expr-last-played">Last played: none</div>
+            <div class="metric-sub" id="face-track-detail">Face tracking: waiting for camera</div>
           </div>
           <div class="btn-row" style="margin-top:0;">
             <button onclick="triggerExpression('idle')">Play Idle Cycle</button>
             <button id="btn-expr-idle-toggle" onclick="toggleExpressionIdle()">Auto-Idle: OFF</button>
+            <button id="btn-face-track-toggle" onclick="toggleFaceTracking()">Face Tracking: ON</button>
             <button class="danger" onclick="stopExpression()">Stop Active Move</button>
           </div>
         </div>
@@ -1034,6 +1037,43 @@
         lastPlayedEl.textContent = `Last played: ${lp.category} -> [${(lp.moves || []).join(", ")}] (prio ${lp.priority})`;
       }
 
+      // Face Tracking Status
+      const ft = d.face_tracking || {};
+      window._faceTrackEnabled = !!ft.enabled;
+      const ftBadge = document.getElementById("badge-face-track");
+      const ftDetail = document.getElementById("face-track-detail");
+      const ftBtn = document.getElementById("btn-face-track-toggle");
+      if (ftBadge) {
+        if (!ft.enabled) {
+          ftBadge.className = "badge badge-neutral";
+          ftBadge.textContent = "Face Track: OFF";
+        } else if (!ft.camera_available) {
+          ftBadge.className = "badge badge-neutral";
+          ftBadge.textContent = "No Camera";
+        } else if (ft.face_visible) {
+          ftBadge.className = "badge badge-ok";
+          ftBadge.textContent = "Face Locked";
+        } else {
+          ftBadge.className = "badge badge-warn";
+          ftBadge.textContent = "Searching";
+        }
+      }
+      if (ftDetail) {
+        if (!ft.enabled) {
+          ftDetail.textContent = "Face tracking paused by operator.";
+        } else if (!ft.camera_available) {
+          ftDetail.textContent = "Face tracking ready (no live camera frame — organic idle active).";
+        } else if (ft.face_visible) {
+          ftDetail.textContent = `Face locked: yaw ${ft.target_yaw_deg}°, pitch ${ft.target_pitch_deg}° (weight ${ft.tracking_weight})`;
+        } else {
+          const away = ft.seconds_since_seen !== null && ft.seconds_since_seen !== undefined ? `${ft.seconds_since_seen}s ago` : "scanning";
+          ftDetail.textContent = `Searching for face (${away}, weight ${ft.tracking_weight})`;
+        }
+      }
+      if (ftBtn) {
+        ftBtn.textContent = ft.enabled ? "Face Tracking: ON" : "Face Tracking: OFF";
+      }
+
       const wk = d.wake || { enabled: true, awake: false, remaining_sec: 0, wake_words: ["dona"], window_sec: 0 };
       window._wakeEnabled = !!wk.enabled;
       const wakeBadge = document.getElementById("badge-wake");
@@ -1284,6 +1324,13 @@
       const fb = document.getElementById("expr-feedback");
       if (fb && res.ok && res.expression) {
         fb.textContent = res.expression.idle_enabled ? "Auto-idle breathing enabled." : "Auto-idle paused.";
+      }
+    }
+    async function toggleFaceTracking() {
+      const res = await apiPost("/api/face_tracking", { enabled: !window._faceTrackEnabled });
+      const fb = document.getElementById("expr-feedback");
+      if (fb && res.ok && res.face_tracking) {
+        fb.textContent = res.face_tracking.enabled ? "Face tracking enabled." : "Face tracking paused.";
       }
     }
     async function resetExpressionEscalation(category) {

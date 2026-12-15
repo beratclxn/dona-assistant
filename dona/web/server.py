@@ -47,6 +47,10 @@ class ExpressionResetPayload(BaseModel):
     category: str
 
 
+class FaceTrackingPayload(BaseModel):
+    enabled: bool
+
+
 class MoodPayload(BaseModel):
     mood: str
 
@@ -178,6 +182,7 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
             alarms=getattr(runtime, "alarms", None),
             calendar=getattr(runtime, "calendar", None),
             expressions=getattr(runtime, "expressions", None),
+            face_tracker=getattr(runtime, "face_tracker", None),
         )
 
     @app.get("/", response_class=HTMLResponse)
@@ -274,6 +279,18 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
         mgr.reset_escalation(cat)
         hub.add_event("expression", f"Reset expression escalation for '{cat}'.")
         return {"ok": True, "expression": mgr.get_status()}
+
+    @app.post("/api/face_tracking")
+    async def toggle_face_tracking(payload: FaceTrackingPayload) -> dict[str, Any]:
+        ft = getattr(runtime, "face_tracker", None)
+        if ft is None:
+            raise HTTPException(status_code=503, detail="FaceTracker not initialized")
+        ft.set_enabled(bool(payload.enabled))
+        hub.add_event(
+            "vision",
+            f"Face tracking {'enabled' if payload.enabled else 'paused'} from Admin UI.",
+        )
+        return {"ok": True, "face_tracking": ft.get_status()}
 
     @app.post("/api/mood")
     async def post_mood(payload: MoodPayload) -> dict[str, Any]:
@@ -628,8 +645,11 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
 
         act = payload.action.strip().lower()
         mgr = getattr(runtime, "expressions", None)
+        ft = getattr(runtime, "face_tracker", None)
         if act == "wake_up":
             ok = await asyncio.to_thread(runtime.robot.wake_up)
+            if ok and ft is not None and runtime.config.face_tracking_enabled:
+                ft.set_enabled(True)
             if (
                 ok
                 and mgr is not None
@@ -639,6 +659,8 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
                 mgr.start_idle()
             hub.add_event("robot", "Sent wake_up to Reachy Mini.")
         elif act == "sleep":
+            if ft is not None:
+                ft.set_enabled(False)
             if mgr is not None:
                 mgr.stop_idle()
             ok = await asyncio.to_thread(runtime.robot.goto_sleep)

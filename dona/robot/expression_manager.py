@@ -130,6 +130,7 @@ class IdleBreathingMove(_SDKMove):
         antenna_base_deg: float = 8.0,
         antenna_amp_deg: float = 6.5,
         phase_offset_sec: float = 0.0,
+        gaze_provider: Optional[Callable[[], tuple[float, float, float]]] = None,
     ) -> None:
         self._duration = max(0.5, float(duration_sec))
         self.breathing_period_sec = max(0.5, float(breathing_period_sec))
@@ -140,6 +141,7 @@ class IdleBreathingMove(_SDKMove):
         self.antenna_base_deg = float(antenna_base_deg)
         self.antenna_amp_deg = float(antenna_amp_deg)
         self.phase_offset_sec = float(phase_offset_sec)
+        self._gaze_provider = gaze_provider
         self.description = "idle_breathing"
 
     @property
@@ -153,15 +155,29 @@ class IdleBreathingMove(_SDKMove):
     def evaluate(self, t: float):
         u = max(0.0, float(t)) + self.phase_offset_sec
         breath = math.sin(2.0 * math.pi * u / self.breathing_period_sec)
-        pitch_deg = self.pitch_amp_deg * breath
+        breathing_pitch_deg = self.pitch_amp_deg * breath
         z_mm = self.z_amp_mm * breath
 
         # Incommensurate slow waves produce natural, non-repetitive micro-glances.
-        yaw_deg = self.yaw_amp_deg * (
+        wander_yaw_deg = self.yaw_amp_deg * (
             0.65 * math.sin(2.0 * math.pi * u / 13.0)
             + 0.35 * math.sin(2.0 * math.pi * u / 21.3 + 0.8)
         )
-        roll_deg = self.roll_amp_deg * math.sin(2.0 * math.pi * u / 9.7 + 0.4)
+        wander_roll_deg = self.roll_amp_deg * math.sin(2.0 * math.pi * u / 9.7 + 0.4)
+
+        gaze_yaw = 0.0
+        gaze_pitch = 0.0
+        weight = 0.0
+        if self._gaze_provider is not None:
+            try:
+                gaze_yaw, gaze_pitch, raw_w = self._gaze_provider()
+                weight = max(0.0, min(1.0, float(raw_w)))
+            except Exception:
+                weight = 0.0
+
+        yaw_deg = weight * float(gaze_yaw) + (1.0 - 0.85 * weight) * wander_yaw_deg
+        pitch_deg = weight * float(gaze_pitch) + breathing_pitch_deg
+        roll_deg = (1.0 - 0.5 * weight) * wander_roll_deg
 
         ant_common = self.antenna_amp_deg * math.sin(2.0 * math.pi * u / 5.8 + 0.3)
         ant_asym = (0.35 * self.antenna_amp_deg) * math.sin(2.0 * math.pi * u / 8.3 + 1.1)
@@ -233,6 +249,7 @@ class ExpressionManager:
         dry_run: bool = False,
         rng: Optional[random.Random] = None,
         auto_idle: bool = False,
+        gaze_provider: Optional[Callable[[], tuple[float, float, float]]] = None,
     ) -> None:
         self.robot = robot
         self.config_path = Path(config_path) if config_path else DEFAULT_EXPRESSIONS_YAML
@@ -279,6 +296,7 @@ class ExpressionManager:
         self._idle_enabled: bool = bool(auto_idle and self.idle_config.get("enabled", True))
         self._idle_phase_sec: float = 0.0
         self._last_was_idle: bool = False
+        self._gaze_provider = gaze_provider
 
         self._worker = threading.Thread(
             target=self._worker_loop,
@@ -726,6 +744,14 @@ class ExpressionManager:
                 "last_played": dict(self._last_played) if self._last_played else None,
             }
 
+    def set_gaze_provider(
+        self,
+        provider: Optional[Callable[[], tuple[float, float, float]]],
+    ) -> None:
+        """Attach or clear a dynamic (yaw_deg, pitch_deg, weight) gaze provider for idle."""
+        with self._cv:
+            self._gaze_provider = provider
+
     def _build_idle_move(self) -> IdleBreathingMove:
         cfg = self.idle_config
         return IdleBreathingMove(
@@ -738,6 +764,7 @@ class ExpressionManager:
             antenna_base_deg=float(cfg.get("antenna_base_deg", 8.0)),
             antenna_amp_deg=float(cfg.get("antenna_amp_deg", 6.5)),
             phase_offset_sec=self._idle_phase_sec,
+            gaze_provider=self._gaze_provider,
         )
 
     def _worker_loop(self) -> None:
