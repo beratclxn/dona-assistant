@@ -190,6 +190,16 @@
     .sim-progress-wrap { width: 220px; height: 8px; background: rgba(92, 29, 4, 0.18); border-radius: 99px; overflow: hidden; }
     .sim-progress-fill { height: 100%; width: 0%; background: #B54708; transition: width 0.3s linear; }
     button.scenario-btn.active { background: #FEF0C7; border-color: #B54708; color: #5C1D04; box-shadow: 0 0 0 2px rgba(181, 71, 8, 0.25); }
+    .expr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; margin-top: 8px; }
+    button.expr-btn {
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      gap: 2px;
+      padding: 9px 11px;
+    }
+    .expr-sub { font-family: var(--mono); font-size: 0.7rem; font-weight: 500; color: var(--muted); }
+    button.expr-btn.danger .expr-sub { color: #7A271A; }
     .alarm-banner {
       display: none;
       background: #FEE4E2; border-bottom: 3px solid #D92D20; color: #7A271A;
@@ -287,6 +297,7 @@
     <!-- TAB NAVIGATION -->
     <nav class="tab-bar" role="tablist">
       <button class="tab-btn active" onclick="switchTab('overview', this)">Overview &amp; Chat</button>
+      <button class="tab-btn" onclick="switchTab('expressions', this)">Expressions</button>
       <button class="tab-btn" onclick="switchTab('audio', this)">Audio &amp; Puppet</button>
       <button class="tab-btn" onclick="switchTab('brain', this)">Brain &amp; LLM X-Ray</button>
       <button class="tab-btn" onclick="switchTab('robot', this)">Diagnostics &amp; Export</button>
@@ -446,7 +457,136 @@
       </div>
     </section>
 
-    <!-- TAB 2: AUDIO & PUPPET -->
+    <!-- TAB 2: EXPRESSIONS -->
+    <section id="tab-expressions" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          One-Shot Reachy Mini Expressions &amp; Living Idle
+          <span>
+            <span id="expr-patience" class="badge badge-neutral" style="margin-right:6px;">Patience: 100 / 100</span>
+            <span id="badge-expr-status" class="badge badge-ok">Ready</span>
+          </span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div>
+            <div class="metric-sub" id="expr-feedback">Click any expression below to play it once on Reachy Mini.</div>
+            <div class="metric-sub" id="expr-last-played">Last played: none</div>
+          </div>
+          <div class="btn-row" style="margin-top:0;">
+            <button onclick="triggerExpression('idle')">Play Idle Cycle</button>
+            <button id="btn-expr-idle-toggle" onclick="toggleExpressionIdle()">Auto-Idle: OFF</button>
+            <button class="danger" onclick="stopExpression()">Stop Active Move</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Conversational &amp; Social Expressions</div>
+        <div class="expr-grid">
+          <button class="expr-btn" onclick="triggerExpression('sees_you')">
+            <span>Sees You</span><span class="expr-sub">welcoming1 / loving1</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('listening')">
+            <span>Listening</span><span class="expr-sub">attentive1 / attentive2</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('thinking')">
+            <span>Thinking</span><span class="expr-sub">thoughtful1 / thoughtful2</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('disagreeing')">
+            <span>Disagreeing</span><span class="expr-sub">no1 / displeased1–2</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('disapproving')">
+            <span>Disapproving</span><span class="expr-sub">no_excited1</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('embarrassed')">
+            <span>Embarrassed</span><span class="expr-sub">shy1 / shy2</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('suspicious')">
+            <span>Suspicious</span><span class="expr-sub">curious1 0.7× + hold + side-eye</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('calming_down')">
+            <span>Calming Down</span><span class="expr-sub">calming1</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('funny_idiom')">
+            <span>Funny Idiom</span><span class="expr-sub">laughing1 / laughing2</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('obeyed')">
+            <span>Obeyed</span><span class="expr-sub">success1 / proud1</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('sad_ignored')">
+            <span>Sad / Ignored</span><span class="expr-sub">sad1 / lonely1</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('stt_tts_failure')">
+            <span>STT / TTS Failure</span><span class="expr-sub">confused1 / incomprehensible2 / lost1</span>
+          </button>
+        </div>
+
+        <div class="card-title" style="margin-top:16px;">Sudden Changes</div>
+        <div class="expr-grid">
+          <button class="expr-btn" onclick="triggerExpression('sudden_change', { event_type: 'surprised' })">
+            <span>Surprised</span><span class="expr-sub">surprised1 / surprised2</span>
+          </button>
+          <button class="expr-btn danger" onclick="triggerExpression('sudden_change', { event_type: 'fear' })">
+            <span>Fear (Smoke / Gas)</span><span class="expr-sub">fear1 · priority 100</span>
+          </button>
+          <button class="expr-btn danger" onclick="triggerExpression('sudden_change', { event_type: 'furious' })">
+            <span>Furious (Smoking)</span><span class="expr-sub">furious1 · priority 100</span>
+          </button>
+          <button class="expr-btn" onclick="triggerExpression('sudden_change', { event_type: 'oops', extra_categories: ['embarrassed'] })">
+            <span>Oops + Shy (False Alarm)</span><span class="expr-sub">oops1–2 + shy1–2</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-equal">
+        <div class="card">
+          <div class="card-title">
+            Being Late Escalation (being_late)
+            <button onclick="resetExpressionEscalation('being_late')" style="padding:4px 9px;">Reset</button>
+          </div>
+          <div class="expr-grid">
+            <button class="expr-btn" onclick="triggerExpression('being_late', { step: 0 })">
+              <span>1 · 15m Left</span><span class="expr-sub">inquiring2</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('being_late', { step: 1 })">
+              <span>2 · 5m Left</span><span class="expr-sub">come1</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('being_late', { step: 2 })">
+              <span>3 · Time to Go</span><span class="expr-sub">uncertain1</span>
+            </button>
+            <button class="expr-btn danger" onclick="triggerExpression('being_late', { step: 3 })">
+              <span>4 · Overdue</span><span class="expr-sub">frustrated1</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            Morning Alarm Escalation (morning_alarm)
+            <button onclick="resetExpressionEscalation('morning_alarm')" style="padding:4px 9px;">Reset</button>
+          </div>
+          <div class="expr-grid">
+            <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 0 })">
+              <span>0 · Initial Ring</span><span class="expr-sub">cheerful1</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 1 })">
+              <span>1 · 1st Snooze</span><span class="expr-sub">impatient1 / impatient2</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 2 })">
+              <span>2 · 2nd Snooze</span><span class="expr-sub">irritated1</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 3 })">
+              <span>3 · 3rd Snooze</span><span class="expr-sub">frustrated1</span>
+            </button>
+            <button class="expr-btn danger" onclick="triggerExpression('morning_alarm', { step: 4 })">
+              <span>4 · 4th Snooze</span><span class="expr-sub">rage1</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AUDIO & PUPPET -->
     <section id="tab-audio" class="tab-pane">
       <div class="grid-equal">
         <div class="card">
@@ -862,6 +1002,38 @@
       document.getElementById("brain-escalations").textContent = escEntries.length
         ? "Escalations: " + escEntries.map(([k, v]) => `${k}×${v}`).join(", ") : "Escalations: none";
 
+      // Expression Manager Status
+      const exp = d.expression || {};
+      window._idleEnabled = !!exp.idle_enabled;
+      const exprPat = document.getElementById("expr-patience");
+      const exprBadge = document.getElementById("badge-expr-status");
+      const idleBtn = document.getElementById("btn-expr-idle-toggle");
+      const lastPlayedEl = document.getElementById("expr-last-played");
+      if (exprPat) {
+        const pat = d.brain.patience ?? 100;
+        exprPat.textContent = `Patience: ${pat} / 100`;
+        exprPat.className = pat <= 30 ? "badge badge-danger" : (pat <= 65 ? "badge badge-warn" : "badge badge-neutral");
+      }
+      if (exprBadge) {
+        if (exp.is_idle_moving) {
+          exprBadge.className = "badge badge-neutral";
+          exprBadge.textContent = "Idle Breathing";
+        } else if (exp.is_playing && exp.active_category) {
+          exprBadge.className = "badge badge-ok";
+          exprBadge.textContent = `Playing: ${exp.active_category}`;
+        } else {
+          exprBadge.className = "badge badge-ok";
+          exprBadge.textContent = "Ready";
+        }
+      }
+      if (idleBtn) {
+        idleBtn.textContent = exp.idle_enabled ? "Auto-Idle: ON" : "Auto-Idle: OFF";
+      }
+      if (lastPlayedEl && exp.last_played) {
+        const lp = exp.last_played;
+        lastPlayedEl.textContent = `Last played: ${lp.category} -> [${(lp.moves || []).join(", ")}] (prio ${lp.priority})`;
+      }
+
       const wk = d.wake || { enabled: true, awake: false, remaining_sec: 0, wake_words: ["dona"], window_sec: 0 };
       window._wakeEnabled = !!wk.enabled;
       const wakeBadge = document.getElementById("badge-wake");
@@ -1086,6 +1258,39 @@
       await apiPost("/api/chat", { text: txt });
     }
     async function setMood(mood) { await apiPost("/api/mood", { mood }); }
+    async function triggerExpression(category, opts = {}) {
+      const fb = document.getElementById("expr-feedback");
+      if (fb) fb.textContent = `Triggering '${category}'…`;
+      const payload = { category, force: true };
+      if (opts.event_type !== undefined) payload.event_type = opts.event_type;
+      if (opts.step !== undefined) payload.step = opts.step;
+      if (opts.extra_categories !== undefined) payload.extra_categories = opts.extra_categories;
+      const res = await apiPost("/api/expression", payload);
+      if (fb) {
+        if (res.ok) {
+          fb.textContent = `Triggered ${res.category} -> [${(res.moves || []).join(", ")}] (prio ${res.priority})`;
+        } else {
+          fb.textContent = `Skipped '${category}': ${res.error || res.reason || "busy"}`;
+        }
+      }
+    }
+    async function stopExpression() {
+      const res = await apiPost("/api/expression/stop", {});
+      const fb = document.getElementById("expr-feedback");
+      if (fb) fb.textContent = res.ok ? "Stopped active expression." : (res.error || "Stop failed");
+    }
+    async function toggleExpressionIdle() {
+      const res = await apiPost("/api/expression/idle", { enabled: !window._idleEnabled });
+      const fb = document.getElementById("expr-feedback");
+      if (fb && res.ok && res.expression) {
+        fb.textContent = res.expression.idle_enabled ? "Auto-idle breathing enabled." : "Auto-idle paused.";
+      }
+    }
+    async function resetExpressionEscalation(category) {
+      const res = await apiPost("/api/expression/reset", { category });
+      const fb = document.getElementById("expr-feedback");
+      if (fb && res.ok) fb.textContent = `Reset escalation state for '${category}'.`;
+    }
     async function resetHydration() { await apiPost("/api/hydration/reset"); }
     async function mockAction(action) { await apiPost("/api/mock", { action }); }
     async function startScenario(scenarioId) { await apiPost("/api/scenario/start", { scenario_id: scenarioId }); }

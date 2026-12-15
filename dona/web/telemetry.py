@@ -298,6 +298,8 @@ class TelemetryHub:
                     "active_category": None,
                     "active_priority": 0,
                     "active_moves": [],
+                    "idle_enabled": False,
+                    "is_idle_moving": False,
                     "escalation": {},
                     "last_played": None,
                 },

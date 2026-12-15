@@ -35,6 +35,16 @@ class ExpressionPayload(BaseModel):
     category: str
     event_type: str | None = None
     step: int | None = None
+    extra_categories: list[str] | None = None
+    force: bool = False
+
+
+class ExpressionIdlePayload(BaseModel):
+    enabled: bool
+
+
+class ExpressionResetPayload(BaseModel):
+    category: str
 
 
 class MoodPayload(BaseModel):
@@ -217,6 +227,8 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
                 patience=getattr(runtime.state, "patience", None),
                 event_type=payload.event_type,
                 step=payload.step,
+                extra_categories=payload.extra_categories,
+                force=bool(payload.force),
             )
         except KeyError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -229,6 +241,39 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
             "preempted": res.preempted,
             "reason": res.reason,
         }
+
+    @app.post("/api/expression/stop")
+    async def stop_expression() -> dict[str, Any]:
+        mgr = getattr(runtime, "expressions", None)
+        if mgr is None:
+            raise HTTPException(status_code=503, detail="ExpressionManager not initialized")
+        mgr.stop()
+        hub.add_event("expression", "Stopped active Reachy Mini expression.")
+        return {"ok": True, "expression": mgr.get_status()}
+
+    @app.post("/api/expression/idle")
+    async def toggle_expression_idle(payload: ExpressionIdlePayload) -> dict[str, Any]:
+        mgr = getattr(runtime, "expressions", None)
+        if mgr is None:
+            raise HTTPException(status_code=503, detail="ExpressionManager not initialized")
+        if payload.enabled:
+            mgr.start_idle()
+        else:
+            mgr.stop_idle()
+        hub.add_event("expression", f"Auto-idle motion {'enabled' if payload.enabled else 'paused'} from Admin UI.")
+        return {"ok": True, "expression": mgr.get_status()}
+
+    @app.post("/api/expression/reset")
+    async def reset_expression_escalation(payload: ExpressionResetPayload) -> dict[str, Any]:
+        mgr = getattr(runtime, "expressions", None)
+        if mgr is None:
+            raise HTTPException(status_code=503, detail="ExpressionManager not initialized")
+        cat = payload.category.strip()
+        if not cat:
+            raise HTTPException(status_code=400, detail="Category required")
+        mgr.reset_escalation(cat)
+        hub.add_event("expression", f"Reset expression escalation for '{cat}'.")
+        return {"ok": True, "expression": mgr.get_status()}
 
     @app.post("/api/mood")
     async def post_mood(payload: MoodPayload) -> dict[str, Any]:

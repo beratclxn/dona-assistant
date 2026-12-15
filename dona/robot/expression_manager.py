@@ -537,6 +537,7 @@ class ExpressionManager:
         priority: Optional[int | str] = None,
         blocking: bool = False,
         extra_categories: Optional[list[str]] = None,
+        force: bool = False,
     ) -> PlaybackResult:
         """Select and play an expression for the given category respecting priority rules."""
         with self._cv:
@@ -576,7 +577,7 @@ class ExpressionManager:
 
         with self._cv:
             if self._is_playing:
-                if effective_priority <= self._active_priority:
+                if effective_priority <= self._active_priority and not force:
                     logger.debug(
                         "Ignoring expression '%s' (priority %d <= active '%s' priority %d).",
                         category,

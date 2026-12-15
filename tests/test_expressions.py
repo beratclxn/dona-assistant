@@ -477,6 +477,64 @@ class TestStateAlarmsIntegration(unittest.TestCase):
             "funny_idiom",
         )
 
+    def test_admin_expression_endpoints_and_ui_section(self) -> None:
+        from starlette.testclient import TestClient
+
+        from dona.main import build_runtime
+        from dona.web.server import create_admin_app
+
+        cfg = DonaConfig()
+        runtime = build_runtime(cfg, mock_sensors=True, ui_only=True)
+        app = create_admin_app(runtime, runtime.hub)
+        try:
+            with TestClient(app) as client:
+                home = client.get("/")
+                self.assertEqual(home.status_code, 200)
+                html = home.text
+                self.assertIn('id="tab-expressions"', html)
+                self.assertIn("triggerExpression", html)
+                for cat in ("morning_alarm", "being_late", "suspicious", "idle"):
+                    self.assertIn(cat, html)
+
+                st = client.get("/api/state").json()
+                self.assertIn("patience", st["brain"])
+                self.assertIn("idle_enabled", st["expression"])
+
+                r1 = client.post("/api/expression", json={"category": "sees_you", "force": True})
+                self.assertEqual(r1.status_code, 200)
+                self.assertTrue(r1.json()["ok"])
+
+                r2 = client.post(
+                    "/api/expression",
+                    json={
+                        "category": "sudden_change",
+                        "event_type": "oops",
+                        "extra_categories": ["embarrassed"],
+                        "force": True,
+                    },
+                )
+                self.assertEqual(r2.status_code, 200)
+                self.assertEqual(len(r2.json()["moves"]), 2)
+
+                r3 = client.post(
+                    "/api/expression",
+                    json={"category": "morning_alarm", "step": 4, "force": True},
+                )
+                self.assertEqual(r3.status_code, 200)
+                self.assertEqual(r3.json()["moves"], ["rage1"])
+
+                self.assertEqual(
+                    client.post("/api/expression/idle", json={"enabled": True}).status_code,
+                    200,
+                )
+                self.assertTrue(client.post("/api/expression/idle", json={"enabled": False}).json()["ok"])
+                self.assertTrue(
+                    client.post("/api/expression/reset", json={"category": "morning_alarm"}).json()["ok"]
+                )
+                self.assertTrue(client.post("/api/expression/stop").json()["ok"])
+        finally:
+            runtime.expressions.close()
+
 
 if __name__ == "__main__":
     unittest.main()
