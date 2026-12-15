@@ -765,6 +765,52 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         self.assertIn("STT_DEVICE=cpu", bat_text)
         self.assertIn("STT_COMPUTE_TYPE=int8", bat_text)
 
+    def test_apply_rtx2050_profile_preserves_custom_keys_and_creates_backup(self) -> None:
+        import os
+        import tempfile
+        from unittest.mock import patch
+
+        from dona.apply_rtx2050_profile import apply_rtx2050_profile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env_path = root / ".env"
+            original = "SERIAL_PORT=COM7\nTEMP_OFFSET_C=-2.5\nOPENAI_MODEL=qwen3:8b\nICS_FOLDER=C:/cal\n"
+            env_path.write_text(original, encoding="utf-8")
+
+            apply_rtx2050_profile(env_path=env_path, project_root=root)
+
+            backup = root / ".env.bak"
+            self.assertTrue(backup.exists())
+            self.assertEqual(backup.read_text(encoding="utf-8"), original)
+
+            updated_text = env_path.read_text(encoding="utf-8")
+            self.assertIn("SERIAL_PORT=COM7", updated_text)
+            self.assertIn("TEMP_OFFSET_C=-2.5", updated_text)
+            self.assertIn("ICS_FOLDER=C:/cal", updated_text)
+            self.assertIn("OPENAI_MODEL=qwen2.5:1.5b", updated_text)
+            self.assertIn("STT_MODEL=base.en", updated_text)
+            self.assertIn("STT_DEVICE=cpu", updated_text)
+            self.assertIn("STT_COMPUTE_TYPE=int8", updated_text)
+            self.assertIn("FACE_TRACKING_ENABLED=false", updated_text)
+
+            with patch.dict(os.environ, {}, clear=True):
+                cfg = DonaConfig.from_env(env_path)
+                self.assertEqual(cfg.serial_port, "COM7")
+                self.assertEqual(cfg.temp_offset_c, -2.5)
+                self.assertEqual(cfg.llm_backend, "openai_compat")
+                self.assertEqual(cfg.openai_model, "qwen2.5:1.5b")
+                self.assertEqual(cfg.stt_model, "base.en")
+                self.assertEqual(cfg.stt_device, "cpu")
+                self.assertEqual(cfg.stt_compute_type, "int8")
+                self.assertFalse(cfg.face_tracking_enabled)
+
+        setup_bat = Path(__file__).resolve().parent.parent / "Setup-RTX2050-ReachyApp.bat"
+        self.assertTrue(setup_bat.exists())
+        setup_text = setup_bat.read_text(encoding="utf-8")
+        self.assertIn("dona.apply_rtx2050_profile", setup_text)
+        self.assertIn("dona.register_reachy_app", setup_text)
+
 
 if __name__ == "__main__":
     unittest.main()

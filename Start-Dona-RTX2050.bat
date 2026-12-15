@@ -77,9 +77,15 @@ echo   [3] Admin Panel Only ^(Instant Dashboard, no AI weights^)
 echo   [4] Reachy Mini Control ^(Physical or Sim^) + Live Arduino + Admin Panel
 echo   [5] Reachy Mini 3D Simulation ^(--sim^) + Live Arduino Nano + Admin Panel
 echo   [6] Reachy Mini 3D Simulation ^(--sim^) + Mock Sensors + Admin Panel
+echo   [7] Configure .env + Reachy Mini Control App for RTX 2050 ^(then click Play in Reachy App^)
 echo.
-set /p MODE="Enter choice [1-6] (default 2): "
+set /p MODE="Enter choice [1-7] (default 2): "
 if "%MODE%"=="" set "MODE=2"
+
+if "%MODE%"=="7" (
+    call "%~dp0Setup-RTX2050-ReachyApp.bat"
+    exit /b %errorlevel%
+)
 
 set "ARGS=--no-robot --mock-sensors"
 if "%MODE%"=="1" set "ARGS=--no-robot"
