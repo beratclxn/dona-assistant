@@ -51,11 +51,11 @@ if errorlevel 1 (
     exit /b 1
 )
 
-for %%D in ("%LOCALAPPDATA%\com.pollen-robotics.reachy-mini\apps_venv\Scripts\python.exe" "%APPDATA%\com.pollen-robotics.reachy-mini\apps_venv\Scripts\python.exe") do (
-    if exist "%%~D" (
-        echo Registering Dona inside Reachy Mini Control apps_venv...
-        "%%~D" -m pip install -e .
-    )
+echo Registering Dona inside Reachy Mini Control apps_venv...
+".venv\Scripts\python.exe" -m dona.register_reachy_app
+if errorlevel 1 (
+    echo [NOTE] Could not register Dona in Reachy Mini Control yet.
+    echo        Open Reachy Mini Control once ^(Sim or Physical^), then run Register-Reachy-App.bat.
 )
 
 if not exist ".env" (

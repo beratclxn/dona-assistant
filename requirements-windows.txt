@@ -11,8 +11,8 @@ uvicorn>=0.32.0
 websockets>=13.0
 huggingface-hub>=0.24.0
 
-# Reachy Mini SDK
-reachy-mini>=1.0.0
+# Reachy Mini SDK (includes MuJoCo 3D simulation support)
+reachy-mini[mujoco]>=1.0.0
 
 # Windows / CUDA local Speech-to-Text & Text-to-Speech
 # (LLM runs via Ollama / LM Studio / vLLM OpenAI-compatible endpoint on RTX 3060)

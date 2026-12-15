@@ -40,15 +40,8 @@ else
   .venv/bin/pip install --no-deps -e .
 fi
 
-REACHY_APPS_PY="$HOME/Library/Application Support/com.pollen-robotics.reachy-mini/apps_venv/bin/python"
-if [ -x "$REACHY_APPS_PY" ]; then
-  echo "Registering Dona inside Reachy Mini Control.app..."
-  if command -v uv >/dev/null 2>&1; then
-    uv pip install --python "$REACHY_APPS_PY" -e . || true
-  else
-    "$REACHY_APPS_PY" -m pip install -e . || true
-  fi
-fi
+echo "Registering Dona inside Reachy Mini Control.app (if installed)..."
+.venv/bin/python -m dona.register_reachy_app || true
 
 if [ ! -f ".env" ] && [ -f ".env.example" ]; then
   cp .env.example .env
