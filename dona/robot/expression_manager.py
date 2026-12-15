@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import logging
+import math
 from pathlib import Path
 import random
 import threading
 import time
 from typing import Any, Callable, Optional
 
+import numpy as np
 import yaml
 
 from dona.robot.controller import RobotInterface
@@ -78,6 +80,107 @@ class TimeScaledMove(_SDKMove):
         return self._base_move.evaluate(src_t)
 
 
+def _build_head_pose_4x4(
+    *,
+    z_mm: float = 0.0,
+    roll_deg: float = 0.0,
+    pitch_deg: float = 0.0,
+    yaw_deg: float = 0.0,
+) -> np.ndarray:
+    """Create a 4x4 homogeneous head pose matrix using Reachy SDK or scipy fallback."""
+    try:
+        from reachy_mini.utils import create_head_pose
+
+        return np.asarray(
+            create_head_pose(
+                z=float(z_mm),
+                roll=float(roll_deg),
+                pitch=float(pitch_deg),
+                yaw=float(yaw_deg),
+                mm=True,
+                degrees=True,
+            ),
+            dtype=np.float64,
+        )
+    except Exception:
+        from scipy.spatial.transform import Rotation
+
+        pose = np.eye(4, dtype=np.float64)
+        pose[:3, :3] = Rotation.from_euler(
+            "xyz",
+            [float(roll_deg), float(pitch_deg), float(yaw_deg)],
+            degrees=True,
+        ).as_matrix()
+        pose[2, 3] = float(z_mm) / 1000.0
+        return pose
+
+
+class IdleBreathingMove(_SDKMove):
+    """Subtle organic breathing, micro-glance, and antenna sway move for idle state."""
+
+    def __init__(
+        self,
+        *,
+        duration_sec: float = 12.0,
+        breathing_period_sec: float = 4.5,
+        pitch_amp_deg: float = 2.2,
+        z_amp_mm: float = 2.0,
+        yaw_amp_deg: float = 7.5,
+        roll_amp_deg: float = 2.8,
+        antenna_base_deg: float = 8.0,
+        antenna_amp_deg: float = 6.5,
+        phase_offset_sec: float = 0.0,
+    ) -> None:
+        self._duration = max(0.5, float(duration_sec))
+        self.breathing_period_sec = max(0.5, float(breathing_period_sec))
+        self.pitch_amp_deg = float(pitch_amp_deg)
+        self.z_amp_mm = float(z_amp_mm)
+        self.yaw_amp_deg = float(yaw_amp_deg)
+        self.roll_amp_deg = float(roll_amp_deg)
+        self.antenna_base_deg = float(antenna_base_deg)
+        self.antenna_amp_deg = float(antenna_amp_deg)
+        self.phase_offset_sec = float(phase_offset_sec)
+        self.description = "idle_breathing"
+
+    @property
+    def sound_path(self) -> Optional[Path]:
+        return None
+
+    @property
+    def duration(self) -> float:
+        return self._duration
+
+    def evaluate(self, t: float):
+        u = max(0.0, float(t)) + self.phase_offset_sec
+        breath = math.sin(2.0 * math.pi * u / self.breathing_period_sec)
+        pitch_deg = self.pitch_amp_deg * breath
+        z_mm = self.z_amp_mm * breath
+
+        # Incommensurate slow waves produce natural, non-repetitive micro-glances.
+        yaw_deg = self.yaw_amp_deg * (
+            0.65 * math.sin(2.0 * math.pi * u / 13.0)
+            + 0.35 * math.sin(2.0 * math.pi * u / 21.3 + 0.8)
+        )
+        roll_deg = self.roll_amp_deg * math.sin(2.0 * math.pi * u / 9.7 + 0.4)
+
+        ant_common = self.antenna_amp_deg * math.sin(2.0 * math.pi * u / 5.8 + 0.3)
+        ant_asym = (0.35 * self.antenna_amp_deg) * math.sin(2.0 * math.pi * u / 8.3 + 1.1)
+        antennas = np.deg2rad(
+            [
+                self.antenna_base_deg + ant_common + ant_asym,
+                self.antenna_base_deg + ant_common - ant_asym,
+            ]
+        ).astype(np.float64)
+
+        head_pose = _build_head_pose_4x4(
+            z_mm=z_mm,
+            roll_deg=roll_deg,
+            pitch_deg=pitch_deg,
+            yaw_deg=yaw_deg,
+        )
+        return head_pose, antennas, 0.0
+
+
 @dataclass(frozen=True)
 class MoveStep:
     """Single resolved expression move in a sequence."""
@@ -113,6 +216,7 @@ class _PlaybackJob:
     cancel_event: threading.Event
     done_event: threading.Event
     patience: Optional[int] = None
+    is_idle: bool = False
 
 
 class ExpressionManager:
@@ -128,6 +232,7 @@ class ExpressionManager:
         move_loader: Optional[Callable[[str], Any]] = None,
         dry_run: bool = False,
         rng: Optional[random.Random] = None,
+        auto_idle: bool = False,
     ) -> None:
         self.robot = robot
         self.config_path = Path(config_path) if config_path else DEFAULT_EXPRESSIONS_YAML
@@ -149,6 +254,8 @@ class ExpressionManager:
             str(k): int(v) for k, v in (self._config.get("priorities") or {}).items()
         }
         self.categories: dict[str, dict[str, Any]] = dict(self._config.get("categories") or {})
+        self.idle_config: dict[str, Any] = dict(self._config.get("idle") or {})
+        self._idle_priority = self._resolve_priority(self.idle_config.get("priority", "idle"), default=0)
 
         self._move_loader = move_loader or _default_move_loader
         self.dry_run = bool(dry_run)
@@ -169,6 +276,9 @@ class ExpressionManager:
         self._last_played: Optional[dict[str, Any]] = None
         self._active_job: Optional[_PlaybackJob] = None
         self._pending_job: Optional[_PlaybackJob] = None
+        self._idle_enabled: bool = bool(auto_idle and self.idle_config.get("enabled", True))
+        self._idle_phase_sec: float = 0.0
+        self._last_was_idle: bool = False
 
         self._worker = threading.Thread(
             target=self._worker_loop,
@@ -314,6 +424,14 @@ class ExpressionManager:
         advance: bool,
         priority_override: Optional[int | str],
     ) -> tuple[list[MoveStep], int, str, Optional[int]]:
+        if category == "idle":
+            prio = (
+                self._resolve_priority(priority_override, default=self._idle_priority)
+                if priority_override is not None
+                else self._idle_priority
+            )
+            return [MoveStep(name="idle_breathing", dataset="__idle__")], prio, "calm_idle", None
+
         cat_cfg = self.categories.get(category)
         if cat_cfg is None:
             raise KeyError(f"Unknown expression category: {category}")
@@ -496,6 +614,7 @@ class ExpressionManager:
                 cancel_event=threading.Event(),
                 done_event=threading.Event(),
                 patience=patience,
+                is_idle=(category == "idle"),
             )
             self._is_playing = True
             self._active_priority = effective_priority
@@ -521,6 +640,31 @@ class ExpressionManager:
             step_index=step_idx,
         )
 
+    def start_idle(self) -> None:
+        """Enable automatic subtle breathing idle motion when no expression is active."""
+        with self._cv:
+            if not self.idle_config.get("enabled", True):
+                return
+            self._idle_enabled = True
+            self._cv.notify_all()
+
+    def stop_idle(self) -> None:
+        """Disable automatic idle motion and cancel an ongoing idle cycle cleanly."""
+        cancel_hw = False
+        with self._cv:
+            self._idle_enabled = False
+            self._last_was_idle = False
+            if self._active_job is not None and self._active_job.is_idle:
+                self._active_job.cancel_event.set()
+                cancel_hw = True
+            if self._pending_job is not None and self._pending_job.is_idle:
+                self._pending_job.cancel_event.set()
+                self._pending_job.done_event.set()
+                self._pending_job = None
+            self._cv.notify_all()
+        if cancel_hw and self.robot is not None and not self.dry_run:
+            self.robot.cancel_move(stop_audio=False)
+
     def stop(self) -> None:
         """Cancel any active or queued expression without shutting down the worker thread."""
         with self._cv:
@@ -535,10 +679,12 @@ class ExpressionManager:
             self.robot.cancel_move(stop_audio=False)
 
     def wait_idle(self, timeout: Optional[float] = None) -> bool:
-        """Block until the current expression finishes or timeout expires."""
+        """Block until any non-idle expression finishes or timeout expires."""
         deadline = None if timeout is None else time.monotonic() + timeout
         with self._cv:
-            while self._is_playing or self._pending_job is not None:
+            while self._pending_job is not None or (
+                self._is_playing and self._active_category != "idle"
+            ):
                 if deadline is not None:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
@@ -552,6 +698,7 @@ class ExpressionManager:
         """Stop playback and terminate the background worker thread."""
         with self._cv:
             self._closed = True
+            self._idle_enabled = False
             if self._active_job is not None:
                 self._active_job.cancel_event.set()
             if self._pending_job is not None:
@@ -572,21 +719,73 @@ class ExpressionManager:
                 "active_category": self._active_category,
                 "active_priority": self._active_priority if self._is_playing else 0,
                 "active_moves": list(self._active_moves) if self._is_playing else [],
+                "idle_enabled": self._idle_enabled,
+                "is_idle_moving": bool(self._is_playing and self._active_category == "idle"),
                 "escalation": dict(self._escalation_state),
                 "last_played": dict(self._last_played) if self._last_played else None,
             }
 
+    def _build_idle_move(self) -> IdleBreathingMove:
+        cfg = self.idle_config
+        return IdleBreathingMove(
+            duration_sec=float(cfg.get("cycle_duration_sec", 12.0)),
+            breathing_period_sec=float(cfg.get("breathing_period_sec", 4.5)),
+            pitch_amp_deg=float(cfg.get("pitch_amp_deg", 2.2)),
+            z_amp_mm=float(cfg.get("z_amp_mm", 2.0)),
+            yaw_amp_deg=float(cfg.get("yaw_amp_deg", 7.5)),
+            roll_amp_deg=float(cfg.get("roll_amp_deg", 2.8)),
+            antenna_base_deg=float(cfg.get("antenna_base_deg", 8.0)),
+            antenna_amp_deg=float(cfg.get("antenna_amp_deg", 6.5)),
+            phase_offset_sec=self._idle_phase_sec,
+        )
+
     def _worker_loop(self) -> None:
         while True:
+            job: Optional[_PlaybackJob] = None
             with self._cv:
                 while self._pending_job is None and not self._closed:
-                    self._cv.wait()
-                if self._closed and self._pending_job is None:
+                    if not self._idle_enabled:
+                        self._cv.wait()
+                        continue
+
+                    if not self._last_was_idle:
+                        resume_delay = max(0.0, float(self.idle_config.get("resume_delay_sec", 1.5)))
+                        if resume_delay > 0.0:
+                            deadline = time.monotonic() + resume_delay
+                            while (
+                                not self._closed
+                                and self._pending_job is None
+                                and self._idle_enabled
+                            ):
+                                remaining = deadline - time.monotonic()
+                                if remaining <= 0.0:
+                                    break
+                                self._cv.wait(timeout=remaining)
+                        if self._closed or not self._idle_enabled or self._pending_job is not None:
+                            continue
+
+                    self._generation += 1
+                    job = _PlaybackJob(
+                        generation=self._generation,
+                        category="idle",
+                        steps=[MoveStep(name="idle_breathing", dataset="__idle__")],
+                        priority=self._idle_priority,
+                        fallback_gesture="calm_idle",
+                        cancel_event=threading.Event(),
+                        done_event=threading.Event(),
+                        is_idle=True,
+                    )
+                    break
+
+                if self._closed and self._pending_job is None and job is None:
                     return
-                job = self._pending_job
-                self._pending_job = None
-                self._active_job = job
+
+                if self._pending_job is not None:
+                    job = self._pending_job
+                    self._pending_job = None
+
                 assert job is not None
+                self._active_job = job
                 self._is_playing = True
                 self._active_priority = job.priority
                 self._active_category = job.category
@@ -598,6 +797,7 @@ class ExpressionManager:
                 logger.warning("Expression playback error (%s): %s", job.category, exc)
             finally:
                 with self._cv:
+                    self._last_was_idle = bool(job.is_idle and not job.cancel_event.is_set())
                     self._last_played = {
                         "category": job.category,
                         "moves": [s.name for s in job.steps],
@@ -616,6 +816,34 @@ class ExpressionManager:
 
     def _execute_job(self, job: _PlaybackJob) -> None:
         if not job.steps:
+            return
+
+        if job.is_idle or any(s.dataset == "__idle__" for s in job.steps):
+            idle_move = self._build_idle_move()
+            goto_dur = (
+                0.0
+                if (job.is_idle and self._last_was_idle)
+                else float(self.idle_config.get("initial_goto_duration", 0.8))
+            )
+            idle_freq = float(self.idle_config.get("play_frequency", 50.0))
+            if self.dry_run:
+                logger.info(
+                    "[Dry-Run Expression] category=idle move=idle_breathing duration=%.2fs phase=%.2fs prio=%d",
+                    idle_move.duration,
+                    self._idle_phase_sec,
+                    job.priority,
+                )
+                self._idle_phase_sec += idle_move.duration
+                return
+            if self.robot is not None:
+                t0 = time.monotonic()
+                self.robot.play_move(
+                    idle_move,
+                    initial_goto_duration=goto_dur,
+                    play_frequency=idle_freq,
+                    sound=False,
+                )
+                self._idle_phase_sec += max(0.0, time.monotonic() - t0)
             return
 
         if self.dry_run:

@@ -83,6 +83,7 @@ class DonaConfig:
     emotions_dataset: str = "pollen-robotics/reachy-mini-emotions-library"
     side_eye_dataset: str = ""
     expressions_config_path: str = ""
+    idle_motion_enabled: bool = True
 
     # Weather (Open-Meteo; "auto" uses free IP geolocation, lat/lon are offline fallback)
     weather_lat: float = 41.0082
@@ -152,6 +153,7 @@ class DonaConfig:
             emotions_dataset=_env_str("REACHY_EMOTIONS_DATASET", "pollen-robotics/reachy-mini-emotions-library"),
             side_eye_dataset=_env_str("REACHY_SIDE_EYE_DATASET", ""),
             expressions_config_path=_env_str("EXPRESSIONS_CONFIG_PATH", ""),
+            idle_motion_enabled=_env_bool("IDLE_MOTION_ENABLED", True),
             weather_lat=_env_float("WEATHER_LAT", 41.0082),
             weather_lon=_env_float("WEATHER_LON", 28.9784),
             weather_city=_env_str("WEATHER_CITY", "auto"),

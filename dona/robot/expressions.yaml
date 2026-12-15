@@ -22,6 +22,22 @@ priorities:
   normal: 50
   thinking: 25
   listening: 15
+  idle: 0
+
+idle:
+  enabled: true
+  priority: idle
+  cycle_duration_sec: 12.0
+  resume_delay_sec: 1.5
+  initial_goto_duration: 0.8
+  play_frequency: 50.0
+  breathing_period_sec: 4.5
+  pitch_amp_deg: 2.2
+  z_amp_mm: 2.0
+  yaw_amp_deg: 7.5
+  roll_amp_deg: 2.8
+  antenna_base_deg: 8.0
+  antenna_amp_deg: 6.5
 
 categories:
   disagreeing:

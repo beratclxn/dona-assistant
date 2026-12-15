@@ -579,11 +579,23 @@ def create_admin_app(runtime: Any, hub: TelemetryHub) -> FastAPI:
 
     @app.post("/api/robot/power")
     async def control_robot_power(payload: RobotPowerPayload) -> dict[str, Any]:
+        from dona.robot.controller import ReachyMiniRobot
+
         act = payload.action.strip().lower()
+        mgr = getattr(runtime, "expressions", None)
         if act == "wake_up":
             ok = await asyncio.to_thread(runtime.robot.wake_up)
+            if (
+                ok
+                and mgr is not None
+                and isinstance(runtime.robot, ReachyMiniRobot)
+                and runtime.config.idle_motion_enabled
+            ):
+                mgr.start_idle()
             hub.add_event("robot", "Sent wake_up to Reachy Mini.")
         elif act == "sleep":
+            if mgr is not None:
+                mgr.stop_idle()
             ok = await asyncio.to_thread(runtime.robot.goto_sleep)
             hub.add_event("robot", "Sent goto_sleep to Reachy Mini.")
         else:

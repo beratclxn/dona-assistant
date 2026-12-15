@@ -205,6 +205,8 @@ class DonaRuntime:
         self.hub.add_event("system", "Sensor bridge started.")
         if not self.ui_only:
             self.robot.connect()
+            if isinstance(self.robot, ReachyMiniRobot) and self.config.idle_motion_enabled:
+                self.expressions.start_idle()
             if self.tts is not None:
                 await asyncio.to_thread(self.tts.warmup)
             if self.fillers is not None:

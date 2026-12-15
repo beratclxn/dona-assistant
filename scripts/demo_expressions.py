@@ -20,6 +20,11 @@ logger = logging.getLogger("demo_expressions")
 # Canonical demonstration scenarios covering all 15 expression categories.
 DEMO_STEPS: list[dict[str, Any]] = [
     {
+        "category": "idle",
+        "label": "Living idle motion (subtle breathing + micro-glances + antenna sway)",
+        "line": "(Calm breathing and gentle awareness while idle...)",
+    },
+    {
         "category": "sees_you",
         "label": "User walks into the room (PIR)",
         "line": "There's my sweetheart!",

@@ -18,7 +18,12 @@ from dona.brain.alarms import AlarmItem, AlarmManager
 from dona.brain.state import DonaStateMachine
 from dona.config import DonaConfig
 from dona.robot.controller import RobotInterface
-from dona.robot.expression_manager import DEFAULT_EXPRESSIONS_YAML, ExpressionManager, TimeScaledMove
+from dona.robot.expression_manager import (
+    DEFAULT_EXPRESSIONS_YAML,
+    ExpressionManager,
+    IdleBreathingMove,
+    TimeScaledMove,
+)
 from dona.sensors.iaq import IAQAssessment, make_reading
 
 
@@ -361,6 +366,54 @@ class TestExpressionsConfigAndManager(unittest.TestCase):
             self.assertTrue(smoke_res.accepted)
             self.assertTrue(smoke_res.preempted)
             self.assertTrue(mgr.wait_idle(timeout=1.0))
+        finally:
+            mgr.close()
+
+    def test_idle_breathing_move_smooth_bounded_and_phase_continuous(self) -> None:
+        m1 = IdleBreathingMove(duration_sec=4.0, phase_offset_sec=0.0)
+        m2 = IdleBreathingMove(duration_sec=4.0, phase_offset_sec=4.0)
+        self.assertIsNone(m1.sound_path)
+        self.assertAlmostEqual(m1.duration, 4.0)
+
+        for t in (0.0, 1.0, 2.5, 4.0):
+            head, antennas, body_yaw = m1.evaluate(t)
+            self.assertEqual(head.shape, (4, 4))
+            self.assertEqual(antennas.shape, (2,))
+            self.assertEqual(body_yaw, 0.0)
+            self.assertLessEqual(abs(head[2, 3]), 0.005)  # z within +-5 mm
+
+        # Continuity across cycle boundary (m1 at t=4.0 == m2 at t=0.0)
+        head_end, ant_end, _ = m1.evaluate(4.0)
+        head_next, ant_next, _ = m2.evaluate(0.0)
+        self.assertTrue(np.allclose(head_end, head_next, atol=1e-6))
+        self.assertTrue(np.allclose(ant_end, ant_next, atol=1e-6))
+
+    def test_auto_idle_starts_preempted_by_listening_and_resumes(self) -> None:
+        lib = _FakeLibrary(ALL_PRIMARY_MOVES)
+        robot = _FakeRobot(step_sleep=0.15)
+        mgr = ExpressionManager(robot=robot, move_loader=lambda _id: lib, auto_idle=False)
+        try:
+            mgr.idle_config["resume_delay_sec"] = 0.02
+            mgr.idle_config["cycle_duration_sec"] = 1.0
+            mgr.start_idle()
+
+            self.assertTrue(robot.started_event.wait(timeout=1.0))
+            status = mgr.get_status()
+            self.assertTrue(status["idle_enabled"])
+            self.assertTrue(status["is_idle_moving"])
+
+            # Any real expression (listening=15 > idle=0) must preempt idle without stopping audio.
+            res = mgr.play("listening", blocking=True)
+            self.assertTrue(res.accepted)
+            self.assertTrue(res.preempted)
+            self.assertIn(False, robot.cancelled_flags)
+            self.assertTrue(mgr.wait_idle(timeout=1.0))
+
+            # Idle should resume cleanly and stop when requested.
+            time.sleep(0.05)
+            self.assertTrue(any(desc == "idle_breathing" for desc, _ in robot.played_moves))
+            mgr.stop_idle()
+            self.assertFalse(mgr.get_status()["idle_enabled"])
         finally:
             mgr.close()
 
