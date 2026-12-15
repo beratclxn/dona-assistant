@@ -742,6 +742,29 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         self.assertEqual(state_data["thresholds"]["temp_offset_c"], -2.5)
         self.assertEqual(state_data["sensor"]["temp_offset_c"], -2.5)
 
+    def test_rtx2050_low_latency_config_and_bat(self) -> None:
+        import os
+        from unittest.mock import patch
+
+        stt = build_stt_engine("faster_whisper", "base.en", "en", device="cpu", compute_type="int8")
+        self.assertIsInstance(stt, FasterWhisperSTT)
+        self.assertEqual(stt.device, "cpu")
+        self.assertEqual(stt.compute_type, "int8")
+        self.assertEqual(stt.model_size, "base.en")
+
+        with patch.dict(os.environ, {"STT_DEVICE": "cpu", "STT_COMPUTE_TYPE": "int8"}, clear=False):
+            cfg = DonaConfig.from_env()
+            self.assertEqual(cfg.stt_device, "cpu")
+            self.assertEqual(cfg.stt_compute_type, "int8")
+
+        bat_path = Path(__file__).resolve().parent.parent / "Start-Dona-RTX2050.bat"
+        self.assertTrue(bat_path.exists())
+        bat_text = bat_path.read_text(encoding="utf-8")
+        self.assertIn("qwen2.5:1.5b", bat_text)
+        self.assertIn("STT_MODEL=base.en", bat_text)
+        self.assertIn("STT_DEVICE=cpu", bat_text)
+        self.assertIn("STT_COMPUTE_TYPE=int8", bat_text)
+
 
 if __name__ == "__main__":
     unittest.main()

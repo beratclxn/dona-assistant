@@ -67,14 +67,22 @@ class MLXWhisperSTT(STTEngine):
 
 
 class FasterWhisperSTT(STTEngine):
-    """Cross-platform STT using faster-whisper (auto-selects CUDA on Windows RTX 3060)."""
+    """Cross-platform STT using faster-whisper (auto-selects CUDA on Windows, or CPU int8 when pinned)."""
 
-    def __init__(self, model_size: str = "large-v3-turbo", language: str = "en") -> None:
+    def __init__(
+        self,
+        model_size: str = "large-v3-turbo",
+        language: str = "en",
+        device: str = "auto",
+        compute_type: str = "auto",
+    ) -> None:
         # Map MLX repo names to faster-whisper model names if passed via default .env
         if "/" in model_size and "mlx-community" in model_size:
             model_size = "large-v3-turbo"
         self.model_size = model_size
         self.language = language
+        self.device = device.strip().lower() or "auto"
+        self.compute_type = compute_type.strip().lower() or "auto"
         self._model = None
 
     def _ensure_loaded(self) -> None:
@@ -82,16 +90,20 @@ class FasterWhisperSTT(STTEngine):
             return
         from faster_whisper import WhisperModel
 
-        device = "cpu"
-        compute_type = "int8"
-        try:
-            import torch
+        device = self.device
+        if device == "auto":
+            device = "cpu"
+            try:
+                import torch
 
-            if torch.cuda.is_available():
-                device = "cuda"
-                compute_type = "float16"
-        except Exception:
-            pass
+                if torch.cuda.is_available():
+                    device = "cuda"
+            except Exception:
+                pass
+
+        compute_type = self.compute_type
+        if compute_type == "auto":
+            compute_type = "float16" if device == "cuda" else "int8"
 
         logger.info("Loading faster-whisper (%s on %s/%s)...", self.model_size, device, compute_type)
         self._model = WhisperModel(self.model_size, device=device, compute_type=compute_type)
@@ -106,7 +118,13 @@ class FasterWhisperSTT(STTEngine):
         audio = np.asarray(audio_16k, dtype=np.float32)
         if len(audio) == 0:
             return ""
-        segments, _ = self._model.transcribe(audio, language=self.language, beam_size=1)
+        segments, _ = self._model.transcribe(
+            audio,
+            language=self.language,
+            beam_size=1,
+            condition_on_previous_text=False,
+            without_timestamps=True,
+        )
         return " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
 
 
@@ -114,6 +132,8 @@ def build_stt_engine(
     backend: str = "auto",
     model_repo: str = "mlx-community/whisper-large-v3-turbo",
     language: str = "en",
+    device: str = "auto",
+    compute_type: str = "auto",
 ) -> STTEngine:
     """Select the fastest local STT engine for the current OS/hardware."""
     selected = backend.strip().lower()
@@ -126,4 +146,9 @@ def build_stt_engine(
 
     if selected == "mlx":
         return MLXWhisperSTT(model_repo=model_repo, language=language)
-    return FasterWhisperSTT(model_size=model_repo, language=language)
+    return FasterWhisperSTT(
+        model_size=model_repo,
+        language=language,
+        device=device,
+        compute_type=compute_type,
+    )

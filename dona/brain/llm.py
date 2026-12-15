@@ -329,13 +329,38 @@ class OpenAICompatLLM(LLMBackend):
         self.model = model
         self.max_tokens = max_tokens
         self.temperature = temperature
+        self._client = None
+
+    def _get_client(self):
+        if self._client is None:
+            import httpx
+
+            self._client = httpx.Client(timeout=30.0)
+        return self._client
 
     def warmup(self) -> None:
         logger.info("Configured OpenAI-compatible LLM at %s (model=%s).", self.base_url, self.model)
+        url = f"{self.base_url}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": "hi"}],
+            "max_tokens": 1,
+            "temperature": 0.0,
+            "stream": False,
+        }
+        try:
+            client = self._get_client()
+            resp = client.post(url, headers=headers, json=payload, timeout=20.0)
+            resp.raise_for_status()
+            logger.info("OpenAI-compatible LLM preloaded into memory (%s).", self.model)
+        except Exception as exc:
+            logger.warning("OpenAI-compatible LLM warmup ping skipped (%s): %s", self.model, exc)
 
     def stream_tokens(self, messages: list[dict[str, str]]) -> Iterator[str]:
-        import httpx
-
         url = f"{self.base_url}/chat/completions"
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -349,23 +374,23 @@ class OpenAICompatLLM(LLMBackend):
             "top_p": 0.85,
             "stream": True,
         }
-        with httpx.Client(timeout=30.0) as client:
-            with client.stream("POST", url, headers=headers, json=payload) as resp:
-                resp.raise_for_status()
-                for line in resp.iter_lines():
-                    if not line or not line.startswith("data:"):
-                        continue
-                    data_str = line[5:].strip()
-                    if data_str == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(data_str)
-                        delta = chunk["choices"][0].get("delta", {})
-                        content = delta.get("content")
-                        if content:
-                            yield content
-                    except (json.JSONDecodeError, KeyError, IndexError):
-                        continue
+        client = self._get_client()
+        with client.stream("POST", url, headers=headers, json=payload) as resp:
+            resp.raise_for_status()
+            for line in resp.iter_lines():
+                if not line or not line.startswith("data:"):
+                    continue
+                data_str = line[5:].strip()
+                if data_str == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data_str)
+                    delta = chunk["choices"][0].get("delta", {})
+                    content = delta.get("content")
+                    if content:
+                        yield content
+                except (json.JSONDecodeError, KeyError, IndexError):
+                    continue
 
 
 def build_llm_backend(

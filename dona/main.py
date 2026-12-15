@@ -1180,6 +1180,8 @@ def build_runtime(
                 backend=config.stt_backend,
                 model_repo=config.stt_model,
                 language=config.stt_language,
+                device=config.stt_device,
+                compute_type=config.stt_compute_type,
             )
         )
         fillers = FillerManager(cache_dir=config.cache_dir, tts=tts)

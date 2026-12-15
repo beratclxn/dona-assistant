@@ -62,6 +62,8 @@ class DonaConfig:
     stt_backend: str = "auto"
     stt_model: str = "mlx-community/whisper-large-v3-turbo"
     stt_language: str = "en"
+    stt_device: str = "auto"
+    stt_compute_type: str = "auto"
 
     # Wake Word Gate
     wake_word_enabled: bool = True
@@ -140,6 +142,8 @@ class DonaConfig:
             stt_backend=_env_str("STT_BACKEND", "auto"),
             stt_model=_env_str("STT_MODEL", "mlx-community/whisper-large-v3-turbo"),
             stt_language=_env_str("STT_LANGUAGE", "en"),
+            stt_device=_env_str("STT_DEVICE", "auto"),
+            stt_compute_type=_env_str("STT_COMPUTE_TYPE", "auto"),
             wake_word_enabled=_env_bool("WAKE_WORD_ENABLED", True),
             wake_words=tuple(
                 w.strip().lower()
