@@ -1438,65 +1438,65 @@
         </div>
       </section>
 
-      <!-- Row 1: 4-Column Spell Bento Grid (Light Rays Lead IAQ + 6 Telemetry Tiles) -->
-      <section class="bento-telemetry">
-        <div class="card light-rays-card">
-          <div class="light-rays-bg" aria-hidden="true"></div>
-          <div class="card-title">
-            <span class="card-title-editorial">Room <span class="serif-italic">Atmosphere</span></span>
-            <span id="badge-iaq" class="badge badge-neutral">--</span>
-          </div>
-          <div class="rays-main-row">
-            <div class="rays-iaq-val" id="val-iaq">-- / 100</div>
-            <div class="rays-bar-wrap">
-              <div class="bar-track" style="height:8px;"><div id="bar-iaq" class="bar-fill"></div></div>
-              <div class="metric-sub" id="sub-smoke" style="margin-top:0;">Smoke check: --</div>
-            </div>
-          </div>
-          <div class="rays-footer-row">
-            <span class="bento-label">BME680 · Room IAQ &amp; Light Rays</span>
-          </div>
-        </div>
-
-        <div class="card stat-card">
-          <div class="card-title">Temp <span id="badge-temp" class="badge badge-neutral">--</span></div>
-          <div class="metric-val" id="val-temp">-- °C</div>
-          <div class="metric-sub" id="sub-temp">Range: --</div>
-        </div>
-
-        <div class="card stat-card">
-          <div class="card-title">Humidity <span id="badge-hum" class="badge badge-neutral">--</span></div>
-          <div class="metric-val" id="val-hum">-- %</div>
-          <div class="metric-sub" id="sub-hum">Range: --</div>
-        </div>
-
-        <div class="card stat-card">
-          <div class="card-title">Radar <span id="badge-radar" class="badge badge-neutral">--</span></div>
-          <div class="metric-val" id="val-radar">--</div>
-          <div class="metric-sub" id="sub-away">Presence only</div>
-        </div>
-
-        <div class="card stat-card">
-          <div class="card-title">Pressure</div>
-          <div class="metric-val" id="val-pres">-- hPa</div>
-          <div class="metric-sub" id="sub-age">Waiting for Arduino…</div>
-        </div>
-
-        <div class="card stat-card">
-          <div class="card-title">Gas</div>
-          <div class="metric-val" id="val-gas">-- kΩ</div>
-          <div class="metric-sub" id="sub-baseline">Baseline: --</div>
-        </div>
-
-        <div class="card stat-card">
-          <div class="card-title">Weather</div>
-          <div class="metric-val" id="val-weather">-- °C</div>
-          <div class="metric-sub" id="sub-weather">Loading Open-Meteo…</div>
-        </div>
-      </section>
-
       <!-- TAB 1: OVERVIEW & CHAT -->
       <section id="tab-overview" class="tab-pane active">
+        <!-- Row 1: 4-Column Spell Bento Grid (Light Rays Lead IAQ + 6 Telemetry Tiles) -->
+        <section class="bento-telemetry">
+          <div class="card light-rays-card">
+            <div class="light-rays-bg" aria-hidden="true"></div>
+            <div class="card-title">
+              <span class="card-title-editorial">Room <span class="serif-italic">Atmosphere</span></span>
+              <span id="badge-iaq" class="badge badge-neutral">--</span>
+            </div>
+            <div class="rays-main-row">
+              <div class="rays-iaq-val" id="val-iaq">-- / 100</div>
+              <div class="rays-bar-wrap">
+                <div class="bar-track" style="height:8px;"><div id="bar-iaq" class="bar-fill"></div></div>
+                <div class="metric-sub" id="sub-smoke" style="margin-top:0;">Smoke check: --</div>
+              </div>
+            </div>
+            <div class="rays-footer-row">
+              <span class="bento-label">BME680 · Room IAQ &amp; VOC Index</span>
+            </div>
+          </div>
+
+          <div class="card stat-card">
+            <div class="card-title">Temp <span id="badge-temp" class="badge badge-neutral">--</span></div>
+            <div class="metric-val" id="val-temp">-- °C</div>
+            <div class="metric-sub" id="sub-temp">Range: --</div>
+          </div>
+
+          <div class="card stat-card">
+            <div class="card-title">Humidity <span id="badge-hum" class="badge badge-neutral">--</span></div>
+            <div class="metric-val" id="val-hum">-- %</div>
+            <div class="metric-sub" id="sub-hum">Range: --</div>
+          </div>
+
+          <div class="card stat-card">
+            <div class="card-title">Radar <span id="badge-radar" class="badge badge-neutral">--</span></div>
+            <div class="metric-val" id="val-radar">--</div>
+            <div class="metric-sub" id="sub-away">Presence only</div>
+          </div>
+
+          <div class="card stat-card">
+            <div class="card-title">Pressure</div>
+            <div class="metric-val" id="val-pres">-- hPa</div>
+            <div class="metric-sub" id="sub-age">Waiting for Arduino…</div>
+          </div>
+
+          <div class="card stat-card">
+            <div class="card-title">Gas</div>
+            <div class="metric-val" id="val-gas">-- kΩ</div>
+            <div class="metric-sub" id="sub-baseline">Baseline: --</div>
+          </div>
+
+          <div class="card stat-card">
+            <div class="card-title">Weather</div>
+            <div class="metric-val" id="val-weather">-- °C</div>
+            <div class="metric-sub" id="sub-weather">Loading Open-Meteo…</div>
+          </div>
+        </section>
+
         <div class="grid-2col">
           <div class="card">
             <div class="card-title">
@@ -2456,10 +2456,10 @@
       const tempHist = d.history.map(p => p.t);
       const humHist = d.history.map(p => p.h);
       const gasHist = d.history.map(p => p.gas !== null && p.gas !== undefined ? p.gas / 1000 : null);
-      document.getElementById("chart-iaq-now").textContent = iaqHist.length ? `${iaqHist[iaqHist.length - 1]} / 100` : "--";
-      document.getElementById("chart-temp-now").textContent = tempHist.length ? `${tempHist[tempHist.length - 1]} °C` : "--";
-      document.getElementById("chart-hum-now").textContent = humHist.length ? `${humHist[humHist.length - 1]} %` : "--";
-      document.getElementById("chart-gas-now").textContent = gasHist.length ? `${gasHist[gasHist.length - 1]?.toFixed(1)} kΩ` : "--";
+      document.getElementById("chart-iaq-now").textContent = iaqHist.length && iaqHist[iaqHist.length - 1] !== null && iaqHist[iaqHist.length - 1] !== undefined ? `${Number(iaqHist[iaqHist.length - 1]).toFixed(1)} / 100` : "--";
+      document.getElementById("chart-temp-now").textContent = tempHist.length && tempHist[tempHist.length - 1] !== null && tempHist[tempHist.length - 1] !== undefined ? `${Number(tempHist[tempHist.length - 1]).toFixed(1)} °C` : "--";
+      document.getElementById("chart-hum-now").textContent = humHist.length && humHist[humHist.length - 1] !== null && humHist[humHist.length - 1] !== undefined ? `${Number(humHist[humHist.length - 1]).toFixed(1)} %` : "--";
+      document.getElementById("chart-gas-now").textContent = gasHist.length && gasHist[gasHist.length - 1] !== null && gasHist[gasHist.length - 1] !== undefined ? `${Number(gasHist[gasHist.length - 1]).toFixed(1)} kΩ` : "--";
       renderSparkline("svg-iaq", iaqHist, 0, 100, "var(--accent-light)", { isLead: true, times, unit: " / 100" });
       renderSparkline("svg-temp", tempHist, 12, 42, "var(--chart-secondary)", { times, unit: " °C" });
       renderSparkline("svg-hum", humHist, 15, 85, "var(--chart-secondary)", { times, unit: " %" });
