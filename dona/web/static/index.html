@@ -4,21 +4,38 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dona — Home Monitor &amp; Operator Console</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("dona-theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (_e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-sidebar: #0F0F10;
-      --bg-page: #141415;
-      --bg-card: #19191B;
-      --bg-raised: #232325;
-      --bg-hover: #2A2A2E;
-      --hairline: rgba(237, 237, 237, 0.08);
-      --hairline-strong: rgba(237, 237, 237, 0.14);
-      --text-primary: #EDEDED;
-      --text-secondary: #A1A1A6;
-      --text-muted: #85858B;
+      --bg-sidebar: #09090B;
+      --bg-page: #0D0D0F;
+      --bg-card: #131316;
+      --bg-raised: #1C1C20;
+      --bg-hover: #25252A;
+      --hairline: rgba(255, 255, 255, 0.08);
+      --hairline-strong: rgba(255, 255, 255, 0.16);
+      --card-spec: rgba(255, 255, 255, 0.05);
+      --card-shadow: none;
+      --btn-primary-bg: #EDEDEF;
+      --btn-primary-hover: #DCDCE0;
+      --btn-primary-ink: #09090B;
+      --btn-spec: rgba(255, 255, 255, 0.45);
+      --btn-lip: rgba(0, 0, 0, 0.55);
+      --text-primary: #F4F4F5;
+      --text-secondary: #A1A1AA;
+      --text-muted: #71717A;
       --accent: #E08A52;
       --accent-soft: rgba(224, 138, 82, 0.14);
       --ok: #4CC38A;
@@ -27,9 +44,47 @@
       --warn-bg: rgba(229, 168, 75, 0.12);
       --danger: #E5484D;
       --danger-bg: rgba(229, 72, 77, 0.12);
+      --chart-grid: rgba(255, 255, 255, 0.06);
+      --chart-baseline: rgba(255, 255, 255, 0.12);
+      --chart-secondary: #A1A1AA;
+      --chart-label: #71717A;
+      --tooltip-bg: #1C1C20;
       --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    :root[data-theme="light"] {
+      --bg-sidebar: #F6F6F7;
+      --bg-page: #FFFFFF;
+      --bg-card: #FFFFFF;
+      --bg-raised: #F4F4F5;
+      --bg-hover: #EAEAED;
+      --hairline: rgba(9, 9, 11, 0.09);
+      --hairline-strong: rgba(9, 9, 11, 0.16);
+      --card-spec: rgba(255, 255, 255, 0.85);
+      --card-shadow: 0 1px 2px rgba(9, 9, 11, 0.04);
+      --btn-primary-bg: #18181B;
+      --btn-primary-hover: #27272A;
+      --btn-primary-ink: #FAFAFA;
+      --btn-spec: rgba(255, 255, 255, 0.18);
+      --btn-lip: rgba(0, 0, 0, 0.25);
+      --text-primary: #09090B;
+      --text-secondary: #52525B;
+      --text-muted: #71717A;
+      --accent: #C25E28;
+      --accent-soft: rgba(194, 94, 40, 0.11);
+      --ok: #15803D;
+      --ok-bg: rgba(21, 128, 61, 0.10);
+      --warn: #B45309;
+      --warn-bg: rgba(180, 83, 9, 0.10);
+      --danger: #B91C1C;
+      --danger-bg: rgba(185, 28, 28, 0.10);
+      --chart-grid: rgba(9, 9, 11, 0.06);
+      --chart-baseline: rgba(9, 9, 11, 0.14);
+      --chart-secondary: #52525B;
+      --chart-label: #71717A;
+      --tooltip-bg: #FFFFFF;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -42,6 +97,7 @@
       font-size: 14px;
       line-height: 1.45;
       -webkit-font-smoothing: antialiased;
+      transition: background-color 200ms var(--ease), color 200ms var(--ease);
     }
 
     button:focus-visible,
@@ -73,6 +129,7 @@
       top: 0;
       height: 100vh;
       overflow-y: auto;
+      transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
     }
 
     .brand-block {
@@ -159,6 +216,7 @@
       border-color: var(--hairline-strong);
       color: var(--text-primary);
       font-weight: 500;
+      box-shadow: inset 0 1px 0 var(--card-spec);
     }
 
     .tab-btn.active svg {
@@ -207,6 +265,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
+      transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
     }
 
     .topbar-title-wrap {
@@ -231,6 +290,13 @@
       text-overflow: ellipsis;
     }
 
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
     .ws-indicator {
       display: inline-flex;
       align-items: center;
@@ -239,6 +305,32 @@
       font-size: 12px;
       color: var(--text-secondary);
       white-space: nowrap;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-raised);
+      border-color: var(--hairline-strong);
+      color: var(--text-primary);
+    }
+
+    .icon-btn svg {
+      width: 16px;
+      height: 16px;
     }
 
     .dot {
@@ -313,7 +405,7 @@
     .sim-progress-wrap {
       width: 200px;
       height: 6px;
-      background: rgba(237, 237, 237, 0.12);
+      background: var(--hairline);
       border-radius: 4px;
       overflow: hidden;
     }
@@ -378,12 +470,16 @@
 
     .tab-pane.active {
       display: flex;
-      animation: pane-enter 260ms var(--ease);
+      animation: blur-reveal 260ms var(--ease);
     }
 
-    @keyframes pane-enter {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+    @keyframes blur-reveal {
+      from { opacity: 0; filter: blur(4px); transform: translateY(4px); }
+      to { opacity: 1; filter: blur(0); transform: translateY(0); }
+    }
+
+    .blur-reveal {
+      animation: blur-reveal 240ms var(--ease);
     }
 
     /* Cards & Typography */
@@ -392,6 +488,8 @@
       border: 1px solid var(--hairline);
       border-radius: 12px;
       padding: 20px;
+      box-shadow: inset 0 1px 0 var(--card-spec), var(--card-shadow);
+      transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
     }
 
     .stat-card {
@@ -455,7 +553,7 @@
       margin-top: 0;
     }
 
-    /* Quiet Tags (replaces glowing rounded-full pills) */
+    /* Quiet Status Tags */
     .badge {
       display: inline-flex;
       align-items: center;
@@ -473,11 +571,17 @@
     .badge-danger { background: var(--danger-bg); color: var(--danger); }
     .badge-neutral { background: var(--bg-raised); color: var(--text-secondary); border-color: var(--hairline); }
 
-    /* Lead Chart + Companion Charts */
-    .chart-lead-box {
+    /* Interactive Cursor-Tracked Charts */
+    .chart-lead-box,
+    .chart-box {
+      position: relative;
       background: var(--bg-sidebar);
       border: 1px solid var(--hairline);
       border-radius: 8px;
+      transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
+    }
+
+    .chart-lead-box {
       padding: 16px;
       margin-bottom: 12px;
     }
@@ -541,6 +645,7 @@
       width: 100%;
       height: 196px;
       display: block;
+      cursor: crosshair;
     }
 
     .chart-companion-grid {
@@ -550,9 +655,6 @@
     }
 
     .chart-box {
-      background: var(--bg-sidebar);
-      border: 1px solid var(--hairline);
-      border-radius: 8px;
       padding: 12px;
       display: flex;
       flex-direction: column;
@@ -570,9 +672,38 @@
       width: 100%;
       height: 88px;
       display: block;
+      cursor: crosshair;
     }
 
-    /* Controls & Buttons */
+    .chart-tooltip {
+      position: absolute;
+      top: 40px;
+      left: 16px;
+      pointer-events: none;
+      opacity: 0;
+      background: var(--tooltip-bg);
+      color: var(--text-primary);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      white-space: nowrap;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      transition: opacity 120ms var(--ease);
+    }
+
+    .chart-box .chart-tooltip {
+      top: 32px;
+    }
+
+    .chart-tooltip.visible {
+      opacity: 1;
+    }
+
+    /* Tactile Buttons & Spell Craft */
     .btn-row {
       display: flex;
       flex-wrap: wrap;
@@ -581,7 +712,7 @@
       align-items: center;
     }
 
-    button,
+    button:not(.tab-btn):not(.icon-btn),
     .btn-link {
       height: 32px;
       padding: 0 12px;
@@ -598,18 +729,23 @@
       justify-content: center;
       gap: 6px;
       cursor: pointer;
-      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease), box-shadow 150ms var(--ease);
     }
 
-    button:hover,
+    button:not(.tab-btn):not(.icon-btn):hover,
     .btn-link:hover {
       background: var(--bg-hover);
-      border-color: rgba(237, 237, 237, 0.22);
+      border-color: rgba(237, 237, 237, 0.24);
     }
 
-    button:active,
+    :root[data-theme="light"] button:not(.tab-btn):not(.icon-btn):hover,
+    :root[data-theme="light"] .btn-link:hover {
+      border-color: rgba(9, 9, 11, 0.26);
+    }
+
+    button:not(.tab-btn):not(.icon-btn):active,
     .btn-link:active {
-      transform: scale(0.98);
+      transform: translateY(1px) scale(0.99);
     }
 
     button:disabled {
@@ -617,17 +753,25 @@
       cursor: not-allowed;
     }
 
+    /* Spell Pop-Style Primary Button */
     button.primary,
     .btn-link.primary {
-      background: var(--text-primary);
-      color: var(--bg-page);
-      border-color: var(--text-primary);
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-ink);
+      border-color: var(--btn-primary-bg);
+      box-shadow: inset 0 1px 0 var(--btn-spec), 0 2px 0 var(--btn-lip);
     }
 
     button.primary:hover,
     .btn-link.primary:hover {
-      background: #D8D8DC;
-      border-color: #D8D8DC;
+      background: var(--btn-primary-hover);
+      border-color: var(--btn-primary-hover);
+    }
+
+    button.primary:active,
+    .btn-link.primary:active {
+      transform: translateY(1px);
+      box-shadow: inset 0 1px 0 var(--btn-spec), 0 1px 0 var(--btn-lip);
     }
 
     button.danger {
@@ -644,6 +788,57 @@
       background: var(--accent-soft);
       border-color: var(--accent);
       color: var(--accent);
+    }
+
+    /* Animated Flow Dashed Border on Hover */
+    .flow-btn {
+      position: relative;
+    }
+
+    .flow-btn::after {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 1px;
+      background:
+        repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 12px) 0 0 / 24px 1px repeat-x,
+        repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 12px) 0 100% / 24px 1px repeat-x,
+        repeating-linear-gradient(0deg, var(--accent) 0 6px, transparent 6px 12px) 0 0 / 1px 24px repeat-y,
+        repeating-linear-gradient(0deg, var(--accent) 0 6px, transparent 6px 12px) 100% 0 / 1px 24px repeat-y;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms var(--ease);
+    }
+
+    .flow-btn:hover::after,
+    .flow-btn:focus-visible::after {
+      opacity: 0.78;
+      animation: dash-flow 900ms linear infinite;
+    }
+
+    @keyframes dash-flow {
+      to { background-position: 24px 0, -24px 100%, 0 -24px, 100% 24px; }
+    }
+
+    /* Copy Button with Blur Icon Swap */
+    button.copy-btn {
+      height: 26px;
+      padding: 0 8px;
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--text-secondary);
+    }
+
+    button.copy-btn svg {
+      width: 13px;
+      height: 13px;
+      transition: transform 160ms var(--ease), opacity 160ms var(--ease);
+    }
+
+    button.copy-btn.copied {
+      color: var(--ok);
+      border-color: rgba(76, 195, 138, 0.35);
     }
 
     /* Inputs & Logs */
@@ -848,7 +1043,7 @@
     }
 
     .sys-table tbody tr:hover td {
-      background: rgba(237, 237, 237, 0.03);
+      background: rgba(128, 128, 136, 0.05);
       color: var(--text-primary);
     }
 
@@ -859,7 +1054,7 @@
       color: var(--text-primary);
     }
 
-    /* Expression Buttons */
+    /* Expression Cards */
     .expr-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -875,6 +1070,12 @@
       text-align: left;
       gap: 2px;
       padding: 10px 12px;
+      box-shadow: inset 0 1px 0 var(--card-spec);
+    }
+
+    button.expr-btn:hover {
+      border-color: var(--hairline-strong);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
 
     .expr-sub {
@@ -998,9 +1199,12 @@
           <h1 class="topbar-title" id="topbar-title">Overview &amp; Chat</h1>
           <span class="topbar-caption">Local sensors, air quality, and live conversation</span>
         </div>
-        <div class="ws-indicator">
-          <span id="ws-dot" class="dot"></span>
-          <span id="ws-status">Connecting…</span>
+        <div class="topbar-actions">
+          <div class="ws-indicator">
+            <span id="ws-dot" class="dot"></span>
+            <span id="ws-status">Connecting…</span>
+          </div>
+          <button id="btn-theme-toggle" class="icon-btn" type="button" title="Toggle light/dark theme" aria-label="Toggle theme" onclick="toggleTheme()"></button>
         </div>
       </header>
 
@@ -1087,7 +1291,7 @@
                 <span class="metric-sub" id="history-count" style="margin-top:0;">0 samples</span>
               </div>
 
-              <!-- Lead Chart: Air Quality (IAQ) -->
+              <!-- Lead Cursor-Tracked Chart: Air Quality (IAQ) -->
               <div class="chart-lead-box">
                 <div class="chart-lead-head">
                   <span style="font-size:13px; color:var(--text-secondary); font-weight:500;">Air quality index (0–100)</span>
@@ -1096,21 +1300,25 @@
                     <span class="chart-lead-val" id="chart-iaq-now">--</span>
                   </div>
                 </div>
+                <div class="chart-tooltip" id="tt-svg-iaq"></div>
                 <svg id="svg-iaq" viewBox="0 0 720 196" preserveAspectRatio="none"></svg>
               </div>
 
-              <!-- Companion Trend Charts -->
+              <!-- Companion Cursor-Tracked Trend Charts -->
               <div class="chart-companion-grid">
                 <div class="chart-box">
                   <div class="card-title">Temp (°C) <span id="chart-temp-now">--</span></div>
+                  <div class="chart-tooltip" id="tt-svg-temp"></div>
                   <svg id="svg-temp" viewBox="0 0 360 88" preserveAspectRatio="none"></svg>
                 </div>
                 <div class="chart-box">
                   <div class="card-title">Humidity (%) <span id="chart-hum-now">--</span></div>
+                  <div class="chart-tooltip" id="tt-svg-hum"></div>
                   <svg id="svg-hum" viewBox="0 0 360 88" preserveAspectRatio="none"></svg>
                 </div>
                 <div class="chart-box">
                   <div class="card-title">Gas (kΩ) <span id="chart-gas-now">--</span></div>
+                  <div class="chart-tooltip" id="tt-svg-gas"></div>
                   <svg id="svg-gas" viewBox="0 0 360 88" preserveAspectRatio="none"></svg>
                 </div>
               </div>
@@ -1140,6 +1348,7 @@
                     <button style="height:28px;" onclick="refreshSerialPorts()">Scan</button>
                     <button style="height:28px;" onclick="applySerialPort()">Set port</button>
                     <button style="height:28px;" id="btn-serial-toggle" onclick="toggleSerialPause()">Pause serial</button>
+                    <button type="button" class="copy-btn" onclick="copyElementText('serial-console', this)" title="Copy serial output"></button>
                   </div>
                 </div>
                 <div id="serial-error-box" class="error-box" style="display:none; margin-bottom:8px;"></div>
@@ -1168,7 +1377,7 @@
                   </div>
                   <div class="btn-row" style="margin-top:0;">
                     <button id="btn-wake-toggle" onclick="toggleWakeEnabled()">Wake word: ON</button>
-                    <button onclick="wakeAction('wake')">Wake</button>
+                    <button class="flow-btn" onclick="wakeAction('wake')">Wake</button>
                     <button onclick="wakeAction('sleep')">Sleep</button>
                   </div>
                 </div>
@@ -1262,7 +1471,7 @@
                 <div class="metric-sub" id="face-track-detail">Face tracking: waiting for camera</div>
               </div>
               <div class="btn-row" style="margin-top:0;">
-                <button onclick="triggerExpression('idle')">Play idle cycle</button>
+                <button class="flow-btn" onclick="triggerExpression('idle')">Play idle cycle</button>
                 <button id="btn-expr-idle-toggle" onclick="toggleExpressionIdle()">Auto-Idle: OFF</button>
                 <button id="btn-face-track-toggle" onclick="toggleFaceTracking()">Face Tracking: ON</button>
                 <button class="danger" onclick="stopExpression()">Stop move</button>
@@ -1519,9 +1728,15 @@
                 <button onclick="refreshLLMInspector()">Refresh X-Ray</button>
               </div>
 
-              <div class="card-title" style="margin-top:16px; margin-bottom:8px;">Live system prompt preview</div>
+              <div class="card-title" style="margin-top:16px; margin-bottom:8px;">
+                Live system prompt preview
+                <button type="button" class="copy-btn" onclick="copyElementText('xray-system-prompt', this)" title="Copy system prompt"></button>
+              </div>
               <pre class="inspector" id="xray-system-prompt">(click Refresh X-Ray or open this tab)</pre>
-              <div class="card-title" style="margin-top:12px; margin-bottom:8px;">Conversation history buffer</div>
+              <div class="card-title" style="margin-top:12px; margin-bottom:8px;">
+                Conversation history buffer
+                <button type="button" class="copy-btn" onclick="copyElementText('xray-history', this)" title="Copy history JSON"></button>
+              </div>
               <pre class="inspector" id="xray-history" style="max-height:144px;">[]</pre>
             </div>
           </div>
@@ -1538,19 +1753,19 @@
               <div style="display:flex; gap:20px; align-items:center; flex-wrap:wrap;">
                 <div style="text-align:center;">
                   <svg id="svg-doa" width="120" height="120" viewBox="0 0 120 120">
-                    <circle cx="60" cy="60" r="48" fill="#0F0F10" stroke="rgba(237,237,237,0.14)" stroke-width="1.5" />
-                    <line x1="60" y1="14" x2="60" y2="20" stroke="#85858B" stroke-width="1.5" />
-                    <line x1="60" y1="100" x2="60" y2="106" stroke="#85858B" stroke-width="1.5" />
-                    <line x1="14" y1="60" x2="20" y2="60" stroke="#85858B" stroke-width="1.5" />
-                    <line x1="100" y1="60" x2="106" y2="60" stroke="#85858B" stroke-width="1.5" />
-                    <circle cx="60" cy="60" r="4" fill="#E08A52" />
-                    <line id="doa-needle" x1="60" y1="60" x2="60" y2="18" stroke="#E08A52" stroke-width="2.5" stroke-linecap="round" />
+                    <circle cx="60" cy="60" r="48" fill="var(--bg-sidebar)" stroke="var(--hairline-strong)" stroke-width="1.5" />
+                    <line x1="60" y1="14" x2="60" y2="20" stroke="var(--chart-label)" stroke-width="1.5" />
+                    <line x1="60" y1="100" x2="60" y2="106" stroke="var(--chart-label)" stroke-width="1.5" />
+                    <line x1="14" y1="60" x2="20" y2="60" stroke="var(--chart-label)" stroke-width="1.5" />
+                    <line x1="100" y1="60" x2="106" y2="60" stroke="var(--chart-label)" stroke-width="1.5" />
+                    <circle cx="60" cy="60" r="4" fill="var(--accent)" />
+                    <line id="doa-needle" x1="60" y1="60" x2="60" y2="18" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" />
                   </svg>
                   <div class="metric-sub" id="doa-label">DoA: --</div>
                 </div>
                 <div style="flex:1; min-width:220px;">
                   <div class="btn-row" style="margin-top:0; margin-bottom:8px;">
-                    <button id="btn-cam-toggle" onclick="toggleCameraPreview()">Start camera preview</button>
+                    <button id="btn-cam-toggle" class="flow-btn" onclick="toggleCameraPreview()">Start camera preview</button>
                     <span class="metric-sub" id="cam-status" style="margin-top:0;">Camera idle</span>
                   </div>
                   <div class="cam-frame">
@@ -1589,6 +1804,9 @@
     let ttsPresetSynced = false;
     let portsLoaded = false;
     let camTimer = null;
+    let _lastChatSignature = "";
+
+    const _chartState = {};
 
     const TAB_META = {
       overview: ["Overview & Chat", "Local sensors, air quality, and live conversation"],
@@ -1597,6 +1815,56 @@
       brain: ["Brain & LLM X-Ray", "Proactive state timers, thresholds, and live prompt buffer"],
       robot: ["Diagnostics & Export", "Sound direction, camera feed, backend health, and logs"],
     };
+
+    const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span>';
+    const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Copied</span>';
+    const SUN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+    const MOON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+
+    function syncThemeIcon() {
+      const btn = document.getElementById("btn-theme-toggle");
+      if (!btn) return;
+      const isLight = document.documentElement.getAttribute("data-theme") === "light";
+      btn.innerHTML = isLight ? MOON_ICON : SUN_ICON;
+      btn.title = isLight ? "Switch to dark theme" : "Switch to light theme";
+    }
+
+    function toggleTheme() {
+      const isLight = document.documentElement.getAttribute("data-theme") === "light";
+      const next = isLight ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem("dona-theme", next); } catch (_e) {}
+      syncThemeIcon();
+    }
+
+    function initCopyButtons() {
+      document.querySelectorAll("button.copy-btn").forEach(btn => {
+        btn.innerHTML = COPY_ICON;
+      });
+    }
+
+    async function copyElementText(targetId, btn) {
+      const el = document.getElementById(targetId);
+      if (!el) return;
+      const text = el.innerText || el.textContent || "";
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (_e) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (_err) {}
+        document.body.removeChild(ta);
+      }
+      btn.classList.add("copied", "blur-reveal");
+      btn.innerHTML = CHECK_ICON;
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => {
+        btn.classList.remove("copied", "blur-reveal");
+        btn.innerHTML = COPY_ICON;
+      }, 1500);
+    }
 
     function esc(s) {
       return String(s ?? "")
@@ -1618,7 +1886,11 @@
       if (btn) btn.classList.add("active");
       const meta = TAB_META[tabId];
       if (meta) {
-        document.getElementById("topbar-title").textContent = meta[0];
+        const titleEl = document.getElementById("topbar-title");
+        titleEl.textContent = meta[0];
+        titleEl.classList.remove("blur-reveal");
+        void titleEl.offsetWidth;
+        titleEl.classList.add("blur-reveal");
         document.querySelector(".topbar-caption").textContent = meta[1];
       }
       if (tabId === "brain") {
@@ -1628,9 +1900,66 @@
       if (tabId === "overview" && !portsLoaded) refreshSerialPorts();
     }
 
+    function attachChartHover(svgId) {
+      const svg = document.getElementById(svgId);
+      if (!svg || svg._hoverBound) return;
+      svg._hoverBound = true;
+
+      svg.addEventListener("mousemove", ev => {
+        const st = _chartState[svgId];
+        const tt = document.getElementById(`tt-${svgId}`);
+        if (!st || !st.coords.length) return;
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width) return;
+
+        const relX = ((ev.clientX - rect.left) / rect.width) * st.w;
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < st.coords.length; i++) {
+          const d = Math.abs(st.coords[i][0] - relX);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+
+        const [cx, cy] = st.coords[bestIdx];
+        const val = st.values[bestIdx];
+        const ts = st.times[bestIdx] || "";
+        const hoverG = svg.querySelector(".hover-layer");
+        const hoverLine = svg.querySelector(".hover-line");
+        const hoverDot = svg.querySelector(".hover-dot");
+        if (hoverG && hoverLine && hoverDot) {
+          hoverLine.setAttribute("x1", cx.toFixed(1));
+          hoverLine.setAttribute("x2", cx.toFixed(1));
+          hoverDot.setAttribute("cx", cx.toFixed(1));
+          hoverDot.setAttribute("cy", cy.toFixed(1));
+          hoverG.style.display = "inline";
+        }
+
+        if (tt) {
+          const valStr = Number.isInteger(val) ? String(val) : val.toFixed(1);
+          tt.textContent = ts ? `${ts} · ${valStr}${st.unit}` : `${valStr}${st.unit}`;
+          tt.classList.add("visible");
+          const px = (cx / st.w) * rect.width;
+          const box = svg.parentElement;
+          const maxLeft = Math.max(12, (box ? box.clientWidth : rect.width) - tt.offsetWidth - 12);
+          const leftPos = Math.max(12, Math.min(maxLeft, px - tt.offsetWidth / 2 + (svg.offsetLeft || 0)));
+          tt.style.left = `${Math.round(leftPos)}px`;
+        }
+      });
+
+      svg.addEventListener("mouseleave", () => {
+        const hoverG = svg.querySelector(".hover-layer");
+        const tt = document.getElementById(`tt-${svgId}`);
+        if (hoverG) hoverG.style.display = "none";
+        if (tt) tt.classList.remove("visible");
+      });
+    }
+
     function renderSparkline(svgId, values, minV, maxV, strokeColor, opts = {}) {
       const svg = document.getElementById(svgId);
+      attachChartHover(svgId);
       const isLead = !!opts.isLead;
+      const timesRaw = opts.times || [];
+      const unit = opts.unit || "";
       const w = isLead ? 720 : 360;
       const h = isLead ? 196 : 88;
       const padLeft = isLead ? 36 : 8;
@@ -1638,12 +1967,24 @@
       const padTop = 10;
       const padBottom = 10;
 
-      const clean = values.filter(v => v !== null && v !== undefined && !Number.isNaN(v));
-      if (clean.length < 2) {
-        svg.innerHTML = `<text x="${padLeft}" y="${Math.round(h / 2)}" fill="#85858B" font-size="12" font-family="IBM Plex Mono, monospace">Collecting samples…</text>`;
+      const paired = [];
+      for (let i = 0; i < values.length; i++) {
+        const v = values[i];
+        if (v !== null && v !== undefined && !Number.isNaN(v)) {
+          paired.push({ v, t: timesRaw[i] || "" });
+        }
+      }
+
+      if (paired.length < 2) {
+        delete _chartState[svgId];
+        const tt = document.getElementById(`tt-${svgId}`);
+        if (tt) tt.classList.remove("visible");
+        svg.innerHTML = `<text x="${padLeft}" y="${Math.round(h / 2)}" fill="var(--chart-label)" font-size="12" font-family="IBM Plex Mono, monospace">Collecting samples…</text>`;
         return;
       }
 
+      const clean = paired.map(p => p.v);
+      const times = paired.map(p => p.t);
       const lo = Math.min(minV, ...clean);
       const hi = Math.max(maxV, ...clean);
       const span = Math.max(0.1, hi - lo);
@@ -1658,33 +1999,44 @@
       const pts = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
       const [lastX, lastY] = coords[coords.length - 1];
 
+      _chartState[svgId] = { coords, values: clean, times, unit, color: strokeColor, w, h, padLeft, padRight, padTop, padBottom };
+
+      const hoverMarkup = `
+        <g class="hover-layer" style="display:none;">
+          <line class="hover-line" x1="0" y1="${padTop}" x2="0" y2="${padTop + plotH}" stroke="var(--hairline-strong)" stroke-width="1" stroke-dasharray="3 3" />
+          <circle class="hover-dot" cx="0" cy="0" r="${isLead ? 4.5 : 3.5}" fill="var(--bg-sidebar)" stroke="${strokeColor}" stroke-width="2" />
+        </g>
+      `;
+
       if (isLead) {
         const midY = padTop + plotH * 0.5;
         const areaPts = `${padLeft},${padTop + plotH} ${pts} ${lastX.toFixed(1)},${padTop + plotH}`;
         svg.innerHTML = `
           <defs>
             <linearGradient id="iaqAreaFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#E08A52" stop-opacity="0.22" />
-              <stop offset="100%" stop-color="#E08A52" stop-opacity="0.0" />
+              <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0" />
             </linearGradient>
           </defs>
-          <line x1="${padLeft}" y1="${padTop}" x2="${w - padRight}" y2="${padTop}" stroke="rgba(237,237,237,0.06)" stroke-width="1" />
-          <line x1="${padLeft}" y1="${midY}" x2="${w - padRight}" y2="${midY}" stroke="rgba(237,237,237,0.06)" stroke-width="1" />
-          <line x1="${padLeft}" y1="${padTop + plotH}" x2="${w - padRight}" y2="${padTop + plotH}" stroke="rgba(237,237,237,0.12)" stroke-width="1" />
-          <text x="4" y="${padTop + 9}" fill="#85858B" font-size="11" font-family="IBM Plex Mono, monospace">${Math.round(hi)}</text>
-          <text x="4" y="${midY + 4}" fill="#85858B" font-size="11" font-family="IBM Plex Mono, monospace">${Math.round((lo + hi) / 2)}</text>
-          <text x="4" y="${padTop + plotH}" fill="#85858B" font-size="11" font-family="IBM Plex Mono, monospace">${Math.round(lo)}</text>
+          <line x1="${padLeft}" y1="${padTop}" x2="${w - padRight}" y2="${padTop}" stroke="var(--chart-grid)" stroke-width="1" />
+          <line x1="${padLeft}" y1="${midY}" x2="${w - padRight}" y2="${midY}" stroke="var(--chart-grid)" stroke-width="1" />
+          <line x1="${padLeft}" y1="${padTop + plotH}" x2="${w - padRight}" y2="${padTop + plotH}" stroke="var(--chart-baseline)" stroke-width="1" />
+          <text x="4" y="${padTop + 9}" fill="var(--chart-label)" font-size="11" font-family="IBM Plex Mono, monospace">${Math.round(hi)}</text>
+          <text x="4" y="${midY + 4}" fill="var(--chart-label)" font-size="11" font-family="IBM Plex Mono, monospace">${Math.round((lo + hi) / 2)}</text>
+          <text x="4" y="${padTop + plotH}" fill="var(--chart-label)" font-size="11" font-family="IBM Plex Mono, monospace">${Math.round(lo)}</text>
           <polygon points="${areaPts}" fill="url(#iaqAreaFill)" />
           <polyline fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linejoin="round" points="${pts}" />
           <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="3.5" fill="${strokeColor}" />
+          ${hoverMarkup}
         `;
         return;
       }
 
       svg.innerHTML = `
-        <line x1="${padLeft}" y1="${padTop + plotH}" x2="${w - padRight}" y2="${padTop + plotH}" stroke="rgba(237,237,237,0.08)" stroke-width="1"/>
+        <line x1="${padLeft}" y1="${padTop + plotH}" x2="${w - padRight}" y2="${padTop + plotH}" stroke="var(--chart-grid)" stroke-width="1"/>
         <polyline fill="none" stroke="${strokeColor}" stroke-width="1.8" stroke-linejoin="round" points="${pts}" />
         <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="2.5" fill="${strokeColor}" />
+        ${hoverMarkup}
       `;
     }
 
@@ -1710,7 +2062,7 @@
       if (sim.available && sim.available.length) {
         scenWrap.innerHTML = sim.available.map(sc => `
           <button
-            class="scenario-btn ${sim.active && sim.id === sc.id ? 'active' : ''}"
+            class="scenario-btn flow-btn ${sim.active && sim.id === sc.id ? 'active' : ''}"
             title="${esc(sc.description)}"
             onclick="startScenario('${esc(sc.id)}')"
           >${esc(sc.name)}</button>
@@ -1825,8 +2177,9 @@
         document.getElementById("sub-weather").textContent = `${d.weather.city}: ${d.weather.condition}, ${d.weather.wind_speed_kmh} km/h`;
       }
 
-      // Lead IAQ Chart + 3 Companion Charts
+      // Lead IAQ Chart + 3 Companion Charts (Interactive Cursor Tracking)
       document.getElementById("history-count").textContent = `${d.history.length} samples`;
+      const times = d.history.map(p => p.time || "");
       const iaqHist = d.history.map(p => p.iaq);
       const tempHist = d.history.map(p => p.t);
       const humHist = d.history.map(p => p.h);
@@ -1835,10 +2188,10 @@
       document.getElementById("chart-temp-now").textContent = tempHist.length ? `${tempHist[tempHist.length - 1]} °C` : "--";
       document.getElementById("chart-hum-now").textContent = humHist.length ? `${humHist[humHist.length - 1]} %` : "--";
       document.getElementById("chart-gas-now").textContent = gasHist.length ? `${gasHist[gasHist.length - 1]?.toFixed(1)} kΩ` : "--";
-      renderSparkline("svg-iaq", iaqHist, 0, 100, "#E08A52", { isLead: true });
-      renderSparkline("svg-temp", tempHist, 12, 42, "#A1A1A6");
-      renderSparkline("svg-hum", humHist, 15, 85, "#A1A1A6");
-      renderSparkline("svg-gas", gasHist, 20, 250, "#A1A1A6");
+      renderSparkline("svg-iaq", iaqHist, 0, 100, "var(--accent)", { isLead: true, times, unit: " / 100" });
+      renderSparkline("svg-temp", tempHist, 12, 42, "var(--chart-secondary)", { times, unit: " °C" });
+      renderSparkline("svg-hum", humHist, 15, 85, "var(--chart-secondary)", { times, unit: " %" });
+      renderSparkline("svg-gas", gasHist, 20, 250, "var(--chart-secondary)", { times, unit: " kΩ" });
 
       // Brain, Wake & Schedule
       const moodBadge = document.getElementById("badge-mood");
@@ -2108,16 +2461,25 @@
         document.getElementById("doa-label").textContent = "DoA: waiting";
       }
 
-      // Chat log, Metrics & Event Log
+      // Chat log (blur-reveal only when new message arrives), Metrics & Event Log
       document.getElementById("turn-count").textContent = `${d.metrics.total_turns} turns`;
-      const chatEl = document.getElementById("chat-log");
-      const atBottom = chatEl.scrollTop + chatEl.clientHeight >= chatEl.scrollHeight - 20;
-      chatEl.innerHTML = d.conversation.map(msg => `
-        <div class="chat-msg ${msg.role === 'user' ? 'user' : 'dona'}">
-          <div class="chat-meta">${esc(msg.time)} · ${esc(msg.role)}${msg.role === 'dona' ? ` [${esc(msg.mood)}]` : ''}</div>
-          <div>${esc(msg.text)}</div>
-        </div>`).join("");
-      if (atBottom) chatEl.scrollTop = chatEl.scrollHeight;
+      const chatSig = d.conversation.map(m => `${m.time}|${m.role}|${m.text}`).join("||");
+      if (chatSig !== _lastChatSignature) {
+        const hadMessages = _lastChatSignature !== "";
+        _lastChatSignature = chatSig;
+        const chatEl = document.getElementById("chat-log");
+        const atBottom = chatEl.scrollTop + chatEl.clientHeight >= chatEl.scrollHeight - 20;
+        const total = d.conversation.length;
+        chatEl.innerHTML = d.conversation.map((msg, idx) => {
+          const animClass = hadMessages && idx === total - 1 ? " blur-reveal" : "";
+          return `
+            <div class="chat-msg ${msg.role === 'user' ? 'user' : 'dona'}${animClass}">
+              <div class="chat-meta">${esc(msg.time)} · ${esc(msg.role)}${msg.role === 'dona' ? ` [${esc(msg.mood)}]` : ''}</div>
+              <div>${esc(msg.text)}</div>
+            </div>`;
+        }).join("");
+        if (atBottom) chatEl.scrollTop = chatEl.scrollHeight;
+      }
 
       document.getElementById("m-stt").textContent = d.metrics.last_stt_ms !== null ? `${d.metrics.last_stt_ms} ms` : "-";
       document.getElementById("m-llm").textContent = d.metrics.last_llm_tok_s !== null
@@ -2427,6 +2789,8 @@
       ws.onclose = () => { dot.classList.remove("live"); status.textContent = "Reconnecting…"; setTimeout(connectWS, 1500); };
     }
 
+    syncThemeIcon();
+    initCopyButtons();
     fetch("/api/state").then(r => r.json()).then(applyState).catch(() => {});
     refreshSerialPorts().catch(() => {});
     connectWS();
