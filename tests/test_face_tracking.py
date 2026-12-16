@@ -10,6 +10,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from dona.brain.persona import build_system_prompt
 from dona.brain.state import DonaStateMachine
 from dona.config import DonaConfig
 from dona.robot.expression_manager import IdleBreathingMove
@@ -115,13 +116,32 @@ class TestFaceStateAndAdminAPI(unittest.TestCase):
         self.assertEqual(ev1.kind, "sees_you")
         self.assertEqual(ev1.expression_category, "sees_you")
 
-        # Present on radar, no face seen for >= 120s -> ignored_no_eye_contact (sad_ignored)
+        # Present on radar, no face seen for >= 120s -> stage 1 silent sulk (no speech)
         ev2 = state.evaluate(reading, iaq, now_mono=200.0, face_just_appeared=False, seconds_since_face=135.0)
         self.assertIsNotNone(ev2)
         assert ev2 is not None
         self.assertEqual(ev2.kind, "ignored_no_eye_contact")
         self.assertEqual(ev2.expression_category, "sad_ignored")
+        self.assertEqual(ev2.escalation_level, 1)
+        self.assertTrue(ev2.silent_only)
         self.assertLess(state.patience, 100)
+
+        # Still ignored after cooldown -> stage 2 escalates to spoken guilt-trip
+        ev3 = state.evaluate(reading, iaq, now_mono=900.0, face_just_appeared=False, seconds_since_face=835.0)
+        self.assertIsNotNone(ev3)
+        assert ev3 is not None
+        self.assertEqual(ev3.kind, "ignored_no_eye_contact")
+        self.assertEqual(ev3.escalation_level, 2)
+        self.assertFalse(ev3.silent_only)
+
+        # Eye contact resets ignored_no_eye_contact escalation cleanly
+        state.evaluate(reading, iaq, now_mono=910.0, face_just_appeared=False, seconds_since_face=0.0)
+        self.assertNotIn("ignored_no_eye_contact", state.escalation_levels)
+
+        # Prompt grounding accurately reflects Reachy Mini camera eye-contact capability
+        prompt = build_system_prompt(state, reading, iaq, None)
+        self.assertNotIn("NO camera", prompt)
+        self.assertIn("camera ONLY detects whether a single face", prompt)
 
     def test_admin_face_tracking_endpoint_snapshot_and_ui(self) -> None:
         from starlette.testclient import TestClient

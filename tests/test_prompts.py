@@ -23,7 +23,7 @@ from dona.brain.prompts import (
     classify_weather_idiom_category,
     patience_tier,
 )
-from dona.brain.state import DonaStateMachine
+from dona.brain.state import DonaStateMachine, ProactiveEvent
 from dona.config import DonaConfig
 from dona.main import DonaRuntime
 from dona.robot.controller import DesktopFallbackRobot
@@ -311,6 +311,18 @@ class TestDynamicPromptsAndIdioms(unittest.TestCase):
                 self.assertIn("ACTIVE SITUATION DIRECTIVE (alarm_set)", fake_llm.captured_system_prompts[1])
                 self.assertIn("5 minutes", fake_llm.captured_system_prompts[1])
                 self.assertEqual(len(runtime.alarms.list_active()), 1)
+
+                silent_ev = ProactiveEvent(
+                    kind="ignored_no_eye_contact",
+                    priority=30,
+                    target_mood="worried",
+                    escalation_level=1,
+                    prompt_hint="Ignored silently",
+                    expression_category="sad_ignored",
+                    silent_only=True,
+                )
+                await runtime._handle_proactive_event(silent_ev)
+                self.assertEqual(len(fake_llm.captured_system_prompts), 2)
 
         asyncio.run(_run())
 

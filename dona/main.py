@@ -578,7 +578,14 @@ class DonaRuntime:
 
             if self.ui_only or self.llm is None:
                 self.sensors.send_mood("smoke" if event.kind == "smoke" else event.target_mood)
-                self.hub.add_chat("dona", event.prompt_hint, mood=event.target_mood)
+                if event.silent_only:
+                    self.hub.add_event(
+                        event.kind,
+                        "Silent sulk (body language only, no speech)",
+                        level="info",
+                    )
+                else:
+                    self.hub.add_chat("dona", event.prompt_hint, mood=event.target_mood)
                 continue
 
             async with self.speech_lock:
@@ -618,6 +625,15 @@ class DonaRuntime:
                 event_type=expr_event_type,
                 step=expr_step,
             )
+
+        if event.silent_only:
+            logger.info("Silent proactive expression [%s] (no speech)", event.kind)
+            self.hub.add_event(
+                event.kind,
+                "Silent sulk (body language only — no speech)",
+                level="info",
+            )
+            return
 
         reading, iaq = self.get_effective_sensors()
         situation_key = self.prompt_builder.resolve_proactive_situation(event, reading, self.config)
@@ -726,6 +742,7 @@ class DonaRuntime:
 
     async def handle_web_chat(self, user_text: str) -> str:
         """Handle a message submitted from the Admin Panel chat box."""
+        self.state.note_user_attention()
         expr_cat, expr_ev, _ = self._resolve_user_expression_hints(user_text)
         self.hub.add_chat("user", user_text)
 
@@ -844,6 +861,8 @@ class DonaRuntime:
                 logger.info("Ignored (no wake word): %s", user_text)
                 self.hub.add_event("wake", f"Ignored background speech: {user_text[:60]}")
                 return
+
+            self.state.note_user_attention()
 
             if decision.wake_only:
                 self.sensors.send_mood("listening")
@@ -1269,6 +1288,7 @@ class DonaRuntime:
                     print("Mock radar: user present.")
                     continue
 
+            self.state.note_user_attention()
             self.hub.add_chat("user", cmd)
             async with self.speech_lock:
                 expr_cat, expr_ev, _ = self._resolve_user_expression_hints(cmd)

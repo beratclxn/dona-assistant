@@ -43,6 +43,7 @@ class ProactiveEvent:
     expression_category: Optional[str] = None
     expression_event_type: Optional[str] = None
     context: dict[str, Any] = field(default_factory=dict)
+    silent_only: bool = False
 
 
 @dataclass
@@ -87,6 +88,10 @@ class DonaStateMachine:
         """Adjust Dona's 0-100 patience level cleanly within bounds."""
         self.patience = max(0, min(100, int(self.patience) + int(delta)))
         return self.patience
+
+    def note_user_attention(self) -> None:
+        """Reset silent-sulk escalation when the user looks at or interacts with Dona."""
+        self.escalation_levels.pop("ignored_no_eye_contact", None)
 
     def apply_demo_fast_cooldowns(self) -> None:
         """Shorten proactive cooldowns for live demos."""
@@ -262,6 +267,8 @@ class DonaStateMachine:
             self.last_present_monotonic = now_m
             self.was_present = True
             self.last_away_monotonic = None
+            if face_just_appeared or (seconds_since_face is not None and seconds_since_face < 5.0):
+                self.note_user_attention()
         else:
             if self.was_present or self.last_away_monotonic is None:
                 self.last_away_monotonic = now_m
@@ -499,6 +506,7 @@ class DonaStateMachine:
         ):
             lvl, mood = self._record_trigger("ignored_no_eye_contact", now_m, base_mood_idx=1)
             self.adjust_patience(-8)
+            is_silent = lvl == 1
             return ProactiveEvent(
                 kind="ignored_no_eye_contact",
                 priority=30,
@@ -509,9 +517,11 @@ class DonaStateMachine:
                     "Sound playfully hurt and lonely like an old-fashioned mom ('Nobody talks to their mother anymore...')."
                 ),
                 expression_category="sad_ignored",
+                silent_only=is_silent,
                 context={
                     "seconds_without_eye_contact": round(seconds_since_face),
                     "escalation_level": lvl,
+                    "sulk_mode": "silent_body_only" if is_silent else "verbal_guilt_trip",
                 },
             )
 
