@@ -18,8 +18,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from dona.updater import (
     PROJECT_ROOT,
     add_remote_fork,
+    discover_github_forks,
     list_remote_branches,
     normalize_remote_url,
+    parse_github_owner_repo,
     remove_remote_fork,
     switch_and_update_branch,
     update_dona,
@@ -187,10 +189,14 @@ class TestUpdaterAndAppBundle(unittest.TestCase):
                 base = f"http://127.0.0.1:{srv.server_port}"
                 html = urlopen(base + "/").read().decode("utf-8")
                 self.assertIn("Update Dona", html)
-                self.assertIn("Add Another User's Fork", html)
+                self.assertIn("GitHub Forks", html)
+                self.assertIn("Discover Forks", html)
 
                 icon = urlopen(base + "/icon.png").read()
                 self.assertTrue(icon.startswith(b"\x89PNG\r\n\x1a\n"))
+
+                forks_json = json.loads(urlopen(base + "/api/forks").read().decode("utf-8"))
+                self.assertIn("forks", forks_json)
 
                 br_json = json.loads(urlopen(base + "/api/branches?fetch=0").read().decode("utf-8"))
                 self.assertTrue(br_json["ok"])
@@ -219,6 +225,55 @@ class TestUpdaterAndAppBundle(unittest.TestCase):
 
             self.assertFalse(remove_remote_fork(local, "origin")["ok"])
             self.assertTrue(remove_remote_fork(local, "bob")["ok"])
+
+    def test_parse_github_owner_repo_and_discover_forks(self) -> None:
+        self.assertEqual(
+            parse_github_owner_repo("https://github.com/beratclxn/dona-assistant.git"),
+            ("beratclxn", "dona-assistant"),
+        )
+        self.assertEqual(
+            parse_github_owner_repo("git@github.com:beratclxn/dona-assistant"),
+            ("beratclxn", "dona-assistant"),
+        )
+        self.assertIsNone(parse_github_owner_repo("/tmp/local-bare-repo.git"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            _git(["init", repo.as_posix()], root)
+            _git(["remote", "add", "origin", "https://github.com/beratclxn/dona-assistant.git"], repo)
+            _git(["remote", "add", "alice", "https://github.com/alice/dona-assistant.git"], repo)
+
+            fake_api = [
+                {
+                    "full_name": "alice/dona-assistant",
+                    "clone_url": "https://github.com/alice/dona-assistant.git",
+                    "default_branch": "main",
+                    "pushed_at": "2026-12-16T09:00:00Z",
+                    "owner": {"login": "alice"},
+                },
+                {
+                    "full_name": "charlie/dona-assistant",
+                    "clone_url": "https://github.com/charlie/dona-assistant.git",
+                    "default_branch": "dev",
+                    "pushed_at": "2026-12-15T18:00:00Z",
+                    "owner": {"login": "charlie"},
+                },
+            ]
+            res = discover_github_forks(repo, fetcher=lambda _url: fake_api)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["origin_repo"], "beratclxn/dona-assistant")
+            self.assertEqual(len(res["forks"]), 2)
+            self.assertTrue(res["forks"][0]["added"])
+            self.assertEqual(res["forks"][0]["remote_name"], "alice")
+            self.assertFalse(res["forks"][1]["added"])
+
+            def _boom(_url: str):
+                raise OSError("offline")
+
+            err_res = discover_github_forks(repo, fetcher=_boom)
+            self.assertFalse(err_res["ok"])
+            self.assertIn("offline", err_res["error"])
 
 
 if __name__ == "__main__":

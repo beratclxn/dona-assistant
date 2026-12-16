@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime
+import json
+import os
 import platform
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+from urllib.request import Request, urlopen
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -272,6 +275,121 @@ def normalize_remote_url(raw: str) -> tuple[str, str]:
 
     safe_name = _SAFE_REMOTE_NAME_RE.sub("-", default_name).strip(".-") or "fork"
     return cleaned, safe_name
+
+
+def parse_github_owner_repo(remote_url: str) -> tuple[str, str] | None:
+    """Extract (owner, repo) from an HTTPS or SSH GitHub remote URL."""
+    cleaned = remote_url.strip().rstrip("/")
+    m_https = re.match(r"^https?://(?:www\.)?github\.com/([^/]+)/([^/]+?)(?:\.git)?$", cleaned, re.IGNORECASE)
+    if m_https:
+        return m_https.group(1), m_https.group(2)
+    m_ssh = re.match(r"^git@github\.com:([^/]+)/([^/]+?)(?:\.git)?$", cleaned, re.IGNORECASE)
+    if m_ssh:
+        return m_ssh.group(1), m_ssh.group(2)
+    return None
+
+
+def discover_github_forks(
+    project_root: Path = PROJECT_ROOT,
+    *,
+    timeout_sec: float = 8.0,
+    fetcher: Callable[[str], Any] | None = None,
+) -> dict[str, Any]:
+    """Discover public GitHub forks of `origin` and cross-reference configured remotes."""
+    root = Path(project_root).resolve()
+    remotes = list_remotes(root)
+    origin_entry = next((r for r in remotes if r["name"] == "origin"), None)
+    if origin_entry is None:
+        return {
+            "ok": False,
+            "origin_repo": None,
+            "forks": [],
+            "error": "No 'origin' remote configured.",
+        }
+
+    parsed = parse_github_owner_repo(origin_entry["url"])
+    if parsed is None:
+        return {
+            "ok": False,
+            "origin_repo": None,
+            "forks": [],
+            "error": f"Origin URL is not a standard GitHub repo: {origin_entry['url']}",
+        }
+
+    owner, repo = parsed
+    origin_repo = f"{owner}/{repo}"
+    api_url = f"https://api.github.com/repos/{owner}/{repo}/forks?sort=newest&per_page=30"
+
+    try:
+        if fetcher is not None:
+            raw_items = fetcher(api_url)
+        else:
+            headers = {
+                "User-Agent": "Dona-Updater",
+                "Accept": "application/vnd.github+json",
+            }
+            token = os.environ.get("GITHUB_TOKEN", "").strip()
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+            req = Request(api_url, headers=headers)
+            with urlopen(req, timeout=timeout_sec) as resp:
+                raw_items = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        return {
+            "ok": False,
+            "origin_repo": origin_repo,
+            "forks": [],
+            "error": f"Could not query GitHub forks API: {exc}",
+        }
+
+    if not isinstance(raw_items, list):
+        return {
+            "ok": False,
+            "origin_repo": origin_repo,
+            "forks": [],
+            "error": "Unexpected GitHub API response format.",
+        }
+
+    # Map normalized remote URLs/slugs -> configured remote name
+    remote_by_slug: dict[str, str] = {}
+    remote_by_url: dict[str, str] = {}
+    for r in remotes:
+        remote_by_url[r["url"].rstrip("/").removesuffix(".git").lower()] = r["name"]
+        slug = parse_github_owner_repo(r["url"])
+        if slug is not None:
+            remote_by_slug[f"{slug[0].lower()}/{slug[1].lower()}"] = r["name"]
+
+    forks: list[dict[str, Any]] = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        owner_obj = item.get("owner") or {}
+        fork_owner = str(owner_obj.get("login") or "").strip()
+        full_name = str(item.get("full_name") or "").strip()
+        clone_url = str(item.get("clone_url") or item.get("html_url") or "").strip()
+        if not fork_owner or not clone_url:
+            continue
+        matched_remote = remote_by_slug.get(full_name.lower()) or remote_by_url.get(
+            clone_url.rstrip("/").removesuffix(".git").lower()
+        )
+        forks.append(
+            {
+                "owner": fork_owner,
+                "full_name": full_name or f"{fork_owner}/{repo}",
+                "clone_url": clone_url,
+                "default_branch": str(item.get("default_branch") or "main"),
+                "pushed_at": str(item.get("pushed_at") or ""),
+                "stargazers_count": int(item.get("stargazers_count") or 0),
+                "added": matched_remote is not None,
+                "remote_name": matched_remote,
+            }
+        )
+
+    return {
+        "ok": True,
+        "origin_repo": origin_repo,
+        "forks": forks,
+    }
 
 
 def add_remote_fork(

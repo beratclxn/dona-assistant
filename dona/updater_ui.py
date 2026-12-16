@@ -16,6 +16,7 @@ import webbrowser
 from dona.updater import (
     PROJECT_ROOT,
     add_remote_fork,
+    discover_github_forks,
     list_remote_branches,
     remove_remote_fork,
     switch_and_update_branch,
@@ -125,6 +126,9 @@ _UPDATER_HTML = """<!DOCTYPE html>
       display: none; padding: 9px 12px; border-radius: 8px; background: var(--amber-bg);
       color: var(--amber); font-size: 0.8rem; font-family: var(--mono); margin-bottom: 8px;
     }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    button.filter-pill { padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; }
+    button.filter-pill.active { background: var(--burgundy); color: #FFFDFC; border-color: var(--burgundy); }
   </style>
 </head>
 <body>
@@ -159,6 +163,7 @@ _UPDATER_HTML = """<!DOCTYPE html>
           <span id="branch-count" class="badge badge-neutral">0</span>
         </div>
         <div id="fetch-warn" class="warn-banner"></div>
+        <div id="remote-filter-pills" class="filter-pills"></div>
         <input type="text" id="branch-filter" placeholder="Filter by branch, user, or commit message…" oninput="renderBranches()" />
         <div class="branch-list" id="branch-list">
           <div class="branch-meta">Fetching branches from GitHub…</div>
@@ -167,10 +172,15 @@ _UPDATER_HTML = """<!DOCTYPE html>
 
       <div style="display:flex; flex-direction:column; gap:16px;">
         <div class="card">
-          <div class="card-title">Add Another User's Fork / Remote</div>
-          <p style="font-size:0.81rem; color:var(--muted); margin-bottom:8px;">
-            Paste a teammate's GitHub URL or <code>username/repo</code> shorthand to fetch their branches.
-          </p>
+          <div class="card-title">
+            GitHub Forks
+            <button type="button" onclick="refreshForks()" style="padding:3px 9px; font-size:0.74rem;">Discover Forks</button>
+          </div>
+          <div id="discovered-forks-list" class="remote-list" style="margin-top:0; margin-bottom:10px; max-height:190px; overflow-y:auto;">
+            <div class="branch-meta">Checking GitHub for public forks…</div>
+          </div>
+
+          <div class="card-title" style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">Add Fork Manually (URL or username/repo)</div>
           <form onsubmit="addFork(event)" style="display:flex; flex-direction:column; gap:8px;">
             <input type="text" id="fork-url" placeholder="e.g. alice/dona-assistant or https://github.com/alice/dona-assistant" required />
             <div style="display:flex; gap:8px;">
@@ -195,6 +205,8 @@ _UPDATER_HTML = """<!DOCTYPE html>
   <script>
     let _branches = [];
     let _status = {};
+    let _discoveredForks = [];
+    let _remoteFilter = "all";
 
     function esc(s) {
       return String(s ?? "")
@@ -262,15 +274,84 @@ _UPDATER_HTML = """<!DOCTYPE html>
             : `<button class="danger" onclick="removeFork('${esc(r.name)}')">Remove</button>`}
         </div>
       `).join("");
+
+      const pillsEl = document.getElementById("remote-filter-pills");
+      if (pillsEl) {
+        const names = ["all", ...remotes.map(r => r.name)];
+        if (_remoteFilter !== "all" && !names.includes(_remoteFilter)) _remoteFilter = "all";
+        pillsEl.innerHTML = names.map(n => `
+          <button type="button" class="filter-pill ${_remoteFilter === n ? "active" : ""}" onclick="setRemoteFilter('${esc(n)}')">
+            ${n === "all" ? "All Remotes" : esc(n)}
+          </button>
+        `).join("");
+      }
+    }
+
+    function setRemoteFilter(name) {
+      _remoteFilter = name || "all";
+      applyStatus(_status);
+      renderBranches();
+    }
+
+    function renderDiscoveredForks(data) {
+      const box = document.getElementById("discovered-forks-list");
+      if (!box) return;
+      if (!data || !data.ok) {
+        box.innerHTML = `<div class="branch-meta">${esc((data && data.error) || "Could not list GitHub forks (offline or private repo). Add manually below.")}</div>`;
+        return;
+      }
+      _discoveredForks = data.forks || [];
+      if (!_discoveredForks.length) {
+        box.innerHTML = `<div class="branch-meta">No public forks found on GitHub for ${esc(data.origin_repo || "origin")} yet. Add one manually below.</div>`;
+        return;
+      }
+      box.innerHTML = _discoveredForks.map(f => `
+        <div class="remote-row">
+          <div style="min-width:0;">
+            <div><strong>${esc(f.full_name)}</strong> ${f.added ? '<span class="badge badge-ok">Added</span>' : ""}</div>
+            <div class="remote-url">branch: ${esc(f.default_branch)}${f.pushed_at ? ` · pushed ${esc(f.pushed_at.slice(0, 10))}` : ""}</div>
+          </div>
+          <button type="button" class="${f.added ? "" : "primary"}" onclick="fetchDiscoveredFork('${esc(f.clone_url)}', '${esc(f.owner)}')">
+            ${f.added ? "Refresh" : "Fetch Fork"}
+          </button>
+        </div>
+      `).join("");
+    }
+
+    async function refreshForks() {
+      try {
+        const data = await apiGet("/api/forks");
+        renderDiscoveredForks(data);
+      } catch {
+        renderDiscoveredForks({ ok: false, error: "Could not reach GitHub forks API." });
+      }
+    }
+
+    async function fetchDiscoveredFork(url, owner) {
+      setBusy(`Fetching ${owner}…`);
+      try {
+        const res = await apiPost("/api/remotes/add", { url, name: owner });
+        if (!res.ok) {
+          appendLog(`ERROR fetching fork ${owner}: ${res.error}`);
+          return;
+        }
+        appendLog(`Fetched fork '${res.remote}' (${res.url}).`);
+        _remoteFilter = res.remote;
+        await refreshBranches(false);
+        await refreshForks();
+      } finally {
+        setBusy(null);
+      }
     }
 
     function renderBranches() {
       const q = (document.getElementById("branch-filter").value || "").trim().toLowerCase();
       const filtered = _branches.filter(b =>
-        !q ||
-        b.ref.toLowerCase().includes(q) ||
-        b.author.toLowerCase().includes(q) ||
-        b.subject.toLowerCase().includes(q)
+        (_remoteFilter === "all" || b.remote === _remoteFilter) &&
+        (!q ||
+          b.ref.toLowerCase().includes(q) ||
+          b.author.toLowerCase().includes(q) ||
+          b.subject.toLowerCase().includes(q))
       );
       document.getElementById("branch-count").textContent = String(filtered.length);
       const wrap = document.getElementById("branch-list");
@@ -382,7 +463,9 @@ _UPDATER_HTML = """<!DOCTYPE html>
         document.getElementById("fork-url").value = "";
         document.getElementById("fork-name").value = "";
         appendLog(`Added remote '${res.remote}' (${res.url}).`);
+        _remoteFilter = res.remote;
         await refreshBranches(false);
+        await refreshForks();
       } finally {
         btn.disabled = false;
         setBusy(null);
@@ -399,6 +482,7 @@ _UPDATER_HTML = """<!DOCTYPE html>
         }
         appendLog(`Removed remote '${name}'.`);
         await refreshBranches(false);
+        await refreshForks();
       } finally {
         setBusy(null);
       }
@@ -411,6 +495,7 @@ _UPDATER_HTML = """<!DOCTYPE html>
     }
 
     refreshBranches(true);
+    refreshForks();
   </script>
 </body>
 </html>
@@ -496,6 +581,11 @@ class _UpdaterRequestHandler(BaseHTTPRequestHandler):
             qs = parse_qs(parsed.query)
             do_fetch = qs.get("fetch", ["1"])[0] != "0"
             data = list_remote_branches(root, fetch=do_fetch)
+            self._send_json(HTTPStatus.OK, data)
+            return
+
+        if parsed.path == "/api/forks":
+            data = discover_github_forks(root)
             self._send_json(HTTPStatus.OK, data)
             return
 
