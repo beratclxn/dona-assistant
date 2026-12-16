@@ -350,11 +350,15 @@ class OpenAICompatLLM(LLMBackend):
             "messages": [{"role": "user", "content": "hi"}],
             "max_tokens": 1,
             "temperature": 0.0,
+            "reasoning_effort": "none",
             "stream": False,
         }
         try:
             client = self._get_client()
             resp = client.post(url, headers=headers, json=payload, timeout=20.0)
+            if resp.status_code in (400, 422):
+                payload.pop("reasoning_effort", None)
+                resp = client.post(url, headers=headers, json=payload, timeout=20.0)
             resp.raise_for_status()
             logger.info("OpenAI-compatible LLM preloaded into memory (%s).", self.model)
         except Exception as exc:
@@ -372,25 +376,31 @@ class OpenAICompatLLM(LLMBackend):
             "max_tokens": self.max_tokens,
             "temperature": self.temperature,
             "top_p": 0.85,
+            "reasoning_effort": "none",
             "stream": True,
         }
         client = self._get_client()
-        with client.stream("POST", url, headers=headers, json=payload) as resp:
-            resp.raise_for_status()
-            for line in resp.iter_lines():
-                if not line or not line.startswith("data:"):
+        for attempt in range(2):
+            with client.stream("POST", url, headers=headers, json=payload) as resp:
+                if attempt == 0 and resp.status_code in (400, 422) and "reasoning_effort" in payload:
+                    payload.pop("reasoning_effort", None)
                     continue
-                data_str = line[5:].strip()
-                if data_str == "[DONE]":
-                    break
-                try:
-                    chunk = json.loads(data_str)
-                    delta = chunk["choices"][0].get("delta", {})
-                    content = delta.get("content")
-                    if content:
-                        yield content
-                except (json.JSONDecodeError, KeyError, IndexError):
-                    continue
+                resp.raise_for_status()
+                for line in resp.iter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if data_str == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data_str)
+                        delta = chunk["choices"][0].get("delta", {})
+                        content = delta.get("content")
+                        if content:
+                            yield content
+                    except (json.JSONDecodeError, KeyError, IndexError):
+                        continue
+                break
 
 
 def build_llm_backend(
