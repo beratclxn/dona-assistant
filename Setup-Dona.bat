@@ -58,6 +58,8 @@ if errorlevel 1 (
     echo        Open Reachy Mini Control once ^(Sim or Physical^), then run Register-Reachy-App.bat.
 )
 
+".venv\Scripts\python.exe" -c "from dona.updater import ensure_windows_updater_shortcut; ensure_windows_updater_shortcut()" >nul 2>&1
+
 if not exist ".env" (
     if exist ".env.example" (
         copy /Y ".env.example" ".env" >nul

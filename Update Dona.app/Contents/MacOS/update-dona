@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Update Dona.app lives directly inside the dona-assistant repo root.
+REPO_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
+ESCAPED_DIR="${REPO_DIR//\'/\'\\\'\'}"
+
+osascript <<EOF
+tell application "Terminal"
+  activate
+  do script "cd '$ESCAPED_DIR' && ./Update-Dona.command"
+end tell
+EOF
