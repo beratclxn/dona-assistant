@@ -4,58 +4,102 @@
 
 ---
 
-## Prerequisites (Install Before Running Setup)
+## Quick Start — Step-by-Step Installation Guide
 
-Before double-clicking `Setup-Dona.bat` or `Setup-Dona.command`, make sure the following tools are installed on your computer. The setup scripts create the Python `.venv` and install Python packages, **not** system-level apps like Python, Git, or Ollama.
+Follow these steps **in order**. Do **not** skip Step 1 — the setup script installs Python libraries and AI models, **not** system programs like Python, Git, or Ollama.
 
-### Windows 10 / 11
-- **Python 3.12** *(required)* — Install from https://www.python.org/downloads/ (check **"Add python.exe to PATH"**) or via `winget`:
-  ```powershell
-  winget install Python.Python.3.12
-  ```
-  > **Note:** Windows includes a dummy Microsoft Store `python.exe` alias that fails or opens the Store instead of running Python. Make sure real Python 3.12 is installed (and disable `python.exe` / `python3.exe` under *Settings → Apps → Advanced app settings → App execution aliases* if `Setup-Dona.bat` picks up the Store stub).
-- **Git** *(required for `git clone` / updates; skip only if downloading the ZIP)* — Install from https://git-scm.com/downloads or:
-  ```powershell
-  winget install Git.Git
-  ```
-- **Ollama** *(required for local LLM inference on Windows)* — Install from https://ollama.com or:
-  ```powershell
-  winget install Ollama.Ollama
-  ```
-  `Setup-Dona.bat` does **not** install Ollama itself — it only pulls `qwen3:8b` (~5.2 GB) if `ollama` is already installed and running. *(Alternative: LM Studio or any OpenAI-compatible server configured via `OPENAI_BASE_URL` in `.env`.)*
-  - **6 GB+ VRAM GPU (e.g. RTX 3060):** Default `qwen3:8b` (`ollama pull qwen3:8b`).
-  - **4 GB VRAM GPU (e.g. RTX 2050):** Run **`Setup-RTX2050-ReachyApp.bat`** / **`Start-Dona-RTX2050.bat`** to use the lighter `qwen2.5:1.5b` model (~1.1 GB VRAM) and CPU `int8` Whisper.
-- **NVIDIA GPU Driver** *(recommended)* — Needed for GPU-accelerated Ollama and CUDA `faster-whisper` STT (CPU fallback still works without an NVIDIA GPU).
-- **Reachy Mini Control** *(optional — only for physical Reachy Mini or Control App integration)* — Open **Reachy Mini Control** at least once (Sim or Physical mode) so it initializes `apps_venv`, then run **`Register-Reachy-App.bat`** (or `Setup-Dona.bat`).
-- **Arduino IDE + CH340 / FTDI USB Serial Driver** *(optional — only when connecting/flashing a physical Arduino Nano; not needed for `--mock-sensors`)*.
-- **Kokoro ONNX voice weights** *(auto-downloaded by `Setup-Dona.bat`)* — `Setup-Dona.bat` automatically downloads `models/kokoro-v1.0.onnx` (310 MB) and `models/voices-v1.0.bin` (27 MB) for fast British `bf_isabella` TTS (~500–700 ms); if unavailable, Dona falls back to `WoofTTS` (~41 MB) or Windows SAPI.
-- **Quick install all required Windows tools in PowerShell:**
-  ```powershell
-  winget install Python.Python.3.12
-  winget install Git.Git
-  winget install Ollama.Ollama
-  ```
-  *(Open a **new** terminal after installing so `PATH` refreshes, ensure Ollama is running, then run `Setup-Dona.bat`. Expect ~7–8 GB total disk usage including Ollama, `qwen3:8b`, and `.venv`.)*
+### Windows 10 / 11 (Step-by-Step)
 
-### macOS (Apple Silicon)
-- **Python 3.12** or **`uv`** *(required)* — `brew install python@3.12` or `brew install uv`
-- **Homebrew + `espeak-ng`** *(recommended for Kokoro TTS)* — `Setup-Dona.command` automatically runs `brew install espeak-ng` if Homebrew is installed.
-- **Git / Xcode Command Line Tools** — `xcode-select --install`
-- **Reachy Mini Control.app** *(optional)* — Launch once before running `Setup-Dona.command` so Dona registers automatically.
-- **Arduino IDE + USB Serial driver** *(optional — only for physical Arduino Nano)*.
-- *(Ollama is **not** required on Apple Silicon macOS — Dona runs local LLMs natively via MLX.)*
+> **Before you start:** Make sure you have **~8–10 GB of free disk space** and an internet connection.
+
+#### Step 1 — Install the 3 required programs (Python 3.12, Git, Ollama)
+Press the **Windows key**, type **`PowerShell`**, open **Windows PowerShell**, and copy-paste these 3 commands:
+
+```powershell
+winget install Python.Python.3.12
+winget install Git.Git
+winget install Ollama.Ollama
+```
+
+*(Prefer manual installers? Download [Python 3.12](https://www.python.org/downloads/) — be sure to check **"Add python.exe to PATH"** — [Git](https://git-scm.com/downloads), and [Ollama](https://ollama.com).)*
+
+> **Important:** After all 3 finish installing, **close PowerShell and open a new PowerShell window** so Windows picks up the newly installed commands.
+
+#### Step 2 — Download Dona to your computer
+In the **new** PowerShell window, run:
+
+```powershell
+cd Desktop
+git clone https://github.com/beratclxn/dona-assistant.git
+```
+
+This creates a `dona-assistant` folder on your Desktop. *(Alternatively, click the green **Code → Download ZIP** button on GitHub and extract it.)*
+
+#### Step 3 — Make sure Ollama is running
+Look at the bottom-right Windows system tray (near the clock) for the **Ollama** icon.
+- If you don't see it, press the **Windows key**, type **`Ollama`**, and click it so it starts in the background.
+
+#### Step 4 — Run the one-click setup script
+Open the `dona-assistant` folder and **double-click `Setup-Dona.bat`**.
+
+Wait until it says `Setup complete!` *(usually **10–25 minutes** on first run depending on internet speed)*. It automatically:
+1. Creates a Python 3.12 `.venv` and installs all required Python libraries.
+2. Creates `.env` with fast Windows speech recognition (`base.en` on CPU).
+3. Downloads **Kokoro ONNX** voice files (`models/kokoro-v1.0.onnx` + `models/voices-v1.0.bin`) and **Underdog-Woof** fallback TTS.
+4. Saves Ollama VRAM-optimization settings (`OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE=q8_0`).
+5. Downloads the local AI model **`qwen3:8b`** (~5.2 GB).
+
+> **One quick restart after Step 4:** Right-click the **Ollama** icon in the bottom-right system tray → **Quit Ollama**, then open **Ollama** again so the VRAM settings take effect.
+>
+> **Have a 4 GB VRAM GPU (e.g. RTX 2050)?** After `Setup-Dona.bat` finishes, double-click **`Setup-RTX2050-ReachyApp.bat`** (switches to the lighter `qwen2.5:1.5b` model) and launch with **`Start-Dona-RTX2050.bat`**.
+
+#### Step 5 — Launch Dona!
+Double-click **`Start-Dona.bat`**.
+- When prompted to choose a mode `[1-6]`:
+  - Press **`2`** + **Enter** to test right away with your **PC microphone & speakers** (no Arduino or robot needed).
+  - Press **`1`** + **Enter** if you have the **Arduino Nano** sensor node plugged in via USB.
+  - Press **`4`**, **`5`**, or **`6`** for **Reachy Mini** (physical robot or 3D simulation).
+- The Web Admin Panel opens automatically at **http://127.0.0.1:8765**.
+- Say **`"Dona, how is the weather?"`** to talk to her!
+
+*(On the very first launch, Dona downloads the ~140 MB `base.en` Whisper model and pre-generates her 14 Kokoro voice clips — this takes ~15–30 seconds once; every launch after that is fast.)*
+
+#### Optional Hardware Add-Ons *(skip if you don't have these)*
+- **Reachy Mini Control App:** Open **Reachy Mini Control** once (Sim or Physical mode), then double-click **`Register-Reachy-App.bat`** so `dona` appears in the Apps tab.
+- **Physical Arduino Nano:** Install [Arduino IDE](https://www.arduino.cc/en/software) (and the CH340 USB driver if using a Nano clone) and upload `arduino/dona_sensor_node/dona_sensor_node.ino`.
+- **NVIDIA GPU Driver:** Keep your NVIDIA driver updated so Ollama uses your GPU instead of CPU.
 
 ---
 
-## One-Click Install & Launch
+### macOS (Apple Silicon M1/M2/M3/M4 — Step-by-Step)
 
-- **macOS (Apple Silicon):**
-  1. Double-click **`Setup-Dona.command`** *(creates a Python 3.12 `.venv`, installs dependencies, and creates `.env`)*.
-  2. Double-click **`Start-Dona.command`** *(opens the Admin Panel at `http://127.0.0.1:8765` and prompts for launch mode `[1-6]`: Voice + Arduino, Voice + Mock, Admin Only, Physical Reachy + Arduino, Reachy 3D Sim + Mock, or Reachy 3D Sim + Live Arduino)*.
-- **Windows PC (Windows 10/11 + CUDA GPU):**
-  1. Make sure **Python 3.12**, **Git**, and **Ollama** are installed (see [Prerequisites](#prerequisites-install-before-running-setup) above).
-  2. Double-click **`Setup-Dona.bat`** *(installs dependencies into `.venv`, creates `.env` with low-latency Windows STT `base.en`, downloads `Kokoro ONNX` + `WoofTTS`, sets Ollama VRAM-saving env vars, and pulls `qwen3:8b` if Ollama is available)*.
-  3. Double-click **`Start-Dona.bat`** *(opens the Admin Panel at `http://127.0.0.1:8765` and prompts for launch mode `[1-6]`: Voice + Arduino, Voice + Mock, Admin Only, Reachy Mini Control + Live Arduino, Reachy 3D Sim + Live Arduino, or Reachy 3D Sim + Mock)*. *(For 4 GB VRAM GPUs like RTX 2050, use **`Start-Dona-RTX2050.bat`** / **`Setup-RTX2050-ReachyApp.bat`**.)*
+*(Ollama is **not** needed on Apple Silicon Macs — Dona runs local LLMs natively via Apple MLX.)*
+
+#### Step 1 — Install Git & Python 3.12 (or `uv`)
+Open **Terminal** and run:
+```bash
+xcode-select --install
+brew install python@3.12
+```
+*(No Homebrew yet? Install it from https://brew.sh, or install `uv` instead.)*
+
+#### Step 2 — Download Dona
+```bash
+cd ~/Desktop
+git clone https://github.com/beratclxn/dona-assistant.git
+```
+
+#### Step 3 — Setup & Launch
+1. Open the `dona-assistant` folder and **double-click `Setup-Dona.command`** *(installs `espeak-ng`, creates `.venv`, installs MLX + Reachy Mini packages, creates `.env`, and registers with Reachy Mini Control.app if installed)*.
+2. **Double-click `Start-Dona.command`**, pick mode **`2`** to test with your Mac microphone & speakers, and open **http://127.0.0.1:8765**.
+
+---
+
+### Quick Troubleshooting
+- **`python` opens Microsoft Store or `Setup-Dona.bat` says Python not found:** Install Python 3.12 (Step 1), open a new terminal, and if needed turn off `python.exe` and `python3.exe` under Windows *Settings → Apps → Advanced app settings → App execution aliases*.
+- **`Setup-Dona.bat` says `Ollama was not found on PATH`:** Install Ollama (Step 1), start it, open a new PowerShell window, and run `ollama pull qwen3:8b`.
+- **Dona ignores you when you speak:** Wake-word mode is enabled by default — say **`"Dona"`** in your sentence (or run with `--no-wake-word`).
+- **First startup pauses after `HTTP 200 OK` with a `symlinks` warning:** Completely normal on Windows — it is downloading the Whisper model for the first time; just wait ~20–60 seconds.
 
 ---
 
@@ -132,7 +176,7 @@ source .venv/bin/activate
 ## 4. Setup & Running on Windows (CUDA PC)
 
 Dona runs natively on **Windows 10/11**:
-1. Install **Python 3.12**, **Git**, and **Ollama** (see [Prerequisites](#prerequisites-install-before-running-setup)), then pull a local model:
+1. Install **Python 3.12**, **Git**, and **Ollama** (see [Step 1 above](#step-1--install-the-3-required-programs-python-312-git-ollama)), then pull a local model:
    ```powershell
    ollama pull qwen3:8b
    ```
