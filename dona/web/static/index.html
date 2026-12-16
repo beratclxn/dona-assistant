@@ -16,86 +16,101 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-sidebar: #09090B;
-      --bg-page: #0D0D0F;
-      --bg-card: #131316;
-      --bg-raised: #1C1C20;
-      --bg-hover: #25252A;
-      --hairline: rgba(255, 255, 255, 0.08);
-      --hairline-strong: rgba(255, 255, 255, 0.16);
-      --card-spec: rgba(255, 255, 255, 0.05);
-      --card-shadow: none;
-      --btn-primary-bg: #EDEDEF;
-      --btn-primary-hover: #DCDCE0;
-      --btn-primary-ink: #09090B;
-      --btn-spec: rgba(255, 255, 255, 0.45);
-      --btn-lip: rgba(0, 0, 0, 0.55);
-      --text-primary: #F4F4F5;
-      --text-secondary: #A1A1AA;
-      --text-muted: #71717A;
-      --accent: #E08A52;
-      --accent-soft: rgba(224, 138, 82, 0.14);
-      --ok: #4CC38A;
-      --ok-bg: rgba(76, 195, 138, 0.12);
-      --warn: #E5A84B;
-      --warn-bg: rgba(229, 168, 75, 0.12);
-      --danger: #E5484D;
-      --danger-bg: rgba(229, 72, 77, 0.12);
+      --bg-page: #09090b;
+      --bg-header: rgba(9, 9, 11, 0.84);
+      --bg-card: #101012;
+      --bg-surface: #141417;
+      --bg-raised: #1c1c20;
+      --bg-hover: #26262b;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --pop-lip: rgba(255, 255, 255, 0.22);
+      --card-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 2px 14px rgba(0, 0, 0, 0.48);
+      --pill-mono-bg: linear-gradient(to bottom, #ffffff, #e4e4e7);
+      --pill-mono-bg-hover: linear-gradient(to bottom, #ffffff, #f4f4f5);
+      --pill-mono-ink: #09090b;
+      --pill-mono-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 4px 12px rgba(0, 0, 0, 0.35);
+      --pill-blue-bg: linear-gradient(to bottom, #3b82f6, #2563eb);
+      --pill-blue-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(37, 99, 235, 0.34);
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #2563eb;
+      --accent-light: #3b82f6;
+      --accent-soft: rgba(37, 99, 235, 0.16);
+      --ok: #22c55e;
+      --ok-bg: rgba(34, 197, 94, 0.12);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.13);
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.13);
       --chart-grid: rgba(255, 255, 255, 0.06);
-      --chart-baseline: rgba(255, 255, 255, 0.12);
-      --chart-secondary: #A1A1AA;
-      --chart-label: #71717A;
-      --tooltip-bg: #1C1C20;
-      --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --chart-baseline: rgba(255, 255, 255, 0.13);
+      --chart-secondary: #a1a1aa;
+      --chart-label: #71717a;
+      --tooltip-bg: #18181b;
+      --ray-color-a: rgba(255, 255, 255, 0.10);
+      --ray-color-b: rgba(59, 130, 246, 0.16);
+      --mesh-a: rgba(37, 99, 235, 0.14);
+      --mesh-b: rgba(139, 92, 246, 0.08);
+      --sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     :root[data-theme="light"] {
-      --bg-sidebar: #F6F6F7;
-      --bg-page: #FFFFFF;
-      --bg-card: #FFFFFF;
-      --bg-raised: #F4F4F5;
-      --bg-hover: #EAEAED;
-      --hairline: rgba(9, 9, 11, 0.09);
-      --hairline-strong: rgba(9, 9, 11, 0.16);
-      --card-spec: rgba(255, 255, 255, 0.85);
-      --card-shadow: 0 1px 2px rgba(9, 9, 11, 0.04);
-      --btn-primary-bg: #18181B;
-      --btn-primary-hover: #27272A;
-      --btn-primary-ink: #FAFAFA;
-      --btn-spec: rgba(255, 255, 255, 0.18);
-      --btn-lip: rgba(0, 0, 0, 0.25);
-      --text-primary: #09090B;
-      --text-secondary: #52525B;
-      --text-muted: #71717A;
-      --accent: #C25E28;
-      --accent-soft: rgba(194, 94, 40, 0.11);
-      --ok: #15803D;
+      --bg-page: #ffffff;
+      --bg-header: rgba(255, 255, 255, 0.86);
+      --bg-card: #ffffff;
+      --bg-surface: #fafafa;
+      --bg-raised: #f5f5f5;
+      --bg-hover: #ebebee;
+      --border: #e5e5e5;
+      --border-strong: #d4d4d8;
+      --pop-lip: #b4b4bc;
+      --card-inner-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.03), 0 1px 2px rgba(0, 0, 0, 0.03);
+      --pill-mono-bg: linear-gradient(to bottom, #27272a, #09090b);
+      --pill-mono-bg-hover: linear-gradient(to bottom, #3f3f46, #18181b);
+      --pill-mono-ink: #ffffff;
+      --pill-mono-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(9, 9, 11, 0.18);
+      --pill-blue-bg: linear-gradient(to bottom, #3b82f6, #2563eb);
+      --pill-blue-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(37, 99, 235, 0.24);
+      --text-primary: #0a0a0a;
+      --text-secondary: #52525b;
+      --text-muted: #737373;
+      --accent: #2563eb;
+      --accent-light: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.10);
+      --ok: #15803d;
       --ok-bg: rgba(21, 128, 61, 0.10);
-      --warn: #B45309;
+      --warn: #b45309;
       --warn-bg: rgba(180, 83, 9, 0.10);
-      --danger: #B91C1C;
+      --danger: #b91c1c;
       --danger-bg: rgba(185, 28, 28, 0.10);
       --chart-grid: rgba(9, 9, 11, 0.06);
       --chart-baseline: rgba(9, 9, 11, 0.14);
-      --chart-secondary: #52525B;
-      --chart-label: #71717A;
-      --tooltip-bg: #FFFFFF;
+      --chart-secondary: #52525b;
+      --chart-label: #737373;
+      --tooltip-bg: #ffffff;
+      --ray-color-a: rgba(37, 99, 235, 0.08);
+      --ray-color-b: rgba(15, 23, 42, 0.045);
+      --mesh-a: rgba(37, 99, 235, 0.08);
+      --mesh-b: rgba(99, 102, 241, 0.05);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
-      height: 100%;
+      min-height: 100%;
       background: var(--bg-page);
       color: var(--text-primary);
       font-family: var(--sans);
       font-size: 14px;
-      line-height: 1.45;
+      line-height: 1.5;
       -webkit-font-smoothing: antialiased;
       transition: background-color 200ms var(--ease), color 200ms var(--ease);
     }
@@ -105,237 +120,192 @@
     select:focus-visible,
     textarea:focus-visible,
     a:focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--accent-light);
       outline-offset: 2px;
     }
 
-    /* App Shell */
     .app-shell {
-      display: flex;
       min-height: 100vh;
-    }
-
-    .sidebar {
-      width: 240px;
-      flex-shrink: 0;
-      background: var(--bg-sidebar);
-      border-right: 1px solid var(--hairline);
-      padding: 16px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      gap: 24px;
+    }
+
+    /* Sticky Spell UI Top Header */
+    .spell-header {
       position: sticky;
       top: 0;
-      height: 100vh;
-      overflow-y: auto;
+      z-index: 40;
+      height: 56px;
+      width: 100%;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-header);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
     }
 
-    .brand-block {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding: 4px 8px 12px;
-      border-bottom: 1px solid var(--hairline);
-    }
-
-    .brand-top {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .brand-name {
-      font-size: 17px;
-      font-weight: 600;
-      color: var(--text-primary);
-      letter-spacing: -0.01em;
-    }
-
-    .brand-phonetic {
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .brand-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .nav-section-label {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-muted);
-      padding: 0 8px;
-      margin: 24px 0 8px;
-    }
-
-    .nav-list {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .tab-btn {
-      width: 100%;
-      height: 36px;
-      padding: 0 10px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text-secondary);
-      font-family: var(--sans);
-      font-size: 14px;
-      font-weight: 400;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      text-align: left;
-      transition: background-color 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
-    }
-
-    .tab-btn svg {
-      width: 16px;
-      height: 16px;
-      flex-shrink: 0;
-      color: var(--text-muted);
-      transition: color 150ms var(--ease);
-    }
-
-    .tab-btn:hover {
-      background: var(--bg-raised);
-      color: var(--text-primary);
-    }
-
-    .tab-btn.active {
-      background: var(--bg-raised);
-      border-color: var(--hairline-strong);
-      color: var(--text-primary);
-      font-weight: 500;
-      box-shadow: inset 0 1px 0 var(--card-spec);
-    }
-
-    .tab-btn.active svg {
-      color: var(--accent);
-    }
-
-    .runtime-meta {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 12px 8px 4px;
-      border-top: 1px solid var(--hairline);
-    }
-
-    .meta-line {
-      font-family: var(--mono);
-      font-size: 12px;
-      line-height: 1.4;
-      color: var(--text-muted);
-      word-break: break-word;
-    }
-
-    .meta-sim {
-      display: none;
-      color: var(--warn);
-      font-weight: 500;
-    }
-
-    /* Main Workspace */
-    .workspace {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .topbar {
-      height: 56px;
+    .spell-header-inner {
+      max-width: 1400px;
+      height: 100%;
+      margin: 0 auto;
       padding: 0 24px;
-      border-bottom: 1px solid var(--hairline);
-      background: var(--bg-page);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
     }
 
-    .topbar-title-wrap {
+    .header-left {
       display: flex;
-      align-items: baseline;
-      gap: 12px;
+      align-items: center;
+      gap: 24px;
       min-width: 0;
     }
 
-    .topbar-title {
-      font-size: 16px;
-      font-weight: 500;
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-primary);
+      text-decoration: none;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .brand-mark {
+      width: 20px;
+      height: 20px;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
       color: var(--text-primary);
       white-space: nowrap;
     }
 
-    .topbar-caption {
-      font-size: 13px;
+    .brand-sub-tag {
+      font-family: var(--mono);
+      font-size: 11px;
       color: var(--text-muted);
+      padding: 1px 6px;
+      border: 1px solid var(--border);
+      border-radius: 9999px;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
-    .topbar-actions {
+    .header-nav {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .header-nav::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 400;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-raised);
+    }
+
+    .tab-btn.active {
+      color: var(--text-primary);
+      background: var(--bg-raised);
+      border-color: var(--border);
+      font-weight: 500;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       flex-shrink: 0;
     }
 
-    .ws-indicator {
+    .cmd-trigger {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-page);
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 13px;
       display: inline-flex;
       align-items: center;
       gap: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .cmd-trigger:hover {
+      background: var(--bg-raised);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .cmd-trigger svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .spell-kbd {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 400;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 4px;
+      display: inline-grid;
+      place-content: center;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      box-shadow: 0 0 0 1px var(--border-strong);
+    }
+
+    .ws-pill {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-page);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       font-family: var(--mono);
       font-size: 12px;
       color: var(--text-secondary);
       white-space: nowrap;
     }
 
-    .icon-btn {
-      width: 32px;
-      height: 32px;
-      padding: 0;
-      border-radius: 8px;
-      border: 1px solid var(--hairline);
-      background: var(--bg-card);
-      color: var(--text-secondary);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
-    }
-
-    .icon-btn:hover {
-      background: var(--bg-raised);
-      border-color: var(--hairline-strong);
-      color: var(--text-primary);
-    }
-
-    .icon-btn svg {
-      width: 16px;
-      height: 16px;
-    }
-
     .dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: var(--danger);
       flex-shrink: 0;
@@ -343,33 +313,56 @@
 
     .dot.live {
       background: var(--ok);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.55);
     }
 
-    /* Alert Banners */
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-page);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-raised);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .icon-btn svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    /* Full-width Alert Banners */
     .sim-banner,
     .alarm-banner {
       display: none;
-      padding: 12px 24px;
-      border-bottom: 1px solid var(--hairline);
+      width: 100%;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sim-banner { background: var(--warn-bg); color: var(--text-primary); }
+    .alarm-banner { background: var(--danger-bg); color: var(--text-primary); }
+    .sim-banner.active, .alarm-banner.active { display: block; }
+
+    .banner-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 10px 24px;
+      display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 12px;
-    }
-
-    .sim-banner {
-      background: var(--warn-bg);
-      color: var(--text-primary);
-    }
-
-    .alarm-banner {
-      background: var(--danger-bg);
-      color: var(--text-primary);
-    }
-
-    .sim-banner.active,
-    .alarm-banner.active {
-      display: flex;
     }
 
     .banner-left {
@@ -386,9 +379,7 @@
       color: var(--warn);
     }
 
-    .alarm-banner .banner-icon {
-      color: var(--danger);
-    }
+    .alarm-banner .banner-icon { color: var(--danger); }
 
     .sim-banner-title {
       font-size: 13px;
@@ -403,10 +394,10 @@
     }
 
     .sim-progress-wrap {
-      width: 200px;
+      width: 180px;
       height: 6px;
-      background: var(--hairline);
-      border-radius: 4px;
+      background: var(--border);
+      border-radius: 9999px;
       overflow: hidden;
     }
 
@@ -419,35 +410,277 @@
       transition: transform 180ms var(--ease);
     }
 
-    /* Main Content Container */
+    /* Main Centered Spell Container */
     main {
       width: 100%;
-      max-width: 1440px;
+      max-width: 1400px;
       margin: 0 auto;
-      padding: 24px;
+      padding: 28px 24px 36px;
       display: flex;
       flex-direction: column;
       gap: 20px;
+      flex: 1;
     }
 
-    .grid-telemetry {
+    /* Compact Editorial Hero Header */
+    .spell-hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      padding-bottom: 4px;
+    }
+
+    .spell-hero-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .spell-hero-title {
+      font-size: 30px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      color: var(--text-primary);
+    }
+
+    .spell-hero-title .serif-italic {
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 400;
+      font-size: 34px;
+      letter-spacing: -0.015em;
+      margin-left: 4px;
+    }
+
+    .topbar-caption {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .spell-hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* 4-Column Spell Bento Grid for Row 1 Telemetry */
+    .bento-telemetry {
       display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    /* Bento Cards */
+    .card {
+      position: relative;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--card-inner-shadow);
+      transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
+    }
+
+    .stat-card {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 122px;
+    }
+
+    /* Featured Light Rays Bento Tile */
+    .light-rays-card {
+      grid-column: span 2;
+      overflow: hidden;
+      min-height: 122px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
       gap: 12px;
+      padding: 18px 20px;
     }
 
-    @media (max-width: 1280px) {
-      .grid-telemetry {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-      }
+    .light-rays-bg {
+      position: absolute;
+      inset: -40% -20% auto -20%;
+      height: 220%;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        conic-gradient(from 158deg at 32% -8%, transparent 0deg, var(--ray-color-a) 14deg, transparent 32deg, var(--ray-color-b) 48deg, transparent 70deg),
+        radial-gradient(65% 75% at 50% 0%, var(--ray-color-b), transparent 72%);
+      filter: blur(18px);
+      transform-origin: 35% 0%;
+      animation: ray-drift 11s ease-in-out infinite alternate;
     }
 
-    @media (max-width: 720px) {
-      .grid-telemetry {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
+    @keyframes ray-drift {
+      0% { transform: rotate(-4deg) scale(1); opacity: 0.78; }
+      100% { transform: rotate(5deg) scale(1.06); opacity: 1; }
     }
 
+    .light-rays-card > *:not(.light-rays-bg) {
+      position: relative;
+      z-index: 1;
+    }
+
+    .rays-main-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .rays-iaq-val {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 30px;
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .rays-bar-wrap {
+      flex: 1;
+      min-width: 170px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .rays-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .bento-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: -0.01em;
+    }
+
+    /* Animated Gradient Bento Card (Dona Brain Tile) */
+    .gradient-mesh-card {
+      overflow: hidden;
+    }
+
+    .gradient-mesh-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(60% 55% at 92% 6%, var(--mesh-a), transparent 70%),
+        radial-gradient(45% 45% at 8% 12%, var(--mesh-b), transparent 68%);
+      animation: mesh-float 14s ease-in-out infinite alternate;
+    }
+
+    @keyframes mesh-float {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(-12px, 8px, 0) scale(1.05); }
+    }
+
+    .gradient-mesh-card > *:not(.gradient-mesh-bg) {
+      position: relative;
+      z-index: 1;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .card-title-editorial {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .card-title-editorial .serif-italic {
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 400;
+      font-size: 17px;
+      margin-left: 3px;
+      color: var(--text-secondary);
+    }
+
+    .stat-card .card-title,
+    .light-rays-card .card-title {
+      margin-bottom: 0;
+      font-size: 13px;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      gap: 8px;
+    }
+
+    .stat-card .badge {
+      font-size: 11px;
+      padding: 1px 7px;
+      flex-shrink: 0;
+    }
+
+    .metric-val {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+
+    .metric-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      margin-top: 4px;
+    }
+
+    .stat-card .metric-sub { margin-top: 0; }
+
+    /* Status Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: var(--mono);
+      line-height: 1.4;
+      border: 1px solid transparent;
+    }
+
+    .badge-ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(34, 197, 94, 0.22); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(245, 158, 11, 0.22); }
+    .badge-danger { background: var(--danger-bg); color: var(--danger); border-color: rgba(239, 68, 68, 0.24); }
+    .badge-neutral { background: var(--bg-raised); color: var(--text-secondary); border-color: var(--border); }
+
+    /* Grid Containers */
     .grid-2col {
       display: grid;
       grid-template-columns: 1.35fr 1fr;
@@ -474,115 +707,24 @@
     }
 
     @keyframes blur-reveal {
-      from { opacity: 0; filter: blur(4px); transform: translateY(4px); }
+      from { opacity: 0; filter: blur(6px); transform: translateY(6px); }
       to { opacity: 1; filter: blur(0); transform: translateY(0); }
     }
 
-    .blur-reveal {
-      animation: blur-reveal 240ms var(--ease);
-    }
-
-    /* Cards & Typography */
-    .card {
-      background: var(--bg-card);
-      border: 1px solid var(--hairline);
-      border-radius: 12px;
-      padding: 20px;
-      box-shadow: inset 0 1px 0 var(--card-spec), var(--card-shadow);
-      transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
-    }
-
-    .stat-card {
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 8px;
-      min-height: 104px;
-    }
-
-    .card-title {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .stat-card .card-title {
-      margin-bottom: 0;
-      font-size: 12px;
-      flex-wrap: nowrap;
-      white-space: nowrap;
-      gap: 6px;
-    }
-
-    .stat-card .badge {
-      font-size: 11px;
-      padding: 1px 6px;
-      flex-shrink: 0;
-    }
-
-    .metric-val {
-      font-family: var(--mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 20px;
-      font-weight: 500;
-      color: var(--text-primary);
-      line-height: 1.15;
-      white-space: nowrap;
-    }
-
-    .metric-val.lead-accent {
-      color: var(--accent);
-    }
-
-    .metric-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      font-family: var(--mono);
-      font-variant-numeric: tabular-nums;
-      margin-top: 4px;
-    }
-
-    .stat-card .metric-sub {
-      margin-top: 0;
-    }
-
-    /* Quiet Status Tags */
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 500;
-      font-family: var(--mono);
-      line-height: 1.4;
-      border: 1px solid transparent;
-    }
-
-    .badge-ok { background: var(--ok-bg); color: var(--ok); }
-    .badge-warn { background: var(--warn-bg); color: var(--warn); }
-    .badge-danger { background: var(--danger-bg); color: var(--danger); }
-    .badge-neutral { background: var(--bg-raised); color: var(--text-secondary); border-color: var(--hairline); }
+    .blur-reveal { animation: blur-reveal 240ms var(--ease); }
 
     /* Interactive Cursor-Tracked Charts */
     .chart-lead-box,
     .chart-box {
       position: relative;
-      background: var(--bg-sidebar);
-      border: 1px solid var(--hairline);
-      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
       transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
     }
 
     .chart-lead-box {
-      padding: 16px;
+      padding: 14px 16px;
       margin-bottom: 12px;
     }
 
@@ -595,18 +737,12 @@
       flex-wrap: wrap;
     }
 
-    .chart-lead-meta {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
     .chart-lead-val {
       font-family: var(--mono);
       font-variant-numeric: tabular-nums;
       font-size: 14px;
       font-weight: 500;
-      color: var(--accent);
+      color: var(--accent-light);
     }
 
     .bar-track {
@@ -614,13 +750,9 @@
       width: 100%;
       height: 6px;
       background: var(--bg-raised);
-      border-radius: 4px;
+      border: 1px solid var(--border);
+      border-radius: 9999px;
       overflow: hidden;
-    }
-
-    .bar-track.inline-iaq {
-      width: 112px;
-      height: 4px;
     }
 
     .bar-fill {
@@ -638,7 +770,7 @@
       bottom: 0;
       width: 2px;
       background: var(--text-primary);
-      opacity: 0.7;
+      opacity: 0.75;
     }
 
     .chart-lead-box svg {
@@ -677,13 +809,13 @@
 
     .chart-tooltip {
       position: absolute;
-      top: 40px;
+      top: 38px;
       left: 16px;
       pointer-events: none;
       opacity: 0;
       background: var(--tooltip-bg);
       color: var(--text-primary);
-      border: 1px solid var(--hairline-strong);
+      border: 1px solid var(--border-strong);
       border-radius: 6px;
       padding: 4px 8px;
       font-family: var(--mono);
@@ -691,19 +823,14 @@
       font-size: 11px;
       white-space: nowrap;
       z-index: 10;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
       transition: opacity 120ms var(--ease);
     }
 
-    .chart-box .chart-tooltip {
-      top: 32px;
-    }
+    .chart-box .chart-tooltip { top: 32px; }
+    .chart-tooltip.visible { opacity: 1; }
 
-    .chart-tooltip.visible {
-      opacity: 1;
-    }
-
-    /* Tactile Buttons & Spell Craft */
+    /* Spell Buttons: Glossy Pill, Pop Button, Flow Button */
     .btn-row {
       display: flex;
       flex-wrap: wrap;
@@ -712,12 +839,12 @@
       align-items: center;
     }
 
-    button:not(.tab-btn):not(.icon-btn),
-    .btn-link {
-      height: 32px;
-      padding: 0 12px;
+    :where(button:not(.tab-btn):not(.icon-btn):not(.cmd-trigger)),
+    :where(.btn-link) {
+      height: 34px;
+      padding: 0 13px;
       border-radius: 8px;
-      border: 1px solid var(--hairline-strong);
+      border: 1px solid var(--border-strong);
       background: var(--bg-raised);
       color: var(--text-primary);
       font-family: var(--sans);
@@ -729,23 +856,18 @@
       justify-content: center;
       gap: 6px;
       cursor: pointer;
-      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease), box-shadow 150ms var(--ease);
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 140ms var(--ease), filter 150ms var(--ease), box-shadow 150ms var(--ease);
     }
 
-    button:not(.tab-btn):not(.icon-btn):hover,
-    .btn-link:hover {
+    :where(button:not(.tab-btn):not(.icon-btn):not(.cmd-trigger)):hover,
+    :where(.btn-link):hover {
       background: var(--bg-hover);
-      border-color: rgba(237, 237, 237, 0.24);
+      border-color: var(--text-muted);
     }
 
-    :root[data-theme="light"] button:not(.tab-btn):not(.icon-btn):hover,
-    :root[data-theme="light"] .btn-link:hover {
-      border-color: rgba(9, 9, 11, 0.26);
-    }
-
-    button:not(.tab-btn):not(.icon-btn):active,
-    .btn-link:active {
-      transform: translateY(1px) scale(0.99);
+    :where(button:not(.tab-btn):not(.icon-btn):not(.cmd-trigger)):active,
+    :where(.btn-link):active {
+      transform: scale(0.97);
     }
 
     button:disabled {
@@ -753,47 +875,96 @@
       cursor: not-allowed;
     }
 
-    /* Spell Pop-Style Primary Button */
+    /* Glossy Monochrome Pill CTA (Hero + Primary Actions) */
     button.primary,
-    .btn-link.primary {
-      background: var(--btn-primary-bg);
-      color: var(--btn-primary-ink);
-      border-color: var(--btn-primary-bg);
-      box-shadow: inset 0 1px 0 var(--btn-spec), 0 2px 0 var(--btn-lip);
+    .btn-link.primary,
+    button.pill-mono {
+      border-radius: 9999px;
+      border: none;
+      background: var(--pill-mono-bg);
+      color: var(--pill-mono-ink);
+      box-shadow: var(--pill-mono-shadow);
+      padding: 0 16px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
     }
 
     button.primary:hover,
-    .btn-link.primary:hover {
-      background: var(--btn-primary-hover);
-      border-color: var(--btn-primary-hover);
+    .btn-link.primary:hover,
+    button.pill-mono:hover {
+      background: var(--pill-mono-bg-hover);
+      filter: brightness(1.06);
     }
 
-    button.primary:active,
-    .btn-link.primary:active {
-      transform: translateY(1px);
-      box-shadow: inset 0 1px 0 var(--btn-spec), 0 1px 0 var(--btn-lip);
+    /* Glossy Blue Pill CTA (Spell Blue-600 Button) */
+    button.pill-blue,
+    .btn-link.pill-blue {
+      border-radius: 9999px;
+      border: none;
+      background: var(--pill-blue-bg);
+      color: #ffffff;
+      box-shadow: var(--pill-blue-shadow);
+      padding: 0 16px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+    }
+
+    button.pill-blue:hover,
+    .btn-link.pill-blue:hover {
+      background: var(--pill-blue-bg);
+      filter: brightness(1.10);
+    }
+
+    .spell-hero-actions button.pill-mono,
+    .spell-hero-actions button.pill-blue {
+      height: 38px;
+      padding: 0 18px;
+      font-size: 14px;
+    }
+
+    /* Tactile Pop Button (Spell Pop Button: border-x-2 border-t-2 border-b-4) */
+    button.pop-btn {
+      height: 34px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-strong);
+      border-bottom: 3.5px solid var(--pop-lip);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-weight: 500;
+      transform-origin: bottom;
+    }
+
+    button.pop-btn:hover {
+      background: var(--bg-raised);
+      border-color: var(--text-muted);
+      border-bottom-color: var(--text-muted);
+    }
+
+    button.pop-btn:active {
+      border-bottom-width: 1.5px;
+      transform: translateY(2px) scaleY(0.98);
     }
 
     button.danger {
       background: var(--danger-bg);
       color: var(--danger);
-      border-color: rgba(229, 72, 77, 0.28);
+      border-color: rgba(239, 68, 68, 0.30);
     }
 
     button.danger:hover {
-      background: rgba(229, 72, 77, 0.2);
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.48);
     }
 
     button.scenario-btn.active {
       background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--accent);
+      border-color: var(--accent-light);
+      border-bottom-color: var(--accent);
+      color: var(--accent-light);
     }
 
-    /* Animated Flow Dashed Border on Hover */
-    .flow-btn {
-      position: relative;
-    }
+    /* Spell Flow Dashed Border on Hover */
+    .flow-btn { position: relative; }
 
     .flow-btn::after {
       content: "";
@@ -802,10 +973,10 @@
       border-radius: inherit;
       padding: 1px;
       background:
-        repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 12px) 0 0 / 24px 1px repeat-x,
-        repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 12px) 0 100% / 24px 1px repeat-x,
-        repeating-linear-gradient(0deg, var(--accent) 0 6px, transparent 6px 12px) 0 0 / 1px 24px repeat-y,
-        repeating-linear-gradient(0deg, var(--accent) 0 6px, transparent 6px 12px) 100% 0 / 1px 24px repeat-y;
+        repeating-linear-gradient(90deg, var(--accent-light) 0 6px, transparent 6px 12px) 0 0 / 24px 1px repeat-x,
+        repeating-linear-gradient(90deg, var(--accent-light) 0 6px, transparent 6px 12px) 0 100% / 24px 1px repeat-x,
+        repeating-linear-gradient(0deg, var(--accent-light) 0 6px, transparent 6px 12px) 0 0 / 1px 24px repeat-y,
+        repeating-linear-gradient(0deg, var(--accent-light) 0 6px, transparent 6px 12px) 100% 0 / 1px 24px repeat-y;
       opacity: 0;
       pointer-events: none;
       transition: opacity 160ms var(--ease);
@@ -813,7 +984,7 @@
 
     .flow-btn:hover::after,
     .flow-btn:focus-visible::after {
-      opacity: 0.78;
+      opacity: 0.85;
       animation: dash-flow 900ms linear infinite;
     }
 
@@ -821,36 +992,33 @@
       to { background-position: 24px 0, -24px 100%, 0 -24px, 100% 24px; }
     }
 
-    /* Copy Button with Blur Icon Swap */
     button.copy-btn {
-      height: 26px;
-      padding: 0 8px;
+      height: 28px;
+      padding: 0 9px;
       font-size: 12px;
       font-family: var(--mono);
       color: var(--text-secondary);
+      border-radius: 6px;
     }
 
     button.copy-btn svg {
       width: 13px;
       height: 13px;
-      transition: transform 160ms var(--ease), opacity 160ms var(--ease);
     }
 
     button.copy-btn.copied {
       color: var(--ok);
-      border-color: rgba(76, 195, 138, 0.35);
+      border-color: rgba(34, 197, 94, 0.35);
     }
 
-    /* Inputs & Logs */
-    input,
-    select,
-    textarea {
+    /* Inputs & Consoles */
+    input, select, textarea {
       height: 36px;
-      border: 1px solid var(--hairline-strong);
+      border: 1px solid var(--border-strong);
       border-radius: 8px;
       padding: 0 12px;
       font-size: 13px;
-      background: var(--bg-raised);
+      background: var(--bg-surface);
       color: var(--text-primary);
       font-family: var(--sans);
       transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
@@ -862,18 +1030,18 @@
       width: 100%;
       font-family: var(--mono);
       font-size: 12px;
-      line-height: 1.45;
+      line-height: 1.5;
     }
 
     pre.inspector {
       width: 100%;
       font-family: var(--mono);
       font-size: 12px;
-      line-height: 1.45;
-      background: var(--bg-sidebar);
+      line-height: 1.5;
+      background: var(--bg-surface);
       color: var(--text-secondary);
-      border: 1px solid var(--hairline);
-      border-radius: 8px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
       padding: 12px;
       max-height: 220px;
       overflow-y: auto;
@@ -894,14 +1062,13 @@
       min-width: 160px;
     }
 
-    .chat-log,
-    .event-log {
+    .chat-log, .event-log {
       height: 224px;
       overflow-y: auto;
-      border: 1px solid var(--hairline);
-      border-radius: 8px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
       padding: 12px;
-      background: var(--bg-sidebar);
+      background: var(--bg-surface);
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -910,9 +1077,9 @@
 
     .chat-msg {
       padding: 8px 12px;
-      border-radius: 8px;
+      border-radius: 10px;
       line-height: 1.45;
-      border: 1px solid var(--hairline);
+      border: 1px solid var(--border);
     }
 
     .chat-msg.user {
@@ -928,7 +1095,7 @@
     }
 
     .chat-meta {
-      font-size: 12px;
+      font-size: 11px;
       color: var(--text-muted);
       font-family: var(--mono);
       margin-bottom: 4px;
@@ -940,21 +1107,12 @@
       padding: 6px 10px;
       border-left: 2px solid var(--accent);
       background: var(--bg-card);
-      border-radius: 4px;
+      border-radius: 6px;
       color: var(--text-secondary);
     }
 
-    .event-item.warn {
-      border-left-color: var(--warn);
-      background: var(--warn-bg);
-      color: var(--text-primary);
-    }
-
-    .event-item.danger {
-      border-left-color: var(--danger);
-      background: var(--danger-bg);
-      color: var(--text-primary);
-    }
+    .event-item.warn { border-left-color: var(--warn); background: var(--warn-bg); color: var(--text-primary); }
+    .event-item.danger { border-left-color: var(--danger); background: var(--danger-bg); color: var(--text-primary); }
 
     .error-box {
       font-family: var(--mono);
@@ -964,13 +1122,13 @@
       border-radius: 8px;
       background: var(--danger-bg);
       color: var(--danger);
-      border: 1px solid rgba(229, 72, 77, 0.25);
+      border: 1px solid rgba(239, 68, 68, 0.25);
     }
 
     .section-divider {
       margin-top: 16px;
       padding-top: 16px;
-      border-top: 1px solid var(--hairline);
+      border-top: 1px solid var(--border);
     }
 
     .schedule-list {
@@ -978,7 +1136,7 @@
       flex-direction: column;
       gap: 6px;
       margin-top: 12px;
-      max-height: 144px;
+      max-height: 148px;
       overflow-y: auto;
     }
 
@@ -989,9 +1147,9 @@
       justify-content: space-between;
       gap: 8px;
       padding: 6px 10px;
-      border: 1px solid var(--hairline);
+      border: 1px solid var(--border);
       border-radius: 8px;
-      background: var(--bg-sidebar);
+      background: var(--bg-surface);
       font-size: 13px;
     }
 
@@ -1010,8 +1168,7 @@
       font-weight: 500;
     }
 
-    .threshold-field input,
-    .threshold-field select {
+    .threshold-field input, .threshold-field select {
       width: 100%;
       font-family: var(--mono);
       font-variant-numeric: tabular-nums;
@@ -1033,79 +1190,91 @@
       font-size: 12px;
       font-weight: 500;
       padding: 8px 6px;
-      border-bottom: 1px solid var(--hairline-strong);
+      border-bottom: 1px solid var(--border-strong);
     }
 
     .sys-table td {
       padding: 8px 6px;
-      border-bottom: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--border);
       color: var(--text-secondary);
     }
 
     .sys-table tbody tr:hover td {
-      background: rgba(128, 128, 136, 0.05);
+      background: rgba(128, 128, 136, 0.06);
       color: var(--text-primary);
     }
 
-    .sys-table td.num,
-    .sys-table th.num {
+    .sys-table td.num, .sys-table th.num {
       text-align: right;
       font-weight: 500;
       color: var(--text-primary);
     }
 
-    /* Expression Cards */
+    /* Expression Cards (Spell Pop Keycap Style) */
     .expr-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 10px;
       margin-top: 8px;
     }
 
     button.expr-btn {
       height: auto;
-      min-height: 52px;
+      min-height: 56px;
       flex-direction: column;
       align-items: flex-start;
       text-align: left;
-      gap: 2px;
-      padding: 10px 12px;
-      box-shadow: inset 0 1px 0 var(--card-spec);
+      gap: 3px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border-strong);
+      border-bottom: 3.5px solid var(--pop-lip);
+      background: var(--bg-surface);
+      transform-origin: bottom;
     }
 
     button.expr-btn:hover {
-      border-color: var(--hairline-strong);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      background: var(--bg-raised);
+      border-color: var(--text-muted);
+      border-bottom-color: var(--text-muted);
+    }
+
+    button.expr-btn:active {
+      border-bottom-width: 1.5px;
+      transform: translateY(2px) scaleY(0.98);
     }
 
     .expr-sub {
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 400;
       color: var(--text-muted);
     }
 
-    button.expr-btn.danger .expr-sub {
-      color: rgba(229, 72, 77, 0.85);
+    button.expr-btn.danger {
+      border-color: rgba(239, 68, 68, 0.35);
+      border-bottom-color: rgba(239, 68, 68, 0.55);
     }
 
+    button.expr-btn.danger .expr-sub { color: rgba(239, 68, 68, 0.85); }
+
     .serial-console {
-      background: var(--bg-sidebar);
+      background: var(--bg-surface);
       color: var(--text-secondary);
-      border: 1px solid var(--hairline);
+      border: 1px solid var(--border);
       font-family: var(--mono);
       font-size: 12px;
       line-height: 1.45;
       padding: 10px 12px;
-      border-radius: 8px;
+      border-radius: 10px;
       height: 104px;
       overflow-y: auto;
     }
 
     .cam-frame {
-      border: 1px solid var(--hairline);
-      border-radius: 8px;
-      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-surface);
       min-height: 140px;
       display: flex;
       align-items: center;
@@ -1113,104 +1282,121 @@
       overflow: hidden;
     }
 
-    /* Responsive collapse */
-    @media (max-width: 1080px) {
-      .grid-2col,
-      .grid-equal,
-      .chart-companion-grid {
-        grid-template-columns: 1fr;
-      }
+    /* Minimal Spell Footer with Runtime Telemetry Strip */
+    .spell-footer {
+      border-top: 1px solid var(--border);
+      width: 100%;
     }
 
-    @media (max-width: 920px) {
-      .app-shell {
-        flex-direction: column;
-      }
-      .sidebar {
-        width: 100%;
-        height: auto;
-        position: static;
-        border-right: none;
-        border-bottom: 1px solid var(--hairline);
-        gap: 12px;
-      }
-      .nav-list {
-        flex-direction: row;
-        flex-wrap: wrap;
-      }
-      .tab-btn {
-        width: auto;
-      }
-      .nav-section-label {
-        display: none;
-      }
+    .spell-footer-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px 24px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .runtime-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .meta-line {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 2px 9px;
+      border: 1px solid var(--border);
+      border-radius: 9999px;
+      background: var(--bg-surface);
+      white-space: nowrap;
+    }
+
+    .meta-sim {
+      display: none;
+      color: var(--warn);
+      background: var(--warn-bg);
+      border-color: rgba(245, 158, 11, 0.30);
+      font-weight: 500;
+    }
+
+    /* Responsive Collapse */
+    @media (max-width: 1080px) {
+      .bento-telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .light-rays-card { grid-column: span 2; }
+      .grid-2col, .grid-equal, .chart-companion-grid { grid-template-columns: 1fr; }
+      .cmd-trigger-label { display: none; }
+    }
+
+    @media (max-width: 720px) {
+      .spell-header { height: auto; padding: 10px 0; }
+      .spell-header-inner { flex-wrap: wrap; gap: 10px; }
+      .bento-telemetry { grid-template-columns: 1fr; }
+      .light-rays-card { grid-column: span 1; }
+      .cmd-trigger { display: none; }
     }
   </style>
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar">
-      <div>
-        <div class="brand-block">
-          <div class="brand-top">
+    <!-- Top Spell Header Bar (No Sidebar) -->
+    <header class="spell-header">
+      <div class="spell-header-inner">
+        <div class="header-left">
+          <a class="brand-link" href="#overview" onclick="event.preventDefault(); switchTab('overview');">
+            <svg class="brand-mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2.25 14.3 8.95 21 11.25 14.3 13.55 12 20.25 9.7 13.55 3 11.25 9.7 8.95Z"/>
+            </svg>
             <span class="brand-name">Dona</span>
-            <span class="brand-phonetic">/ˈdo.nɐ/</span>
-          </div>
-          <div class="brand-sub">Home monitor console</div>
+            <span class="brand-sub-tag">/ˈdo.nɐ/</span>
+          </a>
+
+          <nav class="header-nav" role="tablist">
+            <button class="tab-btn active" data-tab="overview" onclick="switchTab('overview', this)">Overview</button>
+            <button class="tab-btn" data-tab="expressions" onclick="switchTab('expressions', this)">Expressions</button>
+            <button class="tab-btn" data-tab="audio" onclick="switchTab('audio', this)">Audio &amp; Puppet</button>
+            <button class="tab-btn" data-tab="brain" onclick="switchTab('brain', this)">Brain &amp; X-Ray</button>
+            <button class="tab-btn" data-tab="robot" onclick="switchTab('robot', this)">Diagnostics &amp; Export</button>
+          </nav>
         </div>
 
-        <div class="nav-section-label">Workspace</div>
-        <nav class="nav-list" role="tablist">
-          <button class="tab-btn active" onclick="switchTab('overview', this)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
-            <span>Overview &amp; Chat</span>
+        <div class="header-right">
+          <button type="button" class="cmd-trigger" onclick="focusQuickChat()" title="Jump to Dona live chat (/)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <span class="cmd-trigger-label">Quick chat</span>
+            <kbd class="spell-kbd">/</kbd>
           </button>
-          <button class="tab-btn" onclick="switchTab('expressions', this)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
-            <span>Expressions</span>
-          </button>
-          <button class="tab-btn" onclick="switchTab('audio', this)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-            <span>Audio &amp; Puppet</span>
-          </button>
-          <button class="tab-btn" onclick="switchTab('brain', this)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
-            <span>Brain &amp; LLM X-Ray</span>
-          </button>
-          <button class="tab-btn" onclick="switchTab('robot', this)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-            <span>Diagnostics &amp; Export</span>
-          </button>
-        </nav>
-      </div>
 
-      <div class="runtime-meta">
-        <div class="meta-line meta-sim" id="pill-sim">Simulation active</div>
-        <div class="meta-line" id="pill-os">OS: -</div>
-        <div class="meta-line" id="pill-llm">LLM: -</div>
-        <div class="meta-line" id="pill-tts">TTS: -</div>
-        <div class="meta-line" id="pill-sensor">Sensors: -</div>
-      </div>
-    </aside>
-
-    <div class="workspace">
-      <header class="topbar">
-        <div class="topbar-title-wrap">
-          <h1 class="topbar-title" id="topbar-title">Overview &amp; Chat</h1>
-          <span class="topbar-caption">Local sensors, air quality, and live conversation</span>
-        </div>
-        <div class="topbar-actions">
-          <div class="ws-indicator">
+          <div class="ws-pill">
             <span id="ws-dot" class="dot"></span>
             <span id="ws-status">Connecting…</span>
           </div>
+
           <button id="btn-theme-toggle" class="icon-btn" type="button" title="Toggle light/dark theme" aria-label="Toggle theme" onclick="toggleTheme()"></button>
         </div>
-      </header>
+      </div>
+    </header>
 
-      <div id="sim-banner" class="sim-banner" role="alert">
+    <div id="sim-banner" class="sim-banner" role="alert">
+      <div class="banner-inner">
         <div class="banner-left">
-          <svg class="banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <svg class="banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           <div>
             <div class="sim-banner-title">Simulation active — synthetic sensor stream</div>
             <div class="sim-banner-sub" id="sim-banner-detail">Scenario: -</div>
@@ -1221,580 +1407,645 @@
           <button class="danger" onclick="stopScenario()">Stop simulation</button>
         </div>
       </div>
+    </div>
 
-      <div id="alarm-banner" class="alarm-banner" role="alert">
+    <div id="alarm-banner" class="alarm-banner" role="alert">
+      <div class="banner-inner">
         <div class="banner-left">
-          <svg class="banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>
+          <svg class="banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>
           <div>
             <div class="sim-banner-title">Alarm ringing</div>
             <div class="sim-banner-sub" id="alarm-banner-detail">Active alert</div>
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <button onclick="snoozeFirstRinging()">Snooze +5m</button>
+          <button class="pop-btn" onclick="snoozeFirstRinging()">Snooze +5m</button>
           <button class="danger" onclick="stopAllAlarms()">Stop alarm</button>
         </div>
       </div>
+    </div>
 
-      <main>
-        <!-- Row 1: Compact Uniform Telemetry Numbers -->
-        <section class="grid-telemetry">
-          <div class="card stat-card">
-            <div class="card-title">Room IAQ <span id="badge-iaq" class="badge badge-neutral">--</span></div>
-            <div class="metric-val lead-accent" id="val-iaq">-- / 100</div>
-            <div class="metric-sub" id="sub-smoke">Smoke check: --</div>
+    <main>
+      <!-- Compact Spell Editorial Hero -->
+      <section class="spell-hero">
+        <div class="spell-hero-copy">
+          <h1 class="spell-hero-title" id="topbar-title">Overview <span class="serif-italic">&amp; Live Console</span></h1>
+          <p class="topbar-caption">Local sensors, air quality, and live conversation</p>
+        </div>
+        <div class="spell-hero-actions">
+          <button type="button" class="pill-mono" onclick="focusQuickChat()">Message Dona</button>
+          <button type="button" class="pill-blue" onclick="switchTab('expressions')">Expressions</button>
+        </div>
+      </section>
+
+      <!-- Row 1: 4-Column Spell Bento Grid (Light Rays Lead IAQ + 6 Telemetry Tiles) -->
+      <section class="bento-telemetry">
+        <div class="card light-rays-card">
+          <div class="light-rays-bg" aria-hidden="true"></div>
+          <div class="card-title">
+            <span class="card-title-editorial">Room <span class="serif-italic">Atmosphere</span></span>
+            <span id="badge-iaq" class="badge badge-neutral">--</span>
           </div>
-
-          <div class="card stat-card">
-            <div class="card-title">Temp <span id="badge-temp" class="badge badge-neutral">--</span></div>
-            <div class="metric-val" id="val-temp">-- °C</div>
-            <div class="metric-sub" id="sub-temp">Range: --</div>
-          </div>
-
-          <div class="card stat-card">
-            <div class="card-title">Humidity <span id="badge-hum" class="badge badge-neutral">--</span></div>
-            <div class="metric-val" id="val-hum">-- %</div>
-            <div class="metric-sub" id="sub-hum">Range: --</div>
-          </div>
-
-          <div class="card stat-card">
-            <div class="card-title">Radar <span id="badge-radar" class="badge badge-neutral">--</span></div>
-            <div class="metric-val" id="val-radar">--</div>
-            <div class="metric-sub" id="sub-away">Presence only</div>
-          </div>
-
-          <div class="card stat-card">
-            <div class="card-title">Pressure</div>
-            <div class="metric-val" id="val-pres">-- hPa</div>
-            <div class="metric-sub" id="sub-age">Waiting for Arduino…</div>
-          </div>
-
-          <div class="card stat-card">
-            <div class="card-title">Gas</div>
-            <div class="metric-val" id="val-gas">-- kΩ</div>
-            <div class="metric-sub" id="sub-baseline">Baseline: --</div>
-          </div>
-
-          <div class="card stat-card">
-            <div class="card-title">Weather</div>
-            <div class="metric-val" id="val-weather">-- °C</div>
-            <div class="metric-sub" id="sub-weather">Loading Open-Meteo…</div>
-          </div>
-        </section>
-
-        <!-- TAB 1: OVERVIEW & CHAT -->
-        <section id="tab-overview" class="tab-pane active">
-          <div class="grid-2col">
-            <div class="card">
-              <div class="card-title">
-                Room environment &amp; sensor timeline
-                <span class="metric-sub" id="history-count" style="margin-top:0;">0 samples</span>
-              </div>
-
-              <!-- Lead Cursor-Tracked Chart: Air Quality (IAQ) -->
-              <div class="chart-lead-box">
-                <div class="chart-lead-head">
-                  <span style="font-size:13px; color:var(--text-secondary); font-weight:500;">Air quality index (0–100)</span>
-                  <div class="chart-lead-meta">
-                    <div class="bar-track inline-iaq"><div id="bar-iaq" class="bar-fill"></div></div>
-                    <span class="chart-lead-val" id="chart-iaq-now">--</span>
-                  </div>
-                </div>
-                <div class="chart-tooltip" id="tt-svg-iaq"></div>
-                <svg id="svg-iaq" viewBox="0 0 720 196" preserveAspectRatio="none"></svg>
-              </div>
-
-              <!-- Companion Cursor-Tracked Trend Charts -->
-              <div class="chart-companion-grid">
-                <div class="chart-box">
-                  <div class="card-title">Temp (°C) <span id="chart-temp-now">--</span></div>
-                  <div class="chart-tooltip" id="tt-svg-temp"></div>
-                  <svg id="svg-temp" viewBox="0 0 360 88" preserveAspectRatio="none"></svg>
-                </div>
-                <div class="chart-box">
-                  <div class="card-title">Humidity (%) <span id="chart-hum-now">--</span></div>
-                  <div class="chart-tooltip" id="tt-svg-hum"></div>
-                  <svg id="svg-hum" viewBox="0 0 360 88" preserveAspectRatio="none"></svg>
-                </div>
-                <div class="chart-box">
-                  <div class="card-title">Gas (kΩ) <span id="chart-gas-now">--</span></div>
-                  <div class="chart-tooltip" id="tt-svg-gas"></div>
-                  <svg id="svg-gas" viewBox="0 0 360 88" preserveAspectRatio="none"></svg>
-                </div>
-              </div>
-
-              <div class="btn-row" id="scenario-panel" style="margin-top: 16px;">
-                <span class="metric-sub" style="margin-top:0; margin-right:4px;">Scenarios</span>
-                <div id="scenario-buttons" class="btn-row" style="margin-top: 0;"></div>
-                <button id="btn-stop-sim" class="danger" style="display:none;" onclick="stopScenario()">Stop sim</button>
-              </div>
-              <div class="btn-row" id="mock-panel" style="margin-top: 8px; display: none;">
-                <span class="metric-sub" style="margin-top:0; margin-right:4px;">Quick mock</span>
-                <button class="danger" onclick="mockAction('smoke_on')">Smoke spike</button>
-                <button onclick="mockAction('hot_on')">Hot room</button>
-                <button onclick="mockAction('away')">Leave room</button>
-                <button onclick="mockAction('back')">Return</button>
-                <button onclick="mockAction('smoke_off'); mockAction('hot_off');">Clear</button>
-              </div>
-
-              <div class="section-divider">
-                <div class="card-title" style="margin-bottom: 8px;">
-                  <span>Arduino serial monitor <span id="badge-serial" class="badge badge-neutral" style="margin-left:6px;">--</span></span>
-                  <div class="btn-row" style="margin-top: 0;">
-                    <span class="metric-sub" id="serial-port-label" style="margin-top:0;">Port: -</span>
-                    <select id="serial-port-select" style="height:28px; padding:0 8px; font-size:12px; font-family:var(--mono);">
-                      <option value="auto">auto</option>
-                    </select>
-                    <button style="height:28px;" onclick="refreshSerialPorts()">Scan</button>
-                    <button style="height:28px;" onclick="applySerialPort()">Set port</button>
-                    <button style="height:28px;" id="btn-serial-toggle" onclick="toggleSerialPause()">Pause serial</button>
-                    <button type="button" class="copy-btn" onclick="copyElementText('serial-console', this)" title="Copy serial output"></button>
-                  </div>
-                </div>
-                <div id="serial-error-box" class="error-box" style="display:none; margin-bottom:8px;"></div>
-                <div id="serial-console" class="serial-console"></div>
-              </div>
-            </div>
-
-            <div style="display:flex; flex-direction:column; gap:16px;">
-              <div class="card">
-                <div class="card-title">
-                  Dona brain &amp; schedule
-                  <span id="badge-mood" class="badge badge-neutral">calm</span>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                  <div>
-                    <div class="metric-sub" id="brain-hydration" style="display:none; margin-top:0;">Hydration: --</div>
-                    <div class="metric-sub" id="brain-escalations" style="margin-top:0;">Escalations: none</div>
-                  </div>
-                  <button id="btn-drank-water" class="primary" style="display:none;" onclick="resetHydration()">I drank water</button>
-                </div>
-
-                <div class="section-divider" style="margin-top:12px; padding-top:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <div>
-                    <span id="badge-wake" class="badge badge-neutral">Wake: --</span>
-                    <span class="metric-sub" id="wake-detail" style="margin-left:8px;">Say "Dona"</span>
-                  </div>
-                  <div class="btn-row" style="margin-top:0;">
-                    <button id="btn-wake-toggle" onclick="toggleWakeEnabled()">Wake word: ON</button>
-                    <button class="flow-btn" onclick="wakeAction('wake')">Wake</button>
-                    <button onclick="wakeAction('sleep')">Sleep</button>
-                  </div>
-                </div>
-
-                <div class="btn-row" style="margin-top: 12px;">
-                  <button onclick="setMood('calm')">Calm</button>
-                  <button onclick="setMood('worried')">Worried</button>
-                  <button onclick="setMood('anxious')">Anxious</button>
-                  <button class="danger" onclick="setMood('scolding')">Scolding</button>
-                </div>
-
-                <div class="form-inline">
-                  <input type="text" id="sched-title" placeholder="New reminder" />
-                  <input type="number" id="sched-mins" value="5" min="1" max="1440" style="width:76px; font-family:var(--mono);" />
-                  <button class="primary" onclick="addSchedule()">Add (min)</button>
-                </div>
-                <div class="schedule-list" id="schedule-list"></div>
-              </div>
-
-              <div class="card">
-                <div class="card-title">Live conversation <span class="metric-sub" id="turn-count" style="margin-top:0;">0 turns</span></div>
-                <div class="chat-log" id="chat-log"></div>
-                <form class="form-inline" onsubmit="sendChat(event)">
-                  <input type="text" id="chat-input" placeholder="Message Dona" />
-                  <button type="submit" class="primary">Send</button>
-                </form>
-              </div>
+          <div class="rays-main-row">
+            <div class="rays-iaq-val" id="val-iaq">-- / 100</div>
+            <div class="rays-bar-wrap">
+              <div class="bar-track" style="height:8px;"><div id="bar-iaq" class="bar-fill"></div></div>
+              <div class="metric-sub" id="sub-smoke" style="margin-top:0;">Smoke check: --</div>
             </div>
           </div>
-
-          <div class="grid-equal">
-            <div class="card">
-              <div class="card-title">Alarms &amp; timers <span id="badge-alarms" class="badge badge-neutral">0 active</span></div>
-              <div class="form-inline" style="margin-top:0;">
-                <input type="text" id="alarm-label" placeholder="Alarm label" />
-                <input type="time" id="alarm-time" value="08:00" style="width:116px; font-family:var(--mono);" />
-                <button class="primary" onclick="addAlarmTime()">Set alarm</button>
-              </div>
-              <div class="form-inline">
-                <input type="number" id="alarm-mins" value="5" min="1" max="1440" style="width:84px; font-family:var(--mono);" />
-                <button onclick="addAlarmTimer()">Add timer (min)</button>
-                <button class="danger" id="btn-stop-all-alarms" style="display:none;" onclick="stopAllAlarms()">Stop ringing</button>
-              </div>
-              <div class="schedule-list" id="alarms-list"></div>
-            </div>
-
-            <div class="card">
-              <div class="card-title">ICS calendar (.ics) <span id="badge-calendar" class="badge badge-neutral">0 files</span></div>
-              <input type="file" id="ics-file-input" accept=".ics,text/calendar" multiple style="display:none" onchange="handleICSFileSelect(event)" />
-              <div class="btn-row" style="margin-top:0;">
-                <button class="primary" onclick="document.getElementById('ics-file-input').click()">Select .ics File(s)</button>
-                <button onclick="syncICSNow()">Sync now</button>
-              </div>
-              <div class="metric-sub" id="ics-status" style="margin-top:8px;">No .ics file selected</div>
-              <div class="error-box" id="ics-error-box" style="display:none;"></div>
-              <div class="schedule-list" id="ics-files-list"></div>
-            </div>
+          <div class="rays-footer-row">
+            <span class="bento-label">BME680 · Room IAQ &amp; Light Rays</span>
           </div>
+        </div>
 
-          <div class="card">
-            <div class="card-title">Pipeline latency &amp; event log</div>
-            <div class="grid-2col" style="grid-template-columns: 280px 1fr;">
-              <table class="sys-table">
-                <tbody>
-                  <tr><td>STT latency</td><td class="num" id="m-stt">-</td></tr>
-                  <tr><td>LLM TTFT / speed</td><td class="num" id="m-llm">-</td></tr>
-                  <tr><td>TTS synthesis</td><td class="num" id="m-tts">-</td></tr>
-                  <tr><td>Backends</td><td class="num" id="m-backends">-</td></tr>
-                </tbody>
-              </table>
-              <div class="event-log" id="event-log" style="height: 144px;"></div>
-            </div>
-          </div>
-        </section>
+        <div class="card stat-card">
+          <div class="card-title">Temp <span id="badge-temp" class="badge badge-neutral">--</span></div>
+          <div class="metric-val" id="val-temp">-- °C</div>
+          <div class="metric-sub" id="sub-temp">Range: --</div>
+        </div>
 
-        <!-- TAB 2: EXPRESSIONS -->
-        <section id="tab-expressions" class="tab-pane">
+        <div class="card stat-card">
+          <div class="card-title">Humidity <span id="badge-hum" class="badge badge-neutral">--</span></div>
+          <div class="metric-val" id="val-hum">-- %</div>
+          <div class="metric-sub" id="sub-hum">Range: --</div>
+        </div>
+
+        <div class="card stat-card">
+          <div class="card-title">Radar <span id="badge-radar" class="badge badge-neutral">--</span></div>
+          <div class="metric-val" id="val-radar">--</div>
+          <div class="metric-sub" id="sub-away">Presence only</div>
+        </div>
+
+        <div class="card stat-card">
+          <div class="card-title">Pressure</div>
+          <div class="metric-val" id="val-pres">-- hPa</div>
+          <div class="metric-sub" id="sub-age">Waiting for Arduino…</div>
+        </div>
+
+        <div class="card stat-card">
+          <div class="card-title">Gas</div>
+          <div class="metric-val" id="val-gas">-- kΩ</div>
+          <div class="metric-sub" id="sub-baseline">Baseline: --</div>
+        </div>
+
+        <div class="card stat-card">
+          <div class="card-title">Weather</div>
+          <div class="metric-val" id="val-weather">-- °C</div>
+          <div class="metric-sub" id="sub-weather">Loading Open-Meteo…</div>
+        </div>
+      </section>
+
+      <!-- TAB 1: OVERVIEW & CHAT -->
+      <section id="tab-overview" class="tab-pane active">
+        <div class="grid-2col">
           <div class="card">
             <div class="card-title">
-              One-shot Reachy Mini expressions &amp; living idle
-              <span>
-                <span id="badge-face-track" class="badge badge-neutral" style="margin-right:6px;">No camera</span>
-                <span id="expr-patience" class="badge badge-neutral" style="margin-right:6px;">Patience: 100 / 100</span>
-                <span id="badge-expr-status" class="badge badge-ok">Ready</span>
-              </span>
+              <span class="card-title-editorial">Room Environment <span class="serif-italic">&amp; Timeline</span></span>
+              <span class="metric-sub" id="history-count" style="margin-top:0;">0 samples</span>
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-              <div>
-                <div class="metric-sub" id="expr-feedback" style="margin-top:0;">Click an expression to play it once on Reachy Mini</div>
-                <div class="metric-sub" id="expr-last-played">Last played: none</div>
-                <div class="metric-sub" id="face-track-detail">Face tracking: waiting for camera</div>
+
+            <!-- Lead Cursor-Tracked Chart: Air Quality (IAQ) -->
+            <div class="chart-lead-box">
+              <div class="chart-lead-head">
+                <span style="font-size:13px; color:var(--text-secondary); font-weight:500;">Air quality index (0–100)</span>
+                <span class="chart-lead-val" id="chart-iaq-now">--</span>
               </div>
-              <div class="btn-row" style="margin-top:0;">
-                <button class="flow-btn" onclick="triggerExpression('idle')">Play idle cycle</button>
-                <button id="btn-expr-idle-toggle" onclick="toggleExpressionIdle()">Auto-Idle: OFF</button>
-                <button id="btn-face-track-toggle" onclick="toggleFaceTracking()">Face Tracking: ON</button>
-                <button class="danger" onclick="stopExpression()">Stop move</button>
+              <div class="chart-tooltip" id="tt-svg-iaq"></div>
+              <svg id="svg-iaq" viewBox="0 0 720 196" preserveAspectRatio="none"></svg>
+            </div>
+
+            <!-- Companion Cursor-Tracked Trend Charts -->
+            <div class="chart-companion-grid">
+              <div class="chart-box">
+                <div class="card-title">Temp (°C) <span id="chart-temp-now">--</span></div>
+                <div class="chart-tooltip" id="tt-svg-temp"></div>
+                <svg id="svg-temp" viewBox="0 0 360 88" preserveAspectRatio="none"></svg>
+              </div>
+              <div class="chart-box">
+                <div class="card-title">Humidity (%) <span id="chart-hum-now">--</span></div>
+                <div class="chart-tooltip" id="tt-svg-hum"></div>
+                <svg id="svg-hum" viewBox="0 0 360 88" preserveAspectRatio="none"></svg>
+              </div>
+              <div class="chart-box">
+                <div class="card-title">Gas (kΩ) <span id="chart-gas-now">--</span></div>
+                <div class="chart-tooltip" id="tt-svg-gas"></div>
+                <svg id="svg-gas" viewBox="0 0 360 88" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+
+            <div class="btn-row" id="scenario-panel" style="margin-top: 16px;">
+              <span class="metric-sub" style="margin-top:0; margin-right:4px;">Scenarios</span>
+              <div id="scenario-buttons" class="btn-row" style="margin-top: 0;"></div>
+              <button id="btn-stop-sim" class="danger" style="display:none;" onclick="stopScenario()">Stop sim</button>
+            </div>
+            <div class="btn-row" id="mock-panel" style="margin-top: 8px; display: none;">
+              <span class="metric-sub" style="margin-top:0; margin-right:4px;">Quick mock</span>
+              <button class="danger" onclick="mockAction('smoke_on')">Smoke spike</button>
+              <button class="pop-btn" onclick="mockAction('hot_on')">Hot room</button>
+              <button class="pop-btn" onclick="mockAction('away')">Leave room</button>
+              <button class="pop-btn" onclick="mockAction('back')">Return</button>
+              <button class="pop-btn" onclick="mockAction('smoke_off'); mockAction('hot_off');">Clear</button>
+            </div>
+
+            <div class="section-divider">
+              <div class="card-title" style="margin-bottom: 8px;">
+                <span>Arduino serial monitor <span id="badge-serial" class="badge badge-neutral" style="margin-left:6px;">--</span></span>
+                <div class="btn-row" style="margin-top: 0;">
+                  <span class="metric-sub" id="serial-port-label" style="margin-top:0;">Port: -</span>
+                  <select id="serial-port-select" style="height:28px; padding:0 8px; font-size:12px; font-family:var(--mono);">
+                    <option value="auto">auto</option>
+                  </select>
+                  <button style="height:28px;" onclick="refreshSerialPorts()">Scan</button>
+                  <button style="height:28px;" onclick="applySerialPort()">Set port</button>
+                  <button style="height:28px;" id="btn-serial-toggle" onclick="toggleSerialPause()">Pause serial</button>
+                  <button type="button" class="copy-btn" onclick="copyElementText('serial-console', this)" title="Copy serial output"></button>
+                </div>
+              </div>
+              <div id="serial-error-box" class="error-box" style="display:none; margin-bottom:8px;"></div>
+              <div id="serial-console" class="serial-console"></div>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <div class="card gradient-mesh-card">
+              <div class="gradient-mesh-bg" aria-hidden="true"></div>
+              <div class="card-title">
+                <span class="card-title-editorial">Dona Brain <span class="serif-italic">&amp; Schedule</span></span>
+                <span id="badge-mood" class="badge badge-neutral">calm</span>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                <div>
+                  <div class="metric-sub" id="brain-hydration" style="display:none; margin-top:0;">Hydration: --</div>
+                  <div class="metric-sub" id="brain-escalations" style="margin-top:0;">Escalations: none</div>
+                </div>
+                <button id="btn-drank-water" class="primary" style="display:none;" onclick="resetHydration()">I drank water</button>
+              </div>
+
+              <div class="section-divider" style="margin-top:12px; padding-top:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <div>
+                  <span id="badge-wake" class="badge badge-neutral">Wake: --</span>
+                  <span class="metric-sub" id="wake-detail" style="margin-left:8px;">Say "Dona"</span>
+                </div>
+                <div class="btn-row" style="margin-top:0;">
+                  <button id="btn-wake-toggle" onclick="toggleWakeEnabled()">Wake word: ON</button>
+                  <button class="flow-btn" onclick="wakeAction('wake')">Wake</button>
+                  <button onclick="wakeAction('sleep')">Sleep</button>
+                </div>
+              </div>
+
+              <div class="btn-row" style="margin-top: 12px;">
+                <button class="pop-btn" onclick="setMood('calm')">Calm</button>
+                <button class="pop-btn" onclick="setMood('worried')">Worried</button>
+                <button class="pop-btn" onclick="setMood('anxious')">Anxious</button>
+                <button class="danger" onclick="setMood('scolding')">Scolding</button>
+              </div>
+
+              <div class="form-inline">
+                <input type="text" id="sched-title" placeholder="New reminder" />
+                <input type="number" id="sched-mins" value="5" min="1" max="1440" style="width:76px; font-family:var(--mono);" />
+                <button class="primary" onclick="addSchedule()">Add (min)</button>
+              </div>
+              <div class="schedule-list" id="schedule-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span class="card-title-editorial">Live <span class="serif-italic">Conversation</span></span>
+                <span class="metric-sub" id="turn-count" style="margin-top:0;">0 turns</span>
+              </div>
+              <div class="chat-log" id="chat-log"></div>
+              <form class="form-inline" onsubmit="sendChat(event)">
+                <input type="text" id="chat-input" placeholder="Message Dona" />
+                <button type="submit" class="primary">Send</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-equal">
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-editorial">Alarms <span class="serif-italic">&amp; Timers</span></span>
+              <span id="badge-alarms" class="badge badge-neutral">0 active</span>
+            </div>
+            <div class="form-inline" style="margin-top:0;">
+              <input type="text" id="alarm-label" placeholder="Alarm label" />
+              <input type="time" id="alarm-time" value="08:00" style="width:116px; font-family:var(--mono);" />
+              <button class="primary" onclick="addAlarmTime()">Set alarm</button>
+            </div>
+            <div class="form-inline">
+              <input type="number" id="alarm-mins" value="5" min="1" max="1440" style="width:84px; font-family:var(--mono);" />
+              <button class="pop-btn" onclick="addAlarmTimer()">Add timer (min)</button>
+              <button class="danger" id="btn-stop-all-alarms" style="display:none;" onclick="stopAllAlarms()">Stop ringing</button>
+            </div>
+            <div class="schedule-list" id="alarms-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-editorial">ICS Calendar <span class="serif-italic">(.ics)</span></span>
+              <span id="badge-calendar" class="badge badge-neutral">0 files</span>
+            </div>
+            <input type="file" id="ics-file-input" accept=".ics,text/calendar" multiple style="display:none" onchange="handleICSFileSelect(event)" />
+            <div class="btn-row" style="margin-top:0;">
+              <button class="pill-blue" onclick="document.getElementById('ics-file-input').click()">Select .ics File(s)</button>
+              <button class="flow-btn" onclick="syncICSNow()">Sync now</button>
+            </div>
+            <div class="metric-sub" id="ics-status" style="margin-top:8px;">No .ics file selected</div>
+            <div class="error-box" id="ics-error-box" style="display:none;"></div>
+            <div class="schedule-list" id="ics-files-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span class="card-title-editorial">Pipeline Latency <span class="serif-italic">&amp; Event Log</span></span>
+          </div>
+          <div class="grid-2col" style="grid-template-columns: 280px 1fr;">
+            <table class="sys-table">
+              <tbody>
+                <tr><td>STT latency</td><td class="num" id="m-stt">-</td></tr>
+                <tr><td>LLM TTFT / speed</td><td class="num" id="m-llm">-</td></tr>
+                <tr><td>TTS synthesis</td><td class="num" id="m-tts">-</td></tr>
+                <tr><td>Backends</td><td class="num" id="m-backends">-</td></tr>
+              </tbody>
+            </table>
+            <div class="event-log" id="event-log" style="height: 144px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: EXPRESSIONS -->
+      <section id="tab-expressions" class="tab-pane">
+        <div class="card light-rays-card" style="grid-column:auto; min-height:auto;">
+          <div class="light-rays-bg" aria-hidden="true"></div>
+          <div class="card-title">
+            <span class="card-title-editorial">Reachy Mini <span class="serif-italic">Expression Stage</span></span>
+            <span>
+              <span id="badge-face-track" class="badge badge-neutral" style="margin-right:6px;">No camera</span>
+              <span id="expr-patience" class="badge badge-neutral" style="margin-right:6px;">Patience: 100 / 100</span>
+              <span id="badge-expr-status" class="badge badge-ok">Ready</span>
+            </span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div>
+              <div class="metric-sub" id="expr-feedback" style="margin-top:0;">Click an expression to play it once on Reachy Mini</div>
+              <div class="metric-sub" id="expr-last-played">Last played: none</div>
+              <div class="metric-sub" id="face-track-detail">Face tracking: waiting for camera</div>
+            </div>
+            <div class="btn-row" style="margin-top:0;">
+              <button class="flow-btn" onclick="triggerExpression('idle')">Play idle cycle</button>
+              <button id="btn-expr-idle-toggle" class="pop-btn" onclick="toggleExpressionIdle()">Auto-Idle: OFF</button>
+              <button id="btn-face-track-toggle" class="pop-btn" onclick="toggleFaceTracking()">Face Tracking: ON</button>
+              <button class="danger" onclick="stopExpression()">Stop move</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span class="card-title-editorial">Conversational <span class="serif-italic">&amp; Social</span></span>
+          </div>
+          <div class="expr-grid">
+            <button class="expr-btn" onclick="triggerExpression('sees_you')">
+              <span>Sees You</span><span class="expr-sub">welcoming1 / loving1</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('listening')">
+              <span>Listening</span><span class="expr-sub">attentive1 / attentive2</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('thinking')">
+              <span>Thinking</span><span class="expr-sub">thoughtful1 / thoughtful2</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('disagreeing')">
+              <span>Disagreeing</span><span class="expr-sub">no1 / displeased1–2</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('disapproving')">
+              <span>Disapproving</span><span class="expr-sub">no_excited1</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('embarrassed')">
+              <span>Embarrassed</span><span class="expr-sub">shy1 / shy2</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('suspicious')">
+              <span>Suspicious</span><span class="expr-sub">curious1 0.7× + hold + side-eye</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('calming_down')">
+              <span>Calming Down</span><span class="expr-sub">calming1</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('funny_idiom')">
+              <span>Funny Idiom</span><span class="expr-sub">laughing1 / laughing2</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('obeyed')">
+              <span>Obeyed</span><span class="expr-sub">success1 / proud1</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('sad_ignored')">
+              <span>Sad / Ignored</span><span class="expr-sub">sad1 / lonely1</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('stt_tts_failure')">
+              <span>STT / TTS Failure</span><span class="expr-sub">confused1 / incomprehensible2 / lost1</span>
+            </button>
+          </div>
+
+          <div class="card-title" style="margin-top:20px;">
+            <span class="card-title-editorial">Sudden <span class="serif-italic">Changes</span></span>
+          </div>
+          <div class="expr-grid">
+            <button class="expr-btn" onclick="triggerExpression('sudden_change', { event_type: 'surprised' })">
+              <span>Surprised</span><span class="expr-sub">surprised1 / surprised2</span>
+            </button>
+            <button class="expr-btn danger" onclick="triggerExpression('sudden_change', { event_type: 'fear' })">
+              <span>Fear (Smoke / Gas)</span><span class="expr-sub">fear1 · priority 100</span>
+            </button>
+            <button class="expr-btn danger" onclick="triggerExpression('sudden_change', { event_type: 'furious' })">
+              <span>Furious (Smoking)</span><span class="expr-sub">furious1 · priority 100</span>
+            </button>
+            <button class="expr-btn" onclick="triggerExpression('sudden_change', { event_type: 'oops', extra_categories: ['embarrassed'] })">
+              <span>Oops + Shy (False Alarm)</span><span class="expr-sub">oops1–2 + shy1–2</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid-equal">
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-editorial">Being Late <span class="serif-italic">Escalation</span></span>
+              <button style="height:28px;" onclick="resetExpressionEscalation('being_late')">Reset</button>
+            </div>
+            <div class="expr-grid">
+              <button class="expr-btn" onclick="triggerExpression('being_late', { step: 0 })">
+                <span>1 · 15m Left</span><span class="expr-sub">inquiring2</span>
+              </button>
+              <button class="expr-btn" onclick="triggerExpression('being_late', { step: 1 })">
+                <span>2 · 5m Left</span><span class="expr-sub">come1</span>
+              </button>
+              <button class="expr-btn" onclick="triggerExpression('being_late', { step: 2 })">
+                <span>3 · Time to Go</span><span class="expr-sub">uncertain1</span>
+              </button>
+              <button class="expr-btn danger" onclick="triggerExpression('being_late', { step: 3 })">
+                <span>4 · Overdue</span><span class="expr-sub">frustrated1</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-editorial">Morning Alarm <span class="serif-italic">Escalation</span></span>
+              <button style="height:28px;" onclick="resetExpressionEscalation('morning_alarm')">Reset</button>
+            </div>
+            <div class="expr-grid">
+              <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 0 })">
+                <span>0 · Initial Ring</span><span class="expr-sub">cheerful1</span>
+              </button>
+              <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 1 })">
+                <span>1 · 1st Snooze</span><span class="expr-sub">impatient1 / impatient2</span>
+              </button>
+              <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 2 })">
+                <span>2 · 2nd Snooze</span><span class="expr-sub">irritated1</span>
+              </button>
+              <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 3 })">
+                <span>3 · 3rd Snooze</span><span class="expr-sub">frustrated1</span>
+              </button>
+              <button class="expr-btn danger" onclick="triggerExpression('morning_alarm', { step: 4 })">
+                <span>4 · 4th Snooze</span><span class="expr-sub">rage1</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: AUDIO & PUPPET -->
+      <section id="tab-audio" class="tab-pane">
+        <div class="grid-equal">
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-editorial">Microphone VU <span class="serif-italic">&amp; VAD</span></span>
+              <span id="badge-vad" class="badge badge-neutral">Idle</span>
+            </div>
+            <div class="metric-sub" id="mic-source-label" style="margin-top:0;">Source: -</div>
+            <div class="bar-track" style="height:12px; margin-top:12px;">
+              <div id="vu-bar-fill" class="bar-fill"></div>
+              <div id="vu-thresh-marker" class="vu-marker" style="left: 14%;"></div>
+            </div>
+            <div class="metric-sub" id="vu-stats" style="margin-top:8px;">RMS: 0.0000 · Noise floor: 0.0040 · Threshold: 0.0140</div>
+            <div class="btn-row" style="margin-top:12px;">
+              <button id="btn-mic-mute" class="pop-btn" onclick="toggleMicMute()">Mic: Listening</button>
+              <span class="metric-sub" id="speaking-mute-status" style="margin-top:0;">Echo gate: open</span>
+            </div>
+
+            <div class="section-divider">
+              <div class="card-title" style="margin-bottom:8px;">Last STT &amp; wake-word decision</div>
+              <div class="metric-sub" id="last-stt-meta" style="margin-top:0;">Waiting for voice input…</div>
+              <pre class="inspector" id="last-stt-text" style="max-height:84px; margin-top:8px;">(no speech captured yet)</pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-editorial">Puppet Mode <span class="serif-italic">&amp; Voice Switcher</span></span>
+            </div>
+            <form class="form-inline" style="margin-top:0;" onsubmit="sendPuppet(event)">
+              <input type="text" id="puppet-text" placeholder="Type words for Dona to speak" />
+              <select id="puppet-mood">
+                <option value="calm">Mood: calm</option>
+                <option value="worried">Mood: worried</option>
+                <option value="anxious">Mood: anxious</option>
+                <option value="scolding">Mood: scolding</option>
+              </select>
+              <select id="puppet-gesture">
+                <option value="">Auto gesture</option>
+                <option value="calm_idle">calm_idle</option>
+                <option value="attentive_listen">attentive_listen</option>
+                <option value="thinking">thinking</option>
+                <option value="worried">worried</option>
+                <option value="anxious">anxious</option>
+                <option value="scolding">scolding</option>
+                <option value="smoke_alarm">smoke_alarm</option>
+                <option value="empty_room_callout">empty_room_callout</option>
+              </select>
+              <button type="submit" class="primary">Speak now</button>
+            </form>
+
+            <div class="section-divider">
+              <div class="card-title">Active voice / TTS engine <span id="tts-active-pill" class="badge badge-neutral">-</span></div>
+              <div class="threshold-grid">
+                <div class="threshold-field" style="grid-column: span 2;">
+                  <label>Voice preset</label>
+                  <select id="tts-preset-select">
+                    <option value="kokoro|bf_isabella">Kokoro-82M: Isabella (British Female)</option>
+                    <option value="kokoro|af_heart">Kokoro-82M: Heart (US Female)</option>
+                    <option value="kokoro|bf_emma">Kokoro-82M: Emma (British Female)</option>
+                    <option value="woof|juno">Underdog Woof: Juno (CPU)</option>
+                    <option value="woof|mira">Underdog Woof: Mira (CPU)</option>
+                    <option value="macos_say|Samantha">macOS Built-in Say (Samantha)</option>
+                    <option value="windows_sapi|default">Windows SAPI</option>
+                  </select>
+                </div>
+                <div class="threshold-field" style="display:flex; align-items:flex-end; gap:8px;">
+                  <button type="button" id="btn-tts-switch" class="pill-blue" onclick="applyTTSSwitch()">Apply voice</button>
+                  <button type="button" class="pop-btn" onclick="testCurrentVoice()">Test</button>
+                </div>
+              </div>
+              <div class="metric-sub" id="tts-switch-status" style="margin-top:8px;">Ready</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: BRAIN & LLM X-RAY -->
+      <section id="tab-brain" class="tab-pane">
+        <div class="grid-equal">
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-editorial">Proactive State <span class="serif-italic">X-Ray</span></span>
+              <span id="badge-proactive-mute" class="badge badge-ok">Alerts ON</span>
+            </div>
+            <div class="btn-row" style="margin-top:0; margin-bottom:12px;">
+              <button id="btn-proactive-mute" class="pop-btn" onclick="toggleProactiveMute()">Mute alerts</button>
+              <button class="flow-btn" onclick="resetAllCooldowns()">Reset cooldowns</button>
+              <span class="metric-sub" id="global-cooldown-label" style="margin-top:0;">Global cooldown: ready</span>
+            </div>
+            <table class="sys-table">
+              <thead>
+                <tr><th>Category</th><th class="num">Sustained</th><th class="num">Cooldown left</th><th class="num">Esc</th></tr>
+              </thead>
+              <tbody id="xray-timers-body"></tbody>
+            </table>
+
+            <div class="section-divider">
+              <div class="card-title">Thresholds &amp; timing</div>
+              <div class="threshold-grid">
+                <div class="threshold-field"><label>Temp min (°C)</label><input type="number" step="0.5" id="th-temp-low" /></div>
+                <div class="threshold-field"><label>Temp max (°C)</label><input type="number" step="0.5" id="th-temp-high" /></div>
+                <div class="threshold-field"><label>Temp offset (°C)</label><input type="number" step="0.1" min="-15" max="15" id="th-temp-offset" /></div>
+                <div class="threshold-field"><label>Humidity min (%)</label><input type="number" step="1" id="th-hum-low" /></div>
+                <div class="threshold-field"><label>Humidity max (%)</label><input type="number" step="1" id="th-hum-high" /></div>
+                <div class="threshold-field"><label>IAQ warn (&lt;)</label><input type="number" step="1" id="th-iaq" /></div>
+                <div class="threshold-field"><label>Alert persist (s)</label><input type="number" step="1" id="th-persist" /></div>
+                <div class="threshold-field"><label>Global cooldown (s)</label><input type="number" step="5" id="th-global-cd" /></div>
+                <div class="threshold-field"><label>Empty room (s)</label><input type="number" step="5" id="th-empty" /></div>
+                <div class="threshold-field" id="field-th-hyd" style="display:none;"><label>Hydration (min)</label><input type="number" step="1" id="th-hyd" /></div>
+                <div class="threshold-field" style="display:flex; align-items:flex-end;">
+                  <button class="primary" style="width:100%;" onclick="saveThresholds()">Save thresholds</button>
+                </div>
               </div>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-title">Conversational &amp; social expressions</div>
-            <div class="expr-grid">
-              <button class="expr-btn" onclick="triggerExpression('sees_you')">
-                <span>Sees You</span><span class="expr-sub">welcoming1 / loving1</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('listening')">
-                <span>Listening</span><span class="expr-sub">attentive1 / attentive2</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('thinking')">
-                <span>Thinking</span><span class="expr-sub">thoughtful1 / thoughtful2</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('disagreeing')">
-                <span>Disagreeing</span><span class="expr-sub">no1 / displeased1–2</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('disapproving')">
-                <span>Disapproving</span><span class="expr-sub">no_excited1</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('embarrassed')">
-                <span>Embarrassed</span><span class="expr-sub">shy1 / shy2</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('suspicious')">
-                <span>Suspicious</span><span class="expr-sub">curious1 0.7× + hold + side-eye</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('calming_down')">
-                <span>Calming Down</span><span class="expr-sub">calming1</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('funny_idiom')">
-                <span>Funny Idiom</span><span class="expr-sub">laughing1 / laughing2</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('obeyed')">
-                <span>Obeyed</span><span class="expr-sub">success1 / proud1</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('sad_ignored')">
-                <span>Sad / Ignored</span><span class="expr-sub">sad1 / lonely1</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('stt_tts_failure')">
-                <span>STT / TTS Failure</span><span class="expr-sub">confused1 / incomprehensible2 / lost1</span>
-              </button>
+            <div class="card-title">
+              <span class="card-title-editorial">LLM Model <span class="serif-italic">&amp; Brain Inspector</span></span>
+              <span class="metric-sub" id="llm-history-turns" style="margin-top:0;">0 turns in RAM</span>
+            </div>
+            <div class="form-inline" style="margin-top:0; margin-bottom:8px;">
+              <select id="llm-model-select" style="flex:1; min-width:200px; font-family:var(--mono); font-size:12px;"></select>
+              <button type="button" id="btn-llm-switch" class="pill-blue" onclick="applyLLMSwitch()">Switch model</button>
+              <button type="button" class="pop-btn" onclick="refreshLLMModels()">Refresh</button>
+            </div>
+            <div class="metric-sub" id="llm-switch-status" style="margin-bottom:12px;">Active model: -</div>
+
+            <div class="threshold-grid">
+              <div class="threshold-field"><label>Temperature</label><input type="number" step="0.05" min="0" max="1.5" id="llm-temp" /></div>
+              <div class="threshold-field"><label>Max tokens</label><input type="number" step="10" min="20" max="512" id="llm-max-tokens" /></div>
+              <div class="threshold-field"><label>Max sentences</label><input type="number" step="1" min="1" max="6" id="llm-max-sentences" /></div>
+            </div>
+            <div class="threshold-field" style="margin-top:12px;">
+              <label>Extra operator instructions</label>
+              <textarea id="llm-extra" rows="2" placeholder="Optional live override appended to system prompt"></textarea>
+            </div>
+            <div class="btn-row">
+              <button class="primary" onclick="saveLLMConfig()">Save LLM settings</button>
+              <button class="danger" onclick="clearLLMMemory()">Clear memory</button>
+              <button class="flow-btn" onclick="refreshLLMInspector()">Refresh X-Ray</button>
             </div>
 
-            <div class="card-title" style="margin-top:20px;">Sudden changes</div>
-            <div class="expr-grid">
-              <button class="expr-btn" onclick="triggerExpression('sudden_change', { event_type: 'surprised' })">
-                <span>Surprised</span><span class="expr-sub">surprised1 / surprised2</span>
-              </button>
-              <button class="expr-btn danger" onclick="triggerExpression('sudden_change', { event_type: 'fear' })">
-                <span>Fear (Smoke / Gas)</span><span class="expr-sub">fear1 · priority 100</span>
-              </button>
-              <button class="expr-btn danger" onclick="triggerExpression('sudden_change', { event_type: 'furious' })">
-                <span>Furious (Smoking)</span><span class="expr-sub">furious1 · priority 100</span>
-              </button>
-              <button class="expr-btn" onclick="triggerExpression('sudden_change', { event_type: 'oops', extra_categories: ['embarrassed'] })">
-                <span>Oops + Shy (False Alarm)</span><span class="expr-sub">oops1–2 + shy1–2</span>
-              </button>
+            <div class="card-title" style="margin-top:16px; margin-bottom:8px;">
+              Live system prompt preview
+              <button type="button" class="copy-btn" onclick="copyElementText('xray-system-prompt', this)" title="Copy system prompt"></button>
+            </div>
+            <pre class="inspector" id="xray-system-prompt">(click Refresh X-Ray or open this tab)</pre>
+            <div class="card-title" style="margin-top:12px; margin-bottom:8px;">
+              Conversation history buffer
+              <button type="button" class="copy-btn" onclick="copyElementText('xray-history', this)" title="Copy history JSON"></button>
+            </div>
+            <pre class="inspector" id="xray-history" style="max-height:144px;">[]</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: DIAGNOSTICS & EXPORT -->
+      <section id="tab-robot" class="tab-pane">
+        <div class="grid-equal">
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-editorial">Sound Direction <span class="serif-italic">&amp; Reachy Camera</span></span>
+              <span id="badge-robot" class="badge badge-neutral">Desktop</span>
+            </div>
+            <div style="display:flex; gap:20px; align-items:center; flex-wrap:wrap;">
+              <div style="text-align:center;">
+                <svg id="svg-doa" width="120" height="120" viewBox="0 0 120 120">
+                  <circle cx="60" cy="60" r="48" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.5" />
+                  <line x1="60" y1="14" x2="60" y2="20" stroke="var(--chart-label)" stroke-width="1.5" />
+                  <line x1="60" y1="100" x2="60" y2="106" stroke="var(--chart-label)" stroke-width="1.5" />
+                  <line x1="14" y1="60" x2="20" y2="60" stroke="var(--chart-label)" stroke-width="1.5" />
+                  <line x1="100" y1="60" x2="106" y2="60" stroke="var(--chart-label)" stroke-width="1.5" />
+                  <circle cx="60" cy="60" r="4" fill="var(--accent-light)" />
+                  <line id="doa-needle" x1="60" y1="60" x2="60" y2="18" stroke="var(--accent-light)" stroke-width="2.5" stroke-linecap="round" />
+                </svg>
+                <div class="metric-sub" id="doa-label">DoA: --</div>
+              </div>
+              <div style="flex:1; min-width:220px;">
+                <div class="btn-row" style="margin-top:0; margin-bottom:8px;">
+                  <button id="btn-cam-toggle" class="flow-btn" onclick="toggleCameraPreview()">Start camera preview</button>
+                  <span class="metric-sub" id="cam-status" style="margin-top:0;">Camera idle</span>
+                </div>
+                <div class="cam-frame">
+                  <img id="reachy-cam-img" alt="Reachy camera feed" style="display:none; width:100%; max-height:220px; object-fit:contain;" />
+                  <span id="reachy-cam-empty" class="metric-sub" style="margin-top:0;">Camera preview off or unavailable</span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="grid-equal">
+          <div style="display:flex; flex-direction:column; gap:16px;">
             <div class="card">
               <div class="card-title">
-                Being late escalation (being_late)
-                <button style="height:28px;" onclick="resetExpressionEscalation('being_late')">Reset</button>
+                <span class="card-title-editorial">System <span class="serif-italic">&amp; Backend Health</span></span>
               </div>
-              <div class="expr-grid">
-                <button class="expr-btn" onclick="triggerExpression('being_late', { step: 0 })">
-                  <span>1 · 15m Left</span><span class="expr-sub">inquiring2</span>
-                </button>
-                <button class="expr-btn" onclick="triggerExpression('being_late', { step: 1 })">
-                  <span>2 · 5m Left</span><span class="expr-sub">come1</span>
-                </button>
-                <button class="expr-btn" onclick="triggerExpression('being_late', { step: 2 })">
-                  <span>3 · Time to Go</span><span class="expr-sub">uncertain1</span>
-                </button>
-                <button class="expr-btn danger" onclick="triggerExpression('being_late', { step: 3 })">
-                  <span>4 · Overdue</span><span class="expr-sub">frustrated1</span>
-                </button>
-              </div>
+              <table class="sys-table"><tbody id="diag-system-table"></tbody></table>
             </div>
 
             <div class="card">
               <div class="card-title">
-                Morning alarm escalation (morning_alarm)
-                <button style="height:28px;" onclick="resetExpressionEscalation('morning_alarm')">Reset</button>
+                <span class="card-title-editorial">Data <span class="serif-italic">&amp; Telemetry Export</span></span>
               </div>
-              <div class="expr-grid">
-                <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 0 })">
-                  <span>0 · Initial Ring</span><span class="expr-sub">cheerful1</span>
-                </button>
-                <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 1 })">
-                  <span>1 · 1st Snooze</span><span class="expr-sub">impatient1 / impatient2</span>
-                </button>
-                <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 2 })">
-                  <span>2 · 2nd Snooze</span><span class="expr-sub">irritated1</span>
-                </button>
-                <button class="expr-btn" onclick="triggerExpression('morning_alarm', { step: 3 })">
-                  <span>3 · 3rd Snooze</span><span class="expr-sub">frustrated1</span>
-                </button>
-                <button class="expr-btn danger" onclick="triggerExpression('morning_alarm', { step: 4 })">
-                  <span>4 · 4th Snooze</span><span class="expr-sub">rage1</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- TAB 3: AUDIO & PUPPET -->
-        <section id="tab-audio" class="tab-pane">
-          <div class="grid-equal">
-            <div class="card">
-              <div class="card-title">
-                Microphone VU meter &amp; VAD inspector
-                <span id="badge-vad" class="badge badge-neutral">Idle</span>
-              </div>
-              <div class="metric-sub" id="mic-source-label" style="margin-top:0;">Source: -</div>
-              <div class="bar-track" style="height:12px; margin-top:12px;">
-                <div id="vu-bar-fill" class="bar-fill"></div>
-                <div id="vu-thresh-marker" class="vu-marker" style="left: 14%;"></div>
-              </div>
-              <div class="metric-sub" id="vu-stats" style="margin-top:8px;">RMS: 0.0000 · Noise floor: 0.0040 · Threshold: 0.0140</div>
+              <p style="font-size:13px; color:var(--text-secondary); line-height:1.5;">Download the live sensor timeline and full session diagnostics for project reports or offline debugging.</p>
               <div class="btn-row" style="margin-top:12px;">
-                <button id="btn-mic-mute" onclick="toggleMicMute()">Mic: Listening</button>
-                <span class="metric-sub" id="speaking-mute-status" style="margin-top:0;">Echo gate: open</span>
-              </div>
-
-              <div class="section-divider">
-                <div class="card-title" style="margin-bottom:8px;">Last STT &amp; wake-word decision</div>
-                <div class="metric-sub" id="last-stt-meta" style="margin-top:0;">Waiting for voice input…</div>
-                <pre class="inspector" id="last-stt-text" style="max-height:84px; margin-top:8px;">(no speech captured yet)</pre>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-title">Puppet mode &amp; live voice switcher</div>
-              <form class="form-inline" style="margin-top:0;" onsubmit="sendPuppet(event)">
-                <input type="text" id="puppet-text" placeholder="Type words for Dona to speak" />
-                <select id="puppet-mood">
-                  <option value="calm">Mood: calm</option>
-                  <option value="worried">Mood: worried</option>
-                  <option value="anxious">Mood: anxious</option>
-                  <option value="scolding">Mood: scolding</option>
-                </select>
-                <select id="puppet-gesture">
-                  <option value="">Auto gesture</option>
-                  <option value="calm_idle">calm_idle</option>
-                  <option value="attentive_listen">attentive_listen</option>
-                  <option value="thinking">thinking</option>
-                  <option value="worried">worried</option>
-                  <option value="anxious">anxious</option>
-                  <option value="scolding">scolding</option>
-                  <option value="smoke_alarm">smoke_alarm</option>
-                  <option value="empty_room_callout">empty_room_callout</option>
-                </select>
-                <button type="submit" class="primary">Speak now</button>
-              </form>
-
-              <div class="section-divider">
-                <div class="card-title">Active voice / TTS engine <span id="tts-active-pill" class="badge badge-neutral">-</span></div>
-                <div class="threshold-grid">
-                  <div class="threshold-field" style="grid-column: span 2;">
-                    <label>Voice preset</label>
-                    <select id="tts-preset-select">
-                      <option value="kokoro|bf_isabella">Kokoro-82M: Isabella (British Female)</option>
-                      <option value="kokoro|af_heart">Kokoro-82M: Heart (US Female)</option>
-                      <option value="kokoro|bf_emma">Kokoro-82M: Emma (British Female)</option>
-                      <option value="woof|juno">Underdog Woof: Juno (CPU)</option>
-                      <option value="woof|mira">Underdog Woof: Mira (CPU)</option>
-                      <option value="macos_say|Samantha">macOS Built-in Say (Samantha)</option>
-                      <option value="windows_sapi|default">Windows SAPI</option>
-                    </select>
-                  </div>
-                  <div class="threshold-field" style="display:flex; align-items:flex-end; gap:8px;">
-                    <button type="button" id="btn-tts-switch" class="primary" onclick="applyTTSSwitch()">Apply voice</button>
-                    <button type="button" onclick="testCurrentVoice()">Test</button>
-                  </div>
-                </div>
-                <div class="metric-sub" id="tts-switch-status" style="margin-top:8px;">Ready</div>
+                <a class="btn-link primary" href="/api/export/sensors.csv" download="dona-sensors.csv">Download sensors (.csv)</a>
+                <a class="btn-link pill-blue" href="/api/export/session.json" download="dona-session.json">Download full session (.json)</a>
               </div>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
+    </main>
 
-        <!-- TAB 4: BRAIN & LLM X-RAY -->
-        <section id="tab-brain" class="tab-pane">
-          <div class="grid-equal">
-            <div class="card">
-              <div class="card-title">
-                Proactive state machine X-Ray
-                <span id="badge-proactive-mute" class="badge badge-ok">Alerts ON</span>
-              </div>
-              <div class="btn-row" style="margin-top:0; margin-bottom:12px;">
-                <button id="btn-proactive-mute" onclick="toggleProactiveMute()">Mute alerts</button>
-                <button onclick="resetAllCooldowns()">Reset cooldowns</button>
-                <span class="metric-sub" id="global-cooldown-label" style="margin-top:0;">Global cooldown: ready</span>
-              </div>
-              <table class="sys-table">
-                <thead>
-                  <tr><th>Category</th><th class="num">Sustained</th><th class="num">Cooldown left</th><th class="num">Esc</th></tr>
-                </thead>
-                <tbody id="xray-timers-body"></tbody>
-              </table>
-
-              <div class="section-divider">
-                <div class="card-title">Thresholds &amp; timing</div>
-                <div class="threshold-grid">
-                  <div class="threshold-field"><label>Temp min (°C)</label><input type="number" step="0.5" id="th-temp-low" /></div>
-                  <div class="threshold-field"><label>Temp max (°C)</label><input type="number" step="0.5" id="th-temp-high" /></div>
-                  <div class="threshold-field"><label>Temp offset (°C)</label><input type="number" step="0.1" min="-15" max="15" id="th-temp-offset" /></div>
-                  <div class="threshold-field"><label>Humidity min (%)</label><input type="number" step="1" id="th-hum-low" /></div>
-                  <div class="threshold-field"><label>Humidity max (%)</label><input type="number" step="1" id="th-hum-high" /></div>
-                  <div class="threshold-field"><label>IAQ warn (&lt;)</label><input type="number" step="1" id="th-iaq" /></div>
-                  <div class="threshold-field"><label>Alert persist (s)</label><input type="number" step="1" id="th-persist" /></div>
-                  <div class="threshold-field"><label>Global cooldown (s)</label><input type="number" step="5" id="th-global-cd" /></div>
-                  <div class="threshold-field"><label>Empty room (s)</label><input type="number" step="5" id="th-empty" /></div>
-                  <div class="threshold-field" id="field-th-hyd" style="display:none;"><label>Hydration (min)</label><input type="number" step="1" id="th-hyd" /></div>
-                  <div class="threshold-field" style="display:flex; align-items:flex-end;">
-                    <button class="primary" style="width:100%;" onclick="saveThresholds()">Save thresholds</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-title">
-                LLM model switcher &amp; brain inspector
-                <span class="metric-sub" id="llm-history-turns" style="margin-top:0;">0 turns in RAM</span>
-              </div>
-              <div class="form-inline" style="margin-top:0; margin-bottom:8px;">
-                <select id="llm-model-select" style="flex:1; min-width:200px; font-family:var(--mono); font-size:12px;"></select>
-                <button type="button" id="btn-llm-switch" class="primary" onclick="applyLLMSwitch()">Switch model</button>
-                <button type="button" onclick="refreshLLMModels()">Refresh</button>
-              </div>
-              <div class="metric-sub" id="llm-switch-status" style="margin-bottom:12px;">Active model: -</div>
-
-              <div class="threshold-grid">
-                <div class="threshold-field"><label>Temperature</label><input type="number" step="0.05" min="0" max="1.5" id="llm-temp" /></div>
-                <div class="threshold-field"><label>Max tokens</label><input type="number" step="10" min="20" max="512" id="llm-max-tokens" /></div>
-                <div class="threshold-field"><label>Max sentences</label><input type="number" step="1" min="1" max="6" id="llm-max-sentences" /></div>
-              </div>
-              <div class="threshold-field" style="margin-top:12px;">
-                <label>Extra operator instructions</label>
-                <textarea id="llm-extra" rows="2" placeholder="Optional live override appended to system prompt"></textarea>
-              </div>
-              <div class="btn-row">
-                <button class="primary" onclick="saveLLMConfig()">Save LLM settings</button>
-                <button class="danger" onclick="clearLLMMemory()">Clear memory</button>
-                <button onclick="refreshLLMInspector()">Refresh X-Ray</button>
-              </div>
-
-              <div class="card-title" style="margin-top:16px; margin-bottom:8px;">
-                Live system prompt preview
-                <button type="button" class="copy-btn" onclick="copyElementText('xray-system-prompt', this)" title="Copy system prompt"></button>
-              </div>
-              <pre class="inspector" id="xray-system-prompt">(click Refresh X-Ray or open this tab)</pre>
-              <div class="card-title" style="margin-top:12px; margin-bottom:8px;">
-                Conversation history buffer
-                <button type="button" class="copy-btn" onclick="copyElementText('xray-history', this)" title="Copy history JSON"></button>
-              </div>
-              <pre class="inspector" id="xray-history" style="max-height:144px;">[]</pre>
-            </div>
-          </div>
-        </section>
-
-        <!-- TAB 5: DIAGNOSTICS & EXPORT -->
-        <section id="tab-robot" class="tab-pane">
-          <div class="grid-equal">
-            <div class="card">
-              <div class="card-title">
-                Sound direction (DoA) &amp; Reachy camera
-                <span id="badge-robot" class="badge badge-neutral">Desktop</span>
-              </div>
-              <div style="display:flex; gap:20px; align-items:center; flex-wrap:wrap;">
-                <div style="text-align:center;">
-                  <svg id="svg-doa" width="120" height="120" viewBox="0 0 120 120">
-                    <circle cx="60" cy="60" r="48" fill="var(--bg-sidebar)" stroke="var(--hairline-strong)" stroke-width="1.5" />
-                    <line x1="60" y1="14" x2="60" y2="20" stroke="var(--chart-label)" stroke-width="1.5" />
-                    <line x1="60" y1="100" x2="60" y2="106" stroke="var(--chart-label)" stroke-width="1.5" />
-                    <line x1="14" y1="60" x2="20" y2="60" stroke="var(--chart-label)" stroke-width="1.5" />
-                    <line x1="100" y1="60" x2="106" y2="60" stroke="var(--chart-label)" stroke-width="1.5" />
-                    <circle cx="60" cy="60" r="4" fill="var(--accent)" />
-                    <line id="doa-needle" x1="60" y1="60" x2="60" y2="18" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" />
-                  </svg>
-                  <div class="metric-sub" id="doa-label">DoA: --</div>
-                </div>
-                <div style="flex:1; min-width:220px;">
-                  <div class="btn-row" style="margin-top:0; margin-bottom:8px;">
-                    <button id="btn-cam-toggle" class="flow-btn" onclick="toggleCameraPreview()">Start camera preview</button>
-                    <span class="metric-sub" id="cam-status" style="margin-top:0;">Camera idle</span>
-                  </div>
-                  <div class="cam-frame">
-                    <img id="reachy-cam-img" alt="Reachy camera feed" style="display:none; width:100%; max-height:220px; object-fit:contain;" />
-                    <span id="reachy-cam-empty" class="metric-sub" style="margin-top:0;">Camera preview off or unavailable</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div style="display:flex; flex-direction:column; gap:16px;">
-              <div class="card">
-                <div class="card-title">System &amp; backend health</div>
-                <table class="sys-table"><tbody id="diag-system-table"></tbody></table>
-              </div>
-
-              <div class="card">
-                <div class="card-title">Data &amp; telemetry export</div>
-                <p style="font-size:13px; color:var(--text-secondary); line-height:1.5;">Download the live sensor timeline and full session diagnostics for project reports or offline debugging.</p>
-                <div class="btn-row" style="margin-top:12px;">
-                  <a class="btn-link primary" href="/api/export/sensors.csv" download="dona-sensors.csv">Download sensors (.csv)</a>
-                  <a class="btn-link" href="/api/export/session.json" download="dona-session.json">Download full session (.json)</a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-    </div>
+    <!-- Minimal Spell Footer with Runtime Meta -->
+    <footer class="spell-footer">
+      <div class="spell-footer-inner">
+        <div class="footer-brand">
+          <svg style="width:16px; height:16px;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2.25 14.3 8.95 21 11.25 14.3 13.55 12 20.25 9.7 13.55 3 11.25 9.7 8.95Z"/>
+          </svg>
+          <span>Dona Home Assistant</span>
+        </div>
+        <div class="runtime-meta">
+          <span class="meta-line meta-sim" id="pill-sim">Simulation active</span>
+          <span class="meta-line" id="pill-os">OS: -</span>
+          <span class="meta-line" id="pill-llm">LLM: -</span>
+          <span class="meta-line" id="pill-tts">TTS: -</span>
+          <span class="meta-line" id="pill-sensor">Sensors: -</span>
+        </div>
+      </div>
+    </footer>
   </div>
 
   <script>
@@ -1809,11 +2060,11 @@
     const _chartState = {};
 
     const TAB_META = {
-      overview: ["Overview & Chat", "Local sensors, air quality, and live conversation"],
-      expressions: ["Expressions", "Reachy Mini motion categories, escalations, and face gaze"],
-      audio: ["Audio & Puppet", "Microphone VAD inspector, puppet voice, and TTS switching"],
-      brain: ["Brain & LLM X-Ray", "Proactive state timers, thresholds, and live prompt buffer"],
-      robot: ["Diagnostics & Export", "Sound direction, camera feed, backend health, and logs"],
+      overview: ["Overview", "&amp; Live Console", "Local sensors, air quality, and live conversation"],
+      expressions: ["Reachy Mini", "Expressions", "Motion categories, escalations, and live face gaze"],
+      audio: ["Audio", "&amp; Puppet Voice", "Microphone VAD inspector, puppet speech, and TTS switching"],
+      brain: ["Brain", "&amp; LLM X-Ray", "Proactive state timers, thresholds, and live prompt buffer"],
+      robot: ["Diagnostics", "&amp; Export", "Sound direction, camera feed, backend health, and logs"],
     };
 
     const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span>';
@@ -1882,16 +2133,18 @@
     function switchTab(tabId, btn) {
       document.querySelectorAll(".tab-pane").forEach(el => el.classList.remove("active"));
       document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
-      document.getElementById(`tab-${tabId}`).classList.add("active");
-      if (btn) btn.classList.add("active");
+      const pane = document.getElementById(`tab-${tabId}`);
+      if (pane) pane.classList.add("active");
+      const targetBtn = btn || document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+      if (targetBtn) targetBtn.classList.add("active");
       const meta = TAB_META[tabId];
       if (meta) {
         const titleEl = document.getElementById("topbar-title");
-        titleEl.textContent = meta[0];
+        titleEl.innerHTML = `${meta[0]} <span class="serif-italic">${meta[1]}</span>`;
         titleEl.classList.remove("blur-reveal");
         void titleEl.offsetWidth;
         titleEl.classList.add("blur-reveal");
-        document.querySelector(".topbar-caption").textContent = meta[1];
+        document.querySelector(".topbar-caption").textContent = meta[2];
       }
       if (tabId === "brain") {
         if (!llmModelsLoaded) refreshLLMModels();
@@ -1899,6 +2152,25 @@
       }
       if (tabId === "overview" && !portsLoaded) refreshSerialPorts();
     }
+
+    function focusQuickChat() {
+      switchTab("overview");
+      const input = document.getElementById("chat-input");
+      if (input) {
+        input.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => input.focus(), 120);
+      }
+    }
+
+    document.addEventListener("keydown", ev => {
+      if (ev.key === "/" && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+        const tag = (ev.target && ev.target.tagName) || "";
+        if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+          ev.preventDefault();
+          focusQuickChat();
+        }
+      }
+    });
 
     function attachChartHover(svgId) {
       const svg = document.getElementById(svgId);
@@ -1979,7 +2251,7 @@
         delete _chartState[svgId];
         const tt = document.getElementById(`tt-${svgId}`);
         if (tt) tt.classList.remove("visible");
-        svg.innerHTML = `<text x="${padLeft}" y="${Math.round(h / 2)}" fill="var(--chart-label)" font-size="12" font-family="IBM Plex Mono, monospace">Collecting samples…</text>`;
+        svg.innerHTML = `<text x="${padLeft}" y="${Math.round(h / 2)}" fill="var(--chart-label)" font-size="12" font-family="Geist Mono, monospace">Collecting samples…</text>`;
         return;
       }
 
@@ -2003,8 +2275,8 @@
 
       const hoverMarkup = `
         <g class="hover-layer" style="display:none;">
-          <line class="hover-line" x1="0" y1="${padTop}" x2="0" y2="${padTop + plotH}" stroke="var(--hairline-strong)" stroke-width="1" stroke-dasharray="3 3" />
-          <circle class="hover-dot" cx="0" cy="0" r="${isLead ? 4.5 : 3.5}" fill="var(--bg-sidebar)" stroke="${strokeColor}" stroke-width="2" />
+          <line class="hover-line" x1="0" y1="${padTop}" x2="0" y2="${padTop + plotH}" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3" />
+          <circle class="hover-dot" cx="0" cy="0" r="${isLead ? 4.5 : 3.5}" fill="var(--bg-surface)" stroke="${strokeColor}" stroke-width="2" />
         </g>
       `;
 
@@ -2014,16 +2286,16 @@
         svg.innerHTML = `
           <defs>
             <linearGradient id="iaqAreaFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22" />
-              <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0" />
+              <stop offset="0%" stop-color="var(--accent-light)" stop-opacity="0.26" />
+              <stop offset="100%" stop-color="var(--accent-light)" stop-opacity="0.0" />
             </linearGradient>
           </defs>
           <line x1="${padLeft}" y1="${padTop}" x2="${w - padRight}" y2="${padTop}" stroke="var(--chart-grid)" stroke-width="1" />
           <line x1="${padLeft}" y1="${midY}" x2="${w - padRight}" y2="${midY}" stroke="var(--chart-grid)" stroke-width="1" />
           <line x1="${padLeft}" y1="${padTop + plotH}" x2="${w - padRight}" y2="${padTop + plotH}" stroke="var(--chart-baseline)" stroke-width="1" />
-          <text x="4" y="${padTop + 9}" fill="var(--chart-label)" font-size="11" font-family="IBM Plex Mono, monospace">${Math.round(hi)}</text>
-          <text x="4" y="${midY + 4}" fill="var(--chart-label)" font-size="11" font-family="IBM Plex Mono, monospace">${Math.round((lo + hi) / 2)}</text>
-          <text x="4" y="${padTop + plotH}" fill="var(--chart-label)" font-size="11" font-family="IBM Plex Mono, monospace">${Math.round(lo)}</text>
+          <text x="4" y="${padTop + 9}" fill="var(--chart-label)" font-size="11" font-family="Geist Mono, monospace">${Math.round(hi)}</text>
+          <text x="4" y="${midY + 4}" fill="var(--chart-label)" font-size="11" font-family="Geist Mono, monospace">${Math.round((lo + hi) / 2)}</text>
+          <text x="4" y="${padTop + plotH}" fill="var(--chart-label)" font-size="11" font-family="Geist Mono, monospace">${Math.round(lo)}</text>
           <polygon points="${areaPts}" fill="url(#iaqAreaFill)" />
           <polyline fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linejoin="round" points="${pts}" />
           <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="3.5" fill="${strokeColor}" />
@@ -2047,7 +2319,7 @@
       const stopBtn = document.getElementById("btn-stop-sim");
       if (sim.active) {
         simBanner.classList.add("active");
-        simPill.style.display = "block";
+        simPill.style.display = "inline-flex";
         stopBtn.style.display = "inline-flex";
         document.getElementById("sim-banner-detail").textContent =
           `${sim.name} — ${sim.description} (${sim.elapsed_sec}s / ${sim.duration_sec}s)`;
@@ -2062,7 +2334,7 @@
       if (sim.available && sim.available.length) {
         scenWrap.innerHTML = sim.available.map(sc => `
           <button
-            class="scenario-btn flow-btn ${sim.active && sim.id === sc.id ? 'active' : ''}"
+            class="scenario-btn pop-btn ${sim.active && sim.id === sc.id ? 'active' : ''}"
             title="${esc(sc.description)}"
             onclick="startScenario('${esc(sc.id)}')"
           >${esc(sc.name)}</button>
@@ -2188,7 +2460,7 @@
       document.getElementById("chart-temp-now").textContent = tempHist.length ? `${tempHist[tempHist.length - 1]} °C` : "--";
       document.getElementById("chart-hum-now").textContent = humHist.length ? `${humHist[humHist.length - 1]} %` : "--";
       document.getElementById("chart-gas-now").textContent = gasHist.length ? `${gasHist[gasHist.length - 1]?.toFixed(1)} kΩ` : "--";
-      renderSparkline("svg-iaq", iaqHist, 0, 100, "var(--accent)", { isLead: true, times, unit: " / 100" });
+      renderSparkline("svg-iaq", iaqHist, 0, 100, "var(--accent-light)", { isLead: true, times, unit: " / 100" });
       renderSparkline("svg-temp", tempHist, 12, 42, "var(--chart-secondary)", { times, unit: " °C" });
       renderSparkline("svg-hum", humHist, 15, 85, "var(--chart-secondary)", { times, unit: " %" });
       renderSparkline("svg-gas", gasHist, 20, 250, "var(--chart-secondary)", { times, unit: " kΩ" });
@@ -2405,7 +2677,7 @@
       const thrPct = Math.min(100, (thr / scaleMax) * 100);
       const vuFill = document.getElementById("vu-bar-fill");
       setScaleX(vuFill, vuFrac);
-      vuFill.style.background = rms >= thr ? "var(--accent)" : "var(--ok)";
+      vuFill.style.background = rms >= thr ? "var(--accent-light)" : "var(--ok)";
       document.getElementById("vu-thresh-marker").style.left = `${thrPct.toFixed(1)}%`;
       document.getElementById("vu-stats").textContent =
         `RMS: ${rms.toFixed(4)} · Noise floor: ${Number(aud.noise_floor || 0).toFixed(4)} · Threshold: ${thr.toFixed(4)}`;
