@@ -36,6 +36,7 @@ from dona.audio.wakeword import WakeWordGate, is_sleep_phrase
 from dona.brain.alarms import AlarmItem, AlarmManager, motherly_wakeup_line, parse_alarm_command, synthesize_alarm_chime
 from dona.brain.llm import LLMBackend, build_llm_backend, parse_mood_and_stream_sentences
 from dona.brain.persona import build_system_prompt
+from dona.brain.prompts import PromptBuilder
 from dona.brain.state import DonaStateMachine, ProactiveEvent
 from dona.config import DonaConfig
 from dona.robot.controller import DesktopFallbackRobot, ReachyMiniRobot, RobotInterface
@@ -178,6 +179,7 @@ class DonaRuntime:
             conversation_window_sec=config.wake_conversation_window_sec,
         )
         self.scenarios = ScenarioManager()
+        self.prompt_builder = PromptBuilder()
         self.alarms = AlarmManager(storage_path=config.cache_dir / "alarms.json")
         self.calendar = ICSCalendarManager(
             config_path=config.cache_dir / "calendar_config.json",
@@ -333,12 +335,60 @@ class DonaRuntime:
         mood = self.alarms.mood_for_ring_count(alarm.ring_count)
         self.state.current_mood = mood
         self.sensors.send_mood(mood)
-        line = motherly_wakeup_line(alarm)
         self.hub.add_event(
             "alarm",
             f"ALARM RINGING: {alarm.label} ({alarm.trigger_at.strftime('%H:%M')}) #{alarm.ring_count}",
             level="warn" if alarm.ring_count < 3 else "danger",
         )
+
+        snooze_step = self.alarms.get_ringing_snooze_count()
+        if not self.ui_only and self.llm is not None and self.tts is not None:
+            chime, chime_sr = synthesize_alarm_chime(urgent=(alarm.ring_count >= 3 or snooze_step >= 3))
+            self.vad.set_speaking(True)
+            try:
+                self.expressions.play("morning_alarm", patience=self.state.patience, step=snooze_step)
+                if len(chime) > 0:
+                    await asyncio.to_thread(self.robot.play_audio, chime, chime_sr)
+
+                reading, iaq = self.get_effective_sensors()
+                situation_block, chosen_idiom = self.prompt_builder.build_situation_block(
+                    "morning_alarm",
+                    state=self.state,
+                    reading=reading,
+                    iaq=iaq,
+                    weather=self.weather.latest,
+                    context={
+                        "alarm_label": alarm.label,
+                        "alarm_time": alarm.trigger_at.strftime("%H:%M"),
+                        "ring_count": alarm.ring_count,
+                        "snooze_count": snooze_step,
+                    },
+                )
+                sys_prompt = build_system_prompt(
+                    self.state,
+                    reading,
+                    iaq,
+                    self.weather.latest,
+                    alarms=self.alarms,
+                    situation_block=situation_block,
+                )
+                trigger_prompt = (
+                    f"[INTERNAL ALARM TRIGGER - DO NOT READ BRACKETS ALOUD] "
+                    f"Wake the user up now for their ringing {alarm.label} alarm at {alarm.trigger_at.strftime('%H:%M')}."
+                )
+                await self._generate_and_speak(
+                    sys_prompt,
+                    trigger_prompt,
+                    record_user_text=None,
+                    expression_category="morning_alarm",
+                    expression_step=snooze_step,
+                    used_idiom=chosen_idiom,
+                )
+            finally:
+                self.vad.set_speaking(False, tail_sec=0.35)
+            return
+
+        line = motherly_wakeup_line(alarm)
         self.hub.add_chat("dona", line, mood=mood)
         if self.llm is not None:
             self.llm.record_proactive(f"[MOOD:{mood}] {line}")
@@ -346,7 +396,6 @@ class DonaRuntime:
         if self.ui_only or self.tts is None:
             return
 
-        snooze_step = self.alarms.get_ringing_snooze_count()
         chime, chime_sr = synthesize_alarm_chime(urgent=(alarm.ring_count >= 3 or snooze_step >= 3))
         self.vad.set_speaking(True)
         try:
@@ -359,7 +408,7 @@ class DonaRuntime:
         finally:
             self.vad.set_speaking(False, tail_sec=0.35)
 
-    def try_handle_alarm_command(self, text: str) -> Optional[str]:
+    def execute_alarm_command(self, text: str) -> Optional[dict[str, Any]]:
         cmd = parse_alarm_command(text, has_ringing=self.alarms.has_ringing())
         if cmd is None:
             return None
@@ -374,7 +423,14 @@ class DonaRuntime:
             self.expressions.reset_escalation("morning_alarm")
             self.expressions.play("obeyed", patience=self.state.patience)
             self.hub.add_event("alarm", f"Stopped alarm(s): {names}")
-            return f"Good morning sweetheart, I turned off your {names} alarm."
+            return {
+                "action": "stop",
+                "situation": "alarm_stopped",
+                "context": {"alarm_labels": names},
+                "fallback_reply": f"Good morning sweetheart, I turned off your {names} alarm.",
+                "mood": "calm",
+                "expression_category": "obeyed",
+            }
         if act == "snooze":
             mins = int(cmd.get("minutes", 5))
             snoozed = self.alarms.snooze_alarm(minutes=mins)
@@ -385,28 +441,114 @@ class DonaRuntime:
             self.state.current_mood = "calm"
             self.sensors.send_mood("calm")
             self.hub.add_event("alarm", f"Snoozed alarm for {mins} min (next at {next_t})")
-            return f"Alright dear, I snoozed it for {mins} minutes. Next ring at {next_t}."
+            return {
+                "action": "snooze",
+                "situation": "alarm_snoozed",
+                "context": {"snooze_minutes": mins, "next_ring_time": next_t},
+                "fallback_reply": f"Alright dear, I snoozed it for {mins} minutes. Next ring at {next_t}.",
+                "mood": "worried",
+                "expression_category": None,
+            }
         if act == "cancel_all":
             cnt = self.alarms.cancel_all()
             self.hub.add_event("alarm", f"Cleared {cnt} alarm(s) by command")
-            return (
+            fallback = (
                 f"Done honey, I cleared all {cnt} alarms for you."
                 if cnt > 0
                 else "You don't have any active alarms right now, sweetheart."
             )
+            return {
+                "action": "cancel_all",
+                "situation": "alarm_canceled",
+                "context": {"cleared_count": cnt},
+                "fallback_reply": fallback,
+                "mood": "calm",
+                "expression_category": None,
+            }
         if act == "set_at":
             item = self.alarms.add_alarm_at(int(cmd["hour"]), int(cmd["minute"]), label=str(cmd.get("label", "Alarm")))
             t_str = item.trigger_at.strftime("%H:%M")
             self.hub.add_event("alarm", f"Set alarm '{item.label}' for {t_str}")
-            return f"All set, sweetheart! I'll wake you up at {t_str} for {item.label}."
+            return {
+                "action": "set_at",
+                "situation": "alarm_set",
+                "context": {"alarm_label": item.label, "trigger_time": t_str},
+                "fallback_reply": f"All set, sweetheart! I'll wake you up at {t_str} for {item.label}.",
+                "mood": "calm",
+                "expression_category": None,
+            }
         if act == "set_in":
             mins = float(cmd["minutes"])
             item = self.alarms.add_timer(mins, label=str(cmd.get("label", "Timer")))
             t_str = item.trigger_at.strftime("%H:%M")
             dur_str = f"{round(mins * 60)} seconds" if mins < 1.0 else f"{mins:g} minutes"
             self.hub.add_event("alarm", f"Set {item.label} for {dur_str} ({t_str})")
-            return f"Got it honey, I set your {item.label.lower()} for {dur_str}, going off at {t_str}."
+            return {
+                "action": "set_in",
+                "situation": "alarm_set",
+                "context": {"alarm_label": item.label, "duration": dur_str, "trigger_time": t_str},
+                "fallback_reply": f"Got it honey, I set your {item.label.lower()} for {dur_str}, going off at {t_str}.",
+                "mood": "calm",
+                "expression_category": None,
+            }
         return None
+
+    def try_handle_alarm_command(self, text: str) -> Optional[str]:
+        res = self.execute_alarm_command(text)
+        return str(res["fallback_reply"]) if res is not None else None
+
+    async def _reply_alarm_command(
+        self,
+        alarm_res: dict[str, Any],
+        user_text: str,
+        *,
+        on_first_audio=None,
+    ) -> str:
+        """Speak an alarm command confirmation dynamically via LLM when active, else fallback."""
+        if not self.ui_only and self.llm is not None and self.tts is not None:
+            reading, iaq = self.get_effective_sensors()
+            situation_block, chosen_idiom = self.prompt_builder.build_situation_block(
+                str(alarm_res["situation"]),
+                state=self.state,
+                reading=reading,
+                iaq=iaq,
+                weather=self.weather.latest,
+                context=dict(alarm_res.get("context") or {}),
+            )
+            sys_prompt = build_system_prompt(
+                self.state,
+                reading,
+                iaq,
+                self.weather.latest,
+                alarms=self.alarms,
+                situation_block=situation_block,
+            )
+            return await self._generate_and_speak(
+                sys_prompt,
+                user_text,
+                record_user_text=user_text,
+                on_first_audio=on_first_audio,
+                expression_category=alarm_res.get("expression_category"),
+                used_idiom=chosen_idiom,
+            )
+
+        reply = str(alarm_res["fallback_reply"])
+        self.hub.add_chat("dona", reply, mood=self.state.current_mood)
+        if self.llm is not None:
+            self.llm.record_turn(user_text, f"[MOOD:{self.state.current_mood}] {reply}")
+        if not self.ui_only and self.tts is not None:
+            if on_first_audio is not None:
+                on_first_audio()
+            self.vad.set_speaking(True)
+            try:
+                audio, sr = await asyncio.to_thread(self.tts.synthesize, reply, str(alarm_res.get("mood") or "calm"))
+                if len(audio) > 0:
+                    await asyncio.to_thread(self.robot.play_audio, audio, sr)
+            finally:
+                self.vad.set_speaking(False, tail_sec=0.35)
+        elif on_first_audio is not None:
+            on_first_audio()
+        return reply
 
     async def _proactive_loop(self) -> None:
         while not self._stop_event.is_set():
@@ -478,7 +620,23 @@ class DonaRuntime:
             )
 
         reading, iaq = self.get_effective_sensors()
-        sys_prompt = build_system_prompt(self.state, reading, iaq, self.weather.latest, alarms=self.alarms)
+        situation_key = self.prompt_builder.resolve_proactive_situation(event, reading, self.config)
+        situation_block, chosen_idiom = self.prompt_builder.build_situation_block(
+            situation_key,
+            state=self.state,
+            reading=reading,
+            iaq=iaq,
+            weather=self.weather.latest,
+            context=dict(event.context),
+        )
+        sys_prompt = build_system_prompt(
+            self.state,
+            reading,
+            iaq,
+            self.weather.latest,
+            alarms=self.alarms,
+            situation_block=situation_block,
+        )
         trigger_prompt = f"[INTERNAL SENSOR ALERT - DO NOT READ BRACKETS ALOUD] {event.prompt_hint}"
         await self._generate_and_speak(
             sys_prompt,
@@ -487,6 +645,7 @@ class DonaRuntime:
             expression_category=expr_category,
             expression_event_type=expr_event_type,
             expression_step=expr_step,
+            used_idiom=chosen_idiom,
         )
 
     def _resolve_user_expression_hints(self, user_text: str) -> tuple[Optional[str], Optional[str], Optional[list[str]]]:
@@ -521,26 +680,59 @@ class DonaRuntime:
             return "disagreeing", None, None
         return None, None, None
 
+    def _build_user_system_prompt(
+        self,
+        user_text: str,
+        reading,
+        iaq,
+        expr_cat: Optional[str],
+        expr_ev: Optional[str],
+    ) -> tuple[str, Optional[str]]:
+        """Resolve conversational situation + contextual idiom into a full system prompt."""
+        intent: Optional[str] = None
+        cleared: tuple[str, ...] = ()
+        if expr_cat == "embarrassed":
+            intent = "false_alarm"
+        elif expr_cat == "sudden_change" and expr_ev == "furious":
+            intent = "furious_smoking"
+        elif expr_cat == "calming_down":
+            intent = "calming_down"
+        elif expr_cat == "obeyed":
+            cleared = ("obeyed",)
+        elif expr_cat == "disagreeing":
+            intent = "disagreeing"
+
+        situation_key = self.prompt_builder.resolve_user_situation(user_text, intent=intent, cleared=cleared)
+        ctx: dict[str, Any] = {}
+        if situation_key == "weather_chat" and self.weather.latest is not None:
+            ctx["outdoor_weather"] = self.weather.latest.summary_text()
+        situation_block, chosen_idiom = self.prompt_builder.build_situation_block(
+            situation_key,
+            state=self.state,
+            reading=reading,
+            iaq=iaq,
+            weather=self.weather.latest,
+            context=ctx or None,
+        )
+        sys_prompt = build_system_prompt(
+            self.state,
+            reading,
+            iaq,
+            self.weather.latest,
+            alarms=self.alarms,
+            situation_block=situation_block,
+        )
+        return sys_prompt, chosen_idiom
+
     async def handle_web_chat(self, user_text: str) -> str:
         """Handle a message submitted from the Admin Panel chat box."""
         expr_cat, expr_ev, _ = self._resolve_user_expression_hints(user_text)
         self.hub.add_chat("user", user_text)
 
-        alarm_reply = self.try_handle_alarm_command(user_text)
-        if alarm_reply is not None:
-            self.hub.add_chat("dona", alarm_reply, mood=self.state.current_mood)
-            if self.llm is not None:
-                self.llm.record_turn(user_text, f"[MOOD:{self.state.current_mood}] {alarm_reply}")
-            if not self.ui_only and self.tts is not None:
-                async with self.speech_lock:
-                    self.vad.set_speaking(True)
-                    try:
-                        audio, sr = await asyncio.to_thread(self.tts.synthesize, alarm_reply, "calm")
-                        if len(audio) > 0:
-                            await asyncio.to_thread(self.robot.play_audio, audio, sr)
-                    finally:
-                        self.vad.set_speaking(False, tail_sec=0.35)
-            return alarm_reply
+        alarm_res = self.execute_alarm_command(user_text)
+        if alarm_res is not None:
+            async with self.speech_lock:
+                return await self._reply_alarm_command(alarm_res, user_text)
 
         if self.ui_only or self.llm is None:
             r, iaq = self.get_effective_sensors()
@@ -556,13 +748,14 @@ class DonaRuntime:
 
         async with self.speech_lock:
             reading, iaq = self.get_effective_sensors()
-            sys_prompt = build_system_prompt(self.state, reading, iaq, self.weather.latest, alarms=self.alarms)
+            sys_prompt, chosen_idiom = self._build_user_system_prompt(user_text, reading, iaq, expr_cat, expr_ev)
             return await self._generate_and_speak(
                 sys_prompt,
                 user_text,
                 record_user_text=user_text,
                 expression_category=expr_cat,
                 expression_event_type=expr_ev,
+                used_idiom=chosen_idiom,
             )
 
     async def _voice_loop(self) -> None:
@@ -630,19 +823,15 @@ class DonaRuntime:
                 return
 
             if self.alarms.has_ringing():
-                ring_reply = self.try_handle_alarm_command(user_text)
-                if ring_reply is not None:
+                ring_res = self.execute_alarm_command(user_text)
+                if ring_res is not None:
                     self.last_stt_info = {
                         "text": user_text,
                         "decision": "alarm_control",
                         "time": datetime.now().strftime("%H:%M:%S"),
                     }
                     self.hub.add_chat("user", user_text)
-                    self.hub.add_chat("dona", ring_reply, mood="calm")
-                    if self.tts is not None:
-                        audio, sr = await asyncio.to_thread(self.tts.synthesize, ring_reply, "calm")
-                        if len(audio) > 0:
-                            await asyncio.to_thread(self.robot.play_audio, audio, sr)
+                    await self._reply_alarm_command(ring_res, user_text, on_first_audio=first_real_audio.set)
                     return
 
             decision = self.wake_gate.check(user_text)
@@ -693,15 +882,9 @@ class DonaRuntime:
             self.hub.add_chat("user", prompt_text)
             expr_cat, expr_ev, _ = self._resolve_user_expression_hints(prompt_text)
 
-            alarm_reply = self.try_handle_alarm_command(prompt_text)
-            if alarm_reply is not None:
-                self.hub.add_chat("dona", alarm_reply, mood="calm")
-                if self.llm is not None:
-                    self.llm.record_turn(prompt_text, f"[MOOD:calm] {alarm_reply}")
-                if self.tts is not None:
-                    audio, sr = await asyncio.to_thread(self.tts.synthesize, alarm_reply, "calm")
-                    if len(audio) > 0:
-                        await asyncio.to_thread(self.robot.play_audio, audio, sr)
+            alarm_res = self.execute_alarm_command(prompt_text)
+            if alarm_res is not None:
+                await self._reply_alarm_command(alarm_res, prompt_text, on_first_audio=first_real_audio.set)
                 if self.wake_gate.conversation_window_sec > 0.0:
                     self.wake_gate.mark_active()
                 else:
@@ -709,7 +892,7 @@ class DonaRuntime:
                 return
 
             reading, iaq = self.get_effective_sensors()
-            sys_prompt = build_system_prompt(self.state, reading, iaq, self.weather.latest, alarms=self.alarms)
+            sys_prompt, chosen_idiom = self._build_user_system_prompt(prompt_text, reading, iaq, expr_cat, expr_ev)
 
             await self._generate_and_speak(
                 sys_prompt,
@@ -718,6 +901,7 @@ class DonaRuntime:
                 on_first_audio=first_real_audio.set,
                 expression_category=expr_cat,
                 expression_event_type=expr_ev,
+                used_idiom=chosen_idiom,
             )
             if is_sleep_phrase(user_text):
                 self.wake_gate.sleep()
@@ -905,6 +1089,7 @@ class DonaRuntime:
         expression_category: Optional[str] = None,
         expression_event_type: Optional[str] = None,
         expression_step: Optional[int] = None,
+        used_idiom: Optional[str] = None,
     ) -> str:
         """Stream LLM tokens -> sentences -> TTS audio -> Reachy speaker."""
         assert self.llm is not None and self.tts is not None
@@ -987,6 +1172,12 @@ class DonaRuntime:
                     reply_cat = expression_category or self.state.classify_reply_expression(
                         sentence, record_user_text or ""
                     )
+                    if reply_cat is None and used_idiom and active_mood == "calm":
+                        idiom_words = {
+                            w.strip(".,!?'\"") for w in used_idiom.lower().split() if len(w.strip(".,!?'\"")) >= 5
+                        }
+                        if idiom_words and any(w in sentence.lower() for w in idiom_words):
+                            reply_cat = "funny_idiom"
                     if reply_cat is None:
                         reply_cat = (
                             "disapproving"
@@ -1022,6 +1213,7 @@ class DonaRuntime:
 
         full_reply = " ".join(spoken_sentences)
         if full_reply:
+            self.prompt_builder.record_spoken(full_reply)
             self.hub.add_chat("dona", full_reply, mood=active_mood)
             if record_user_text:
                 self.llm.record_turn(record_user_text, f"[MOOD:{active_mood}] {full_reply}")
@@ -1081,13 +1273,14 @@ class DonaRuntime:
             async with self.speech_lock:
                 expr_cat, expr_ev, _ = self._resolve_user_expression_hints(cmd)
                 reading, iaq = self.get_effective_sensors()
-                sys_prompt = build_system_prompt(self.state, reading, iaq, self.weather.latest, alarms=self.alarms)
+                sys_prompt, chosen_idiom = self._build_user_system_prompt(cmd, reading, iaq, expr_cat, expr_ev)
                 await self._generate_and_speak(
                     sys_prompt,
                     cmd,
                     record_user_text=cmd,
                     expression_category=expr_cat,
                     expression_event_type=expr_ev,
+                    used_idiom=chosen_idiom,
                 )
 
 

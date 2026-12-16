@@ -1,0 +1,319 @@
+"""Unit and async integration tests for Dona's dynamic prompt & contextual idiom system."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta
+from pathlib import Path
+import random
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from dona.audio.fillers import FILLER_SCRIPTS
+from dona.brain.alarms import AlarmItem, motherly_wakeup_line
+from dona.brain.persona import build_system_prompt
+from dona.brain.prompts import (
+    IdiomSelector,
+    PromptBuilder,
+    classify_weather_idiom_category,
+    patience_tier,
+)
+from dona.brain.state import DonaStateMachine
+from dona.config import DonaConfig
+from dona.main import DonaRuntime
+from dona.robot.controller import DesktopFallbackRobot
+from dona.sensors.iaq import IAQAssessment, make_reading
+from dona.sensors.serial_bridge import MockSensorBridge
+from dona.sensors.weather import WeatherFetcher, WeatherSnapshot
+from dona.web.telemetry import TelemetryHub
+
+EXPECTED_IDIOM_CATEGORIES = (
+    "weather_rain_storm",
+    "weather_cold",
+    "weather_hot_humid",
+    "weather_windy",
+    "weather_sunny_pleasant",
+    "weather_gloomy_fog",
+    "health_food_hydration",
+    "sleep_wakeup_screen",
+    "punctuality_late",
+    "smoking_air_safety",
+    "stubborn_ignored",
+    "pride_praise_affection",
+    "calming_false_alarm",
+    "mom_wisdom",
+)
+
+EXPECTED_SITUATIONS = (
+    "sees_you",
+    "smoke_spike",
+    "air_quality_poor",
+    "confirmed_smoking",
+    "false_alarm",
+    "temperature_cold",
+    "temperature_hot",
+    "humidity_dry",
+    "humidity_damp",
+    "hydration_reminder",
+    "empty_room",
+    "ignored_no_eye_contact",
+    "punctuality",
+    "morning_alarm",
+    "alarm_stopped",
+    "alarm_snoozed",
+    "alarm_set",
+    "alarm_canceled",
+    "weather_chat",
+    "user_obeyed",
+    "calming_down",
+    "disagreeing_disapproving",
+    "late_night_screen",
+    "general_chat",
+)
+
+
+class _FakeStreamingLLM:
+    def __init__(self, reply_chunks: list[str]) -> None:
+        self.reply_chunks = reply_chunks
+        self.captured_system_prompts: list[str] = []
+        self.captured_user_prompts: list[str] = []
+        self.history: list[dict[str, str]] = []
+
+    def warmup(self) -> None:
+        return None
+
+    def build_messages(self, system_prompt: str, user_prompt: str) -> list[dict[str, str]]:
+        self.captured_system_prompts.append(system_prompt)
+        self.captured_user_prompts.append(user_prompt)
+        return [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+
+    def stream_tokens(self, _messages):
+        for tok in self.reply_chunks:
+            yield tok
+
+    def record_turn(self, user_text: str, assistant_text: str) -> None:
+        self.history.append({"role": "user", "content": user_text})
+        self.history.append({"role": "assistant", "content": assistant_text})
+
+    def record_proactive(self, assistant_text: str) -> None:
+        self.history.append({"role": "assistant", "content": assistant_text})
+
+    def get_history(self) -> list[dict[str, str]]:
+        return list(self.history)
+
+
+class _FakeTTSEngine:
+    voice = "fake_voice"
+
+    def warmup(self) -> None:
+        return None
+
+    def synthesize(self, _text: str, _mood: str = "calm") -> tuple[np.ndarray, int]:
+        return np.zeros(400, dtype=np.float32), 24000
+
+
+class TestDynamicPromptsAndIdioms(unittest.TestCase):
+    def test_idioms_yaml_categories_counts_and_hydration_guard(self) -> None:
+        selector = IdiomSelector()
+        cats = selector.list_categories()
+        for expected in EXPECTED_IDIOM_CATEGORIES:
+            self.assertIn(expected, cats, f"Missing idiom category: {expected}")
+            self.assertGreaterEqual(len(cats[expected]), 15, f"Category {expected} needs >= 15 idioms")
+            self.assertEqual(len(cats[expected]), len(set(cats[expected])), f"Duplicates in {expected}")
+
+        for wisdom in cats["mom_wisdom"]:
+            low = wisdom.lower()
+            self.assertNotIn("water", low)
+            self.assertNotIn("hydrat", low)
+
+    def test_situations_yaml_all_24_and_prompt_building(self) -> None:
+        builder = PromptBuilder()
+        situations = builder.list_situations()
+        for expected in EXPECTED_SITUATIONS:
+            self.assertIn(expected, situations, f"Missing situation: {expected}")
+
+        cfg = DonaConfig()
+        state = DonaStateMachine(config=cfg)
+        reading = make_reading(22.0, 45.0, 1013.0, 190_000.0, present=True)
+        iaq = IAQAssessment(95.0, "excellent", 190_000.0, False, True)
+        weather = WeatherSnapshot("Istanbul", 12.0, 10.0, 80.0, 2.5, 14.0, "moderate rain", 0.0)
+
+        for key in EXPECTED_SITUATIONS:
+            block, idiom = builder.build_situation_block(
+                key,
+                state=state,
+                reading=reading,
+                iaq=iaq,
+                weather=weather,
+                context={"alarm_label": "Morning", "ring_count": 2, "minutes_left": 2.0, "sample_fact": "ok"},
+                force_idiom=True,
+                rng=random.Random(42),
+            )
+            self.assertIn(f"ACTIVE SITUATION DIRECTIVE ({key})", block)
+            self.assertIn("Objective:", block)
+            self.assertIn("Single-focus rule:", block)
+            self.assertIn("Patience calibration", block)
+            self.assertIn("sample fact: ok", block)
+            self.assertIsNotNone(idiom)
+
+        alarm_block, _ = builder.build_situation_block(
+            "morning_alarm",
+            state=state,
+            context={"alarm_label": "Class", "ring_count": 5, "snooze_count": 4},
+            include_idiom=False,
+        )
+        self.assertIn("Step 5 (rage)", alarm_block)
+
+        late_block, _ = builder.build_situation_block(
+            "punctuality",
+            state=state,
+            context={"appointment_title": "Doctor", "minutes_left": -3.0},
+            include_idiom=False,
+        )
+        self.assertIn("Past due time", late_block)
+
+    def test_idiom_selector_no_consecutive_repeats_and_probability(self) -> None:
+        selector = IdiomSelector()
+        rng = random.Random(7)
+
+        self.assertIsNone(selector.pick(["weather_rain_storm"], probability=0.0, rng=rng, force=False))
+        forced = selector.pick(["weather_rain_storm"], probability=0.0, rng=rng, force=True)
+        self.assertIsNotNone(forced)
+        assert forced is not None
+        self.assertEqual(forced[0], "weather_rain_storm")
+
+        draws: list[str] = []
+        for _ in range(50):
+            picked = selector.pick(["weather_rain_storm"], probability=1.0, rng=rng, force=True)
+            self.assertIsNotNone(picked)
+            assert picked is not None
+            cat, idiom = picked
+            self.assertEqual(cat, "weather_rain_storm")
+            draws.append(idiom)
+
+        for prev, nxt in zip(draws, draws[1:]):
+            self.assertNotEqual(prev, nxt, "Consecutive repeat detected across draws")
+
+    def test_classify_weather_idiom_category_mappings(self) -> None:
+        self.assertIsNone(classify_weather_idiom_category(None))
+        self.assertEqual(
+            classify_weather_idiom_category(WeatherSnapshot("A", 14.0, 12.0, 80.0, 1.2, 10.0, "light rain", 0.0)),
+            "weather_rain_storm",
+        )
+        self.assertEqual(
+            classify_weather_idiom_category(WeatherSnapshot("A", 5.0, 2.0, 60.0, 0.0, 8.0, "mainly clear", 0.0)),
+            "weather_cold",
+        )
+        self.assertEqual(
+            classify_weather_idiom_category(WeatherSnapshot("A", 31.0, 34.0, 65.0, 0.0, 5.0, "clear sky", 0.0)),
+            "weather_hot_humid",
+        )
+        self.assertEqual(
+            classify_weather_idiom_category(WeatherSnapshot("A", 18.0, 16.0, 50.0, 0.0, 35.0, "partly cloudy", 0.0)),
+            "weather_windy",
+        )
+        self.assertEqual(
+            classify_weather_idiom_category(WeatherSnapshot("A", 16.0, 15.0, 75.0, 0.0, 10.0, "foggy", 0.0)),
+            "weather_gloomy_fog",
+        )
+        self.assertEqual(
+            classify_weather_idiom_category(WeatherSnapshot("A", 21.0, 21.0, 45.0, 0.0, 8.0, "clear sky", 0.0)),
+            "weather_sunny_pleasant",
+        )
+
+    def test_prompt_builder_anti_repetition_and_resolution(self) -> None:
+        builder = PromptBuilder()
+        cfg = DonaConfig()
+        state = DonaStateMachine(config=cfg, patience=50)
+        self.assertEqual(patience_tier(85), "high")
+        self.assertEqual(patience_tier(50), "medium")
+        self.assertEqual(patience_tier(15), "low")
+
+        reading = make_reading(44.0, 45.0, 1013.0, 190_000.0, present=True)
+        iaq = IAQAssessment(95.0, "excellent", 190_000.0, False, True)
+        state.condition_since["temperature"] = 0.0
+        ev = state.evaluate(reading, iaq, now_mono=40.0)
+        assert ev is not None
+        self.assertEqual(builder.resolve_proactive_situation(ev, reading, cfg), "temperature_hot")
+
+        self.assertEqual(builder.resolve_user_situation("Is it raining outside today?"), "weather_chat")
+        self.assertEqual(builder.resolve_user_situation("Calm down mom!", intent="calming_down"), "calming_down")
+        self.assertEqual(builder.resolve_user_situation("I'm on my phone at night", intent="disagreeing"), "late_night_screen")
+        self.assertEqual(builder.resolve_user_situation("How is your day going?"), "general_chat")
+
+        builder.record_spoken("Oh honey, grab your umbrella before stepping out.")
+        block, _ = builder.build_situation_block("weather_chat", state=state, include_idiom=False)
+        self.assertIn("AVOID REPEATING RECENT PHRASING", block)
+        self.assertIn("grab your umbrella before stepping out", block)
+
+        # Ensure hydration_enabled=False does not leak water/hydration keywords into default prompt.
+        prompt_text = build_system_prompt(state, reading, iaq, None).lower()
+        self.assertNotIn("water", prompt_text)
+        self.assertNotIn("hydrat", prompt_text)
+
+    def test_dynamic_llm_generation_for_alarm_and_chat_and_fillers_intact(self) -> None:
+        self.assertEqual(
+            set(FILLER_SCRIPTS.keys()),
+            {"0s", "4s", "7s", "error", "stt_failure", "wake"},
+        )
+
+        async def _run() -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                cfg = DonaConfig(cache_dir=Path(tmp))
+                sensors = MockSensorBridge(warmup_samples=2)
+                sensors._emit_once()
+                fake_llm = _FakeStreamingLLM(
+                    ["[MOOD:worried] Wake up sweetheart, ", "your morning alarm is ringing right now!"]
+                )
+                runtime = DonaRuntime(
+                    config=cfg,
+                    robot=DesktopFallbackRobot(),
+                    sensors=sensors,
+                    weather=WeatherFetcher(lat=cfg.weather_lat, lon=cfg.weather_lon, city="Istanbul"),
+                    state=DonaStateMachine(config=cfg),
+                    llm=fake_llm,  # type: ignore[arg-type]
+                    tts=_FakeTTSEngine(),  # type: ignore[arg-type]
+                    stt=None,
+                    fillers=None,
+                    hub=TelemetryHub(),
+                    ui_only=False,
+                )
+                runtime.expressions.dry_run = True
+
+                alarm = AlarmItem(
+                    id="a1",
+                    label="Lab",
+                    trigger_at=datetime.now() - timedelta(seconds=5),
+                    ringing=True,
+                    ring_count=2,
+                    snooze_count=1,
+                )
+                await runtime._handle_ringing_alarm(alarm)
+                self.assertEqual(len(fake_llm.captured_system_prompts), 1)
+                self.assertIn("ACTIVE SITUATION DIRECTIVE (morning_alarm)", fake_llm.captured_system_prompts[0])
+                chat_msgs = [m["text"] for m in list(runtime.hub.conversation) if m["role"] == "dona"]
+                self.assertTrue(chat_msgs)
+                self.assertNotEqual(chat_msgs[-1], motherly_wakeup_line(alarm))
+                self.assertIn("Wake up sweetheart", chat_msgs[-1])
+
+                fake_llm.reply_chunks = ["[MOOD:calm] Your 5 minute tea timer is all set, honey."]
+                reply = await runtime.handle_web_chat("set a timer for 5 minutes")
+                self.assertIn("tea timer", reply)
+                self.assertEqual(len(fake_llm.captured_system_prompts), 2)
+                self.assertIn("ACTIVE SITUATION DIRECTIVE (alarm_set)", fake_llm.captured_system_prompts[1])
+                self.assertIn("5 minutes", fake_llm.captured_system_prompts[1])
+                self.assertEqual(len(runtime.alarms.list_active()), 1)
+
+        asyncio.run(_run())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -48,4 +48,4 @@ where = ["."]
 include = ["dona*"]
 
 [tool.setuptools.package-data]
-dona = ["web/static/*", "robot/*.yaml"]
+dona = ["web/static/*", "robot/*.yaml", "brain/*.yaml"]

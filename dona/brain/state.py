@@ -42,6 +42,7 @@ class ProactiveEvent:
     minutes_left: Optional[float] = None
     expression_category: Optional[str] = None
     expression_event_type: Optional[str] = None
+    context: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -283,6 +284,11 @@ class DonaStateMachine:
                     ),
                     expression_category="sudden_change",
                     expression_event_type="fear",
+                    context={
+                        "iaq_score": round(iaq.iaq_score, 1),
+                        "iaq_label": iaq.label,
+                        "escalation_level": lvl,
+                    },
                 )
 
         # 2. Empty-room call-out when user leaves for >= empty_room_callout_sec
@@ -303,6 +309,10 @@ class DonaStateMachine:
                             "where they went, whether they locked the door, or if they took a jacket."
                         ),
                         expression_category="sad_ignored",
+                        context={
+                            "away_seconds": round(away_sec),
+                            "escalation_level": lvl,
+                        },
                     )
             return None
 
@@ -341,6 +351,11 @@ class DonaStateMachine:
                         f"Gently suggest opening a window for fresh air (you cannot open it yourself)."
                     ),
                     expression_category="suspicious",
+                    context={
+                        "iaq_score": round(iaq.iaq_score, 1),
+                        "iaq_label": iaq.label,
+                        "escalation_level": lvl,
+                    },
                 )
 
         # 4. Punctuality check (due within 15 min or overdue while still in the room)
@@ -369,6 +384,13 @@ class DonaStateMachine:
                     ),
                     minutes_left=mins_left,
                     expression_category="being_late",
+                    context={
+                        "appointment_title": item.title,
+                        "due_time": item.due_at.strftime("%H:%M"),
+                        "minutes_left": round(mins_left, 1),
+                        "status_text": status,
+                        "outdoor_weather": weather.summary_text() if weather is not None else None,
+                    },
                 )
 
         # 5. Sustained temperature discomfort (extreme threshold)
@@ -381,11 +403,13 @@ class DonaStateMachine:
                         f"The room has been cold ({reading.temperature_c:.1f} C) for a while. "
                         "Suggest putting on a sweater or turning on heating."
                     )
+                    temp_direction = "too_cold"
                 else:
                     hint = (
                         f"The room has been very hot ({reading.temperature_c:.1f} C) for a while. "
                         "Suggest opening a window or cooling the room down."
                     )
+                    temp_direction = "too_hot"
                 return ProactiveEvent(
                     kind="temperature",
                     priority=70,
@@ -394,6 +418,11 @@ class DonaStateMachine:
                     prompt_hint=hint,
                     expression_category="sudden_change",
                     expression_event_type="surprised",
+                    context={
+                        "room_temperature_c": round(reading.temperature_c, 1),
+                        "condition": temp_direction,
+                        "escalation_level": lvl,
+                    },
                 )
 
         # 6. Sustained humidity discomfort
@@ -413,6 +442,11 @@ class DonaStateMachine:
                     ),
                     expression_category="sudden_change",
                     expression_event_type="surprised",
+                    context={
+                        "room_humidity_pct": round(reading.humidity_pct),
+                        "condition": dry_or_damp,
+                        "escalation_level": lvl,
+                    },
                 )
 
         # 7. Hydration obsession (only when explicitly enabled)
@@ -420,15 +454,20 @@ class DonaStateMachine:
             if self._can_trigger("hydration", now_m):
                 lvl, mood = self._record_trigger("hydration", now_m, base_mood_idx=0)
                 self.adjust_patience(-5)
+                mins_since = self.minutes_since_hydration(now_m)
                 return ProactiveEvent(
                     kind="hydration",
                     priority=60,
                     target_mood=mood,
                     escalation_level=lvl,
                     prompt_hint=(
-                        f"It has been {self.minutes_since_hydration(now_m):.0f} minutes since they drank water "
+                        f"It has been {mins_since:.0f} minutes since they drank water "
                         f"(reminder #{lvl}). Remind them firmly yet sweetly to drink a full glass of water right now."
                     ),
+                    context={
+                        "minutes_since_water": round(mins_since),
+                        "reminder_count": lvl,
+                    },
                 )
 
         # 8. User walks back into the room (radar transition or camera face appearance)
@@ -445,6 +484,10 @@ class DonaStateMachine:
                     "(e.g. 'There's my sweetheart!') and briefly ask how they are doing."
                 ),
                 expression_category="sees_you",
+                context={
+                    "trigger_source": "camera_face" if face_just_appeared else "radar_return",
+                    "escalation_level": lvl,
+                },
             )
 
         # 9. Present in room via radar, yet avoiding eye contact / ignoring Dona for long
@@ -466,6 +509,10 @@ class DonaStateMachine:
                     "Sound playfully hurt and lonely like an old-fashioned mom ('Nobody talks to their mother anymore...')."
                 ),
                 expression_category="sad_ignored",
+                context={
+                    "seconds_without_eye_contact": round(seconds_since_face),
+                    "escalation_level": lvl,
+                },
             )
 
         return None
