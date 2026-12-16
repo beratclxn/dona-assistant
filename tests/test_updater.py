@@ -2,17 +2,29 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from dona.updater import PROJECT_ROOT, update_dona
+from dona.updater import (
+    PROJECT_ROOT,
+    add_remote_fork,
+    list_remote_branches,
+    normalize_remote_url,
+    remove_remote_fork,
+    switch_and_update_branch,
+    update_dona,
+)
+from dona.updater_ui import UpdaterHTTPServer
 
 
 def _git(cmd: list[str], cwd: Path) -> str:
@@ -100,6 +112,113 @@ class TestUpdaterAndAppBundle(unittest.TestCase):
             self.assertTrue(r1["stashed"])
             self.assertEqual((local / "hello.txt").read_text(encoding="utf-8"), "v2\n")
             self.assertTrue(any("upstream update v2" in c for c in r1["commits"]))
+
+    def test_multi_branch_fork_switching_and_updater_http_ui(self) -> None:
+        u1, n1 = normalize_remote_url("alice/dona-assistant")
+        self.assertEqual(u1, "https://github.com/alice/dona-assistant.git")
+        self.assertEqual(n1, "alice")
+        u2, n2 = normalize_remote_url("https://github.com/BobDev/dona-assistant")
+        self.assertEqual(u2, "https://github.com/BobDev/dona-assistant")
+        self.assertEqual(n2, "BobDev")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            origin_bare = root / "origin.git"
+            fork_bare = root / "fork.git"
+            seed = root / "seed"
+            fork_seed = root / "fork_seed"
+            local = root / "local"
+
+            _git(["init", "--bare", "--initial-branch=main", str(origin_bare)], root)
+            _git(["clone", str(origin_bare), str(seed)], root)
+            _git(["config", "user.name", "Owner"], seed)
+            _git(["config", "user.email", "owner@example.com"], seed)
+            (seed / "app.txt").write_text("main-v1\n", encoding="utf-8")
+            _git(["add", "app.txt"], seed)
+            _git(["commit", "-m", "main initial"], seed)
+            _git(["push", "-u", "origin", "main"], seed)
+
+            # Create a second branch on origin
+            _git(["checkout", "-b", "teammate-ui"], seed)
+            (seed / "app.txt").write_text("teammate-branch\n", encoding="utf-8")
+            _git(["commit", "-am", "teammate UI tweak"], seed)
+            _git(["push", "-u", "origin", "teammate-ui"], seed)
+
+            # Create an independent user's fork repo with a feature branch
+            _git(["init", "--bare", "--initial-branch=main", str(fork_bare)], root)
+            _git(["clone", str(origin_bare), str(fork_seed)], root)
+            _git(["config", "user.name", "Bob"], fork_seed)
+            _git(["config", "user.email", "bob@example.com"], fork_seed)
+            _git(["checkout", "-b", "bob-exp", "main"], fork_seed)
+            (fork_seed / "app.txt").write_text("bob-fork-feature\n", encoding="utf-8")
+            _git(["commit", "-am", "bob experimental branch"], fork_seed)
+            _git(["push", str(fork_bare), "bob-exp"], fork_seed)
+
+            _git(["clone", str(origin_bare), str(local)], root)
+            _git(["config", "user.name", "User"], local)
+            _git(["config", "user.email", "user@example.com"], local)
+
+            # List origin branches
+            listed = list_remote_branches(local, fetch=True)
+            self.assertTrue(listed["ok"])
+            refs = {b["ref"] for b in listed["branches"]}
+            self.assertIn("origin/main", refs)
+            self.assertIn("origin/teammate-ui", refs)
+
+            # Add fork remote and switch to bob/bob-exp -> local branch bob-bob-exp
+            added = add_remote_fork(local, str(fork_bare), name="bob")
+            self.assertTrue(added["ok"])
+            sw = switch_and_update_branch(
+                local,
+                remote="bob",
+                branch="bob-exp",
+                sync_deps=False,
+                register_reachy=False,
+            )
+            self.assertTrue(sw["ok"])
+            self.assertEqual(sw["local_branch"], "bob-bob-exp")
+            self.assertEqual((local / "app.txt").read_text(encoding="utf-8"), "bob-fork-feature\n")
+
+            # Launch UpdaterHTTPServer on ephemeral port and verify UI/API routes
+            srv = UpdaterHTTPServer(("127.0.0.1", 0), local)
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                base = f"http://127.0.0.1:{srv.server_port}"
+                html = urlopen(base + "/").read().decode("utf-8")
+                self.assertIn("Update Dona", html)
+                self.assertIn("Add Another User's Fork", html)
+
+                icon = urlopen(base + "/icon.png").read()
+                self.assertTrue(icon.startswith(b"\x89PNG\r\n\x1a\n"))
+
+                br_json = json.loads(urlopen(base + "/api/branches?fetch=0").read().decode("utf-8"))
+                self.assertTrue(br_json["ok"])
+                self.assertTrue(any(b["ref"] == "bob/bob-exp" and b["is_current"] for b in br_json["branches"]))
+
+                req = Request(
+                    base + "/api/update",
+                    data=json.dumps(
+                        {
+                            "remote": "origin",
+                            "branch": "teammate-ui",
+                            "sync_deps": False,
+                            "register_reachy": False,
+                        }
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                upd_json = json.loads(urlopen(req).read().decode("utf-8"))
+                self.assertTrue(upd_json["ok"])
+                self.assertEqual((local / "app.txt").read_text(encoding="utf-8"), "teammate-branch\n")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+                t.join(timeout=2.0)
+
+            self.assertFalse(remove_remote_fork(local, "origin")["ok"])
+            self.assertTrue(remove_remote_fork(local, "bob")["ok"])
 
 
 if __name__ == "__main__":
