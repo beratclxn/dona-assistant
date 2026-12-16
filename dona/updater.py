@@ -644,10 +644,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--branch", default="main", help="Git branch name (default: main).")
     parser.add_argument("--no-deps", action="store_true", help="Skip syncing .venv dependencies.")
     parser.add_argument("--no-reachy", action="store_true", help="Skip re-registering Reachy Mini Control app.")
+    parser.add_argument("--gui", action="store_true", help="Open the native desktop installer window.")
     parser.add_argument("--ui", action="store_true", help="Open the local browser interface to pick branches & forks.")
     parser.add_argument("--cli", action="store_true", help="Force terminal-only mode.")
     parser.add_argument("--port", type=int, default=8787, help="Port for updater web UI (default: 8787).")
     args = parser.parse_args(argv)
+
+    if args.gui and not args.cli:
+        try:
+            from dona.updater_gui import run_updater_gui
+
+            return run_updater_gui(PROJECT_ROOT)
+        except Exception as exc:
+            print(f"[WARN] Desktop GUI unavailable ({exc}); falling back to terminal updater.")
 
     if args.ui and not args.cli:
         from dona.updater_ui import run_updater_ui

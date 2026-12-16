@@ -26,6 +26,7 @@ from dona.updater import (
     switch_and_update_branch,
     update_dona,
 )
+from dona.updater_gui import build_source_choices
 from dona.updater_ui import UpdaterHTTPServer
 
 
@@ -274,6 +275,47 @@ class TestUpdaterAndAppBundle(unittest.TestCase):
             err_res = discover_github_forks(repo, fetcher=_boom)
             self.assertFalse(err_res["ok"])
             self.assertIn("offline", err_res["error"])
+
+    def test_updater_gui_source_choices_and_launcher_flags(self) -> None:
+        remotes = [
+            {"name": "zebra", "url": "https://github.com/zebra/dona-assistant.git"},
+            {"name": "origin", "url": "https://github.com/beratclxn/dona-assistant.git"},
+            {"name": "alice", "url": "https://github.com/alice/dona-assistant.git"},
+        ]
+        discovered_forks = [
+            {
+                "owner": "alice",
+                "full_name": "alice/dona-assistant",
+                "clone_url": "https://github.com/alice/dona-assistant.git",
+                "default_branch": "main",
+                "added": True,
+                "remote_name": "alice",
+            },
+            {
+                "owner": "charlie",
+                "full_name": "charlie/dona-assistant",
+                "clone_url": "https://github.com/charlie/dona-assistant.git",
+                "default_branch": "dev",
+                "added": False,
+                "remote_name": "fork-charlie",
+            },
+        ]
+        choices = build_source_choices(remotes, discovered_forks)
+        keys = [item["key"] for item in choices]
+        self.assertEqual(
+            keys,
+            ["__all__", "remote:origin", "remote:alice", "remote:zebra", "fork:charlie/dona-assistant"],
+        )
+        self.assertTrue(choices[1]["added"])
+        self.assertFalse(choices[4]["added"])
+        self.assertEqual(choices[4]["remote"], "fork-charlie")
+
+        app_exec = (PROJECT_ROOT / "Update Dona.app" / "Contents" / "MacOS" / "update-dona").read_text(encoding="utf-8")
+        cmd_launcher = (PROJECT_ROOT / "Update-Dona.command").read_text(encoding="utf-8")
+        bat_launcher = (PROJECT_ROOT / "Update-Dona.bat").read_text(encoding="utf-8")
+        self.assertIn("--gui", app_exec)
+        self.assertIn("--gui", cmd_launcher)
+        self.assertIn("--gui", bat_launcher)
 
 
 if __name__ == "__main__":

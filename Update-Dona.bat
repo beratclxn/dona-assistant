@@ -2,8 +2,15 @@
 setlocal
 cd /d "%~dp0"
 
+if "%~1"=="" (
+    if exist ".venv\Scripts\pythonw.exe" (
+        start "" ".venv\Scripts\pythonw.exe" -m dona.updater --gui
+        exit /b 0
+    )
+)
+
 if exist ".venv\Scripts\python.exe" (
-    ".venv\Scripts\python.exe" -m dona.updater --ui %*
+    ".venv\Scripts\python.exe" -m dona.updater --gui %*
 ) else (
     where python >nul 2>&1
     if errorlevel 1 (
@@ -11,7 +18,7 @@ if exist ".venv\Scripts\python.exe" (
         pause
         exit /b 1
     )
-    python -m dona.updater --ui %*
+    python -m dona.updater --gui %*
 )
 
 if errorlevel 1 (

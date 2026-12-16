@@ -3,4 +3,20 @@ set -euo pipefail
 
 # Update Dona.app lives directly inside the dona-assistant repo root.
 REPO_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
+cd "$REPO_DIR"
+
+PYTHON_BIN=""
+if [[ -x "$REPO_DIR/.venv/bin/python" ]]; then
+  PYTHON_BIN="$REPO_DIR/.venv/bin/python"
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON_BIN="$(command -v python3)"
+fi
+
+if [[ -n "$PYTHON_BIN" ]]; then
+  if "$PYTHON_BIN" -m dona.updater --gui >/tmp/dona-updater-gui.log 2>&1; then
+    exit 0
+  fi
+fi
+
+# Fallback to Terminal launcher if GUI initialization or permissions fail.
 exec /usr/bin/open -a Terminal "$REPO_DIR/Update-Dona.command"
