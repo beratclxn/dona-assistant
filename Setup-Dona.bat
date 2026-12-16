@@ -61,22 +61,50 @@ if errorlevel 1 (
 if not exist ".env" (
     if exist ".env.example" (
         copy /Y ".env.example" ".env" >nul
-        echo Created .env from .env.example.
+        ".venv\Scripts\python.exe" -c "from pathlib import Path; p = Path('.env'); txt = p.read_text(encoding='utf-8'); txt = txt.replace('STT_MODEL=mlx-community/whisper-large-v3-turbo', 'STT_MODEL=base.en').replace('STT_DEVICE=auto', 'STT_DEVICE=cpu').replace('STT_COMPUTE_TYPE=auto', 'STT_COMPUTE_TYPE=int8'); p.write_text(txt, encoding='utf-8')"
+        echo Created .env from .env.example ^(Windows low-latency STT: base.en on cpu/int8^).
+    )
+)
+
+if not exist "models" mkdir "models"
+
+if not exist "models\voices-v1.0.bin" if not exist "voices-v1.0.bin" (
+    echo Downloading Kokoro ONNX voice bank ^(voices-v1.0.bin, 27 MB^)...
+    curl.exe -fL --retry 3 -o "models\voices-v1.0.bin" "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"
+    if errorlevel 1 (
+        del /f /q "models\voices-v1.0.bin" >nul 2>&1
+        echo [WARNING] Could not download voices-v1.0.bin; Dona will fall back to WoofTTS.
+    )
+)
+
+if not exist "models\kokoro-v1.0.onnx" if not exist "kokoro-v1.0.onnx" (
+    echo Downloading Kokoro ONNX TTS model ^(kokoro-v1.0.onnx, 310 MB^)...
+    curl.exe -fL --retry 3 -o "models\kokoro-v1.0.onnx" "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx"
+    if errorlevel 1 (
+        del /f /q "models\kokoro-v1.0.onnx" >nul 2>&1
+        echo [WARNING] Could not download kokoro-v1.0.onnx; Dona will fall back to WoofTTS.
     )
 )
 
 if not exist "cache\underdog-woof\woof_int8.npz" (
-    echo Downloading LoyalAI Underdog-Woof TTS model ^(40.6 MB^)...
+    echo Downloading LoyalAI Underdog-Woof fallback TTS model ^(40.6 MB^)...
     ".venv\Scripts\python.exe" -c "from dona.audio.tts import WoofTTS; WoofTTS().warmup()"
     if errorlevel 1 (
         echo [WARNING] Could not pre-download Underdog-Woof; will retry on first run.
     )
 )
 
+echo Configuring persistent Ollama VRAM-saving environment variables...
+setx OLLAMA_FLASH_ATTENTION 1 >nul
+setx OLLAMA_KV_CACHE_TYPE q8_0 >nul
+setx OLLAMA_MAX_LOADED_MODELS 1 >nul
+
 where ollama >nul 2>&1
 if %errorlevel%==0 (
     echo Ollama detected! Pulling fast local model qwen3:8b ...
     ollama pull qwen3:8b
+    echo [NOTE] If Ollama was already running in your system tray, Quit and reopen it once
+    echo        so OLLAMA_FLASH_ATTENTION and OLLAMA_KV_CACHE_TYPE take effect.
 ) else (
     echo.
     echo [NOTE] Ollama was not found on PATH.

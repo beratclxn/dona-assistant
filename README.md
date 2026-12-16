@@ -28,7 +28,7 @@ Before double-clicking `Setup-Dona.bat` or `Setup-Dona.command`, make sure the f
 - **NVIDIA GPU Driver** *(recommended)* — Needed for GPU-accelerated Ollama and CUDA `faster-whisper` STT (CPU fallback still works without an NVIDIA GPU).
 - **Reachy Mini Control** *(optional — only for physical Reachy Mini or Control App integration)* — Open **Reachy Mini Control** at least once (Sim or Physical mode) so it initializes `apps_venv`, then run **`Register-Reachy-App.bat`** (or `Setup-Dona.bat`).
 - **Arduino IDE + CH340 / FTDI USB Serial Driver** *(optional — only when connecting/flashing a physical Arduino Nano; not needed for `--mock-sensors`)*.
-- **Kokoro ONNX voice weights** *(optional on Windows)* — Place `kokoro-v1.0.onnx` and `voices-v1.0.bin` in the repo root (or `models/`) to use Kokoro ONNX; otherwise Dona automatically falls back to `WoofTTS` (pre-downloaded by `Setup-Dona.bat`, ~41 MB) or Windows SAPI.
+- **Kokoro ONNX voice weights** *(auto-downloaded by `Setup-Dona.bat`)* — `Setup-Dona.bat` automatically downloads `models/kokoro-v1.0.onnx` (310 MB) and `models/voices-v1.0.bin` (27 MB) for fast British `bf_isabella` TTS (~500–700 ms); if unavailable, Dona falls back to `WoofTTS` (~41 MB) or Windows SAPI.
 - **Quick install all required Windows tools in PowerShell:**
   ```powershell
   winget install Python.Python.3.12
@@ -54,7 +54,7 @@ Before double-clicking `Setup-Dona.bat` or `Setup-Dona.command`, make sure the f
   2. Double-click **`Start-Dona.command`** *(opens the Admin Panel at `http://127.0.0.1:8765` and prompts for launch mode `[1-6]`: Voice + Arduino, Voice + Mock, Admin Only, Physical Reachy + Arduino, Reachy 3D Sim + Mock, or Reachy 3D Sim + Live Arduino)*.
 - **Windows PC (Windows 10/11 + CUDA GPU):**
   1. Make sure **Python 3.12**, **Git**, and **Ollama** are installed (see [Prerequisites](#prerequisites-install-before-running-setup) above).
-  2. Double-click **`Setup-Dona.bat`** *(installs dependencies into `.venv`, creates `.env`, pre-fetches `WoofTTS`, and pulls `qwen3:8b` if Ollama is available)*.
+  2. Double-click **`Setup-Dona.bat`** *(installs dependencies into `.venv`, creates `.env` with low-latency Windows STT `base.en`, downloads `Kokoro ONNX` + `WoofTTS`, sets Ollama VRAM-saving env vars, and pulls `qwen3:8b` if Ollama is available)*.
   3. Double-click **`Start-Dona.bat`** *(opens the Admin Panel at `http://127.0.0.1:8765` and prompts for launch mode `[1-6]`: Voice + Arduino, Voice + Mock, Admin Only, Reachy Mini Control + Live Arduino, Reachy 3D Sim + Live Arduino, or Reachy 3D Sim + Mock)*. *(For 4 GB VRAM GPUs like RTX 2050, use **`Start-Dona-RTX2050.bat`** / **`Setup-RTX2050-ReachyApp.bat`**.)*
 
 ---

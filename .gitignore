@@ -10,6 +10,9 @@ dist/
 # Local environment & runtime model/audio caches
 .env
 cache/
+models/
+*.onnx
+voices-*.bin
 
 # OS & KiCad local state
 .DS_Store
