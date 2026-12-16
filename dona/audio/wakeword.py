@@ -8,7 +8,22 @@ import threading
 import time
 from typing import Any, Iterable, Optional
 
-_GREETING_PREFIX = r"(?:(?:hey|hi|hello|ok|okay|yo|excuse\s+me)[\s,]+)*"
+CANONICAL_WAKE_WORDS: tuple[str, ...] = ("dona", "donna", "doña")
+DEFAULT_WAKE_WORDS: tuple[str, ...] = (
+    "dona",
+    "donna",
+    "doña",
+    "donah",
+    "donnah",
+    "bona",
+    "bola",
+    "dola",
+    "tona",
+    "dorna",
+    "dono",
+)
+
+_GREETING_PREFIX = r"(?:(?:hey|hi|hello|ok|okay|yo|excuse\s+me|um|uh)[\s,]+)*"
 _SLEEP_PHRASES = (
     "go to sleep",
     "stop listening",
@@ -41,13 +56,13 @@ class WakeWordGate:
 
     def __init__(
         self,
-        wake_words: Iterable[str] = ("dona", "donna", "doña"),
+        wake_words: Iterable[str] = DEFAULT_WAKE_WORDS,
         enabled: bool = True,
         conversation_window_sec: float = 0.0,
         wake_only_window_sec: float = 10.0,
     ) -> None:
         cleaned_words = tuple(w.strip().lower() for w in wake_words if w.strip())
-        self.wake_words = cleaned_words or ("dona", "donna", "doña")
+        self.wake_words = cleaned_words or DEFAULT_WAKE_WORDS
         self.enabled = enabled
         self.conversation_window_sec = max(0.0, float(conversation_window_sec))
         self.wake_only_window_sec = max(1.0, float(wake_only_window_sec))
@@ -55,10 +70,18 @@ class WakeWordGate:
         self._awake_until_mono: float = 0.0
 
         escaped = "|".join(re.escape(w) for w in self.wake_words)
-        self._any_re = re.compile(rf"(?<!\w)(?:{escaped})(?!\w)", re.IGNORECASE)
         self._leading_re = re.compile(
             rf"^\s*{_GREETING_PREFIX}(?:{escaped})(?=$|[\s,!?.:;—-])[\s,!?.:;—-]*",
             re.IGNORECASE,
+        )
+        canonical_active = [w for w in CANONICAL_WAKE_WORDS if w in self.wake_words]
+        self._trailing_re = (
+            re.compile(
+                rf",\s*(?:{'|'.join(re.escape(w) for w in canonical_active)})\s*[.!?]*\s*$",
+                re.IGNORECASE,
+            )
+            if canonical_active
+            else None
         )
 
     def mark_active(self, now_mono: Optional[float] = None, duration_sec: Optional[float] = None) -> None:
@@ -103,11 +126,14 @@ class WakeWordGate:
         if not enabled:
             return WakeDecision(True, text, False, "disabled")
 
-        if self._any_re.search(text):
+        if self._leading_re.match(text):
             cleaned = self._leading_re.sub("", text).strip()
             if not any(ch.isalnum() for ch in cleaned):
                 return WakeDecision(True, "", True, "wake_word")
             return WakeDecision(True, cleaned, False, "wake_word")
+
+        if self._trailing_re is not None and self._trailing_re.search(text):
+            return WakeDecision(True, text, False, "wake_word")
 
         if awake:
             return WakeDecision(True, text, False, "followup_window")

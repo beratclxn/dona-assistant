@@ -284,11 +284,37 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         strict_gate.sleep()
         self.assertFalse(strict_gate.is_awake(now_mono=106.0))
 
-        # Accepts mid/end-sentence wake word while keeping full question
+        # Accepts trailing canonical vocative while keeping full question
         d3 = strict_gate.check("Is it cold outside, Dona?", now_mono=103.0)
         self.assertTrue(d3.accepted)
         self.assertFalse(d3.wake_only)
         self.assertEqual(d3.cleaned_text, "Is it cold outside, Dona?")
+
+        # Accepts leading phonetic STT mishearings (bona/bola/dola)
+        d_bona = strict_gate.check("Bona, what time is it?", now_mono=103.5)
+        self.assertTrue(d_bona.accepted)
+        self.assertFalse(d_bona.wake_only)
+        self.assertEqual(d_bona.cleaned_text, "what time is it?")
+
+        d_bola = strict_gate.check("Hey Bola, is it raining?", now_mono=104.0)
+        self.assertTrue(d_bola.accepted)
+        self.assertEqual(d_bola.cleaned_text, "is it raining?")
+
+        d_dola = strict_gate.check("Dola", now_mono=104.2)
+        self.assertTrue(d_dola.accepted)
+        self.assertTrue(d_dola.wake_only)
+
+        # Rejects mid-sentence wake words, phonetic lookalikes, and trailing non-canonical aliases
+        for ignored in (
+            "I ate a dona kebab today",
+            "Tell Donna I will call later",
+            "That was a bona fide deal",
+            "Pass the bola please",
+            "Look at that, bola",
+        ):
+            res = strict_gate.check(ignored, now_mono=104.5)
+            self.assertFalse(res.accepted, f"Expected mid/false wake phrase to be rejected: {ignored}")
+            self.assertEqual(res.reason, "no_wake_word")
 
         # Optional follow-up window mode works when explicitly configured
         window_gate = WakeWordGate(conversation_window_sec=15.0)

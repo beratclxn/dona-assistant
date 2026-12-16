@@ -6,6 +6,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from dona.audio.wakeword import DEFAULT_WAKE_WORDS
+
 try:
     from dotenv import load_dotenv
 except ImportError:  # pragma: no cover - optional at unit-test time
@@ -67,7 +69,7 @@ class DonaConfig:
 
     # Wake Word Gate
     wake_word_enabled: bool = True
-    wake_words: tuple[str, ...] = ("dona", "donna", "doña")
+    wake_words: tuple[str, ...] = DEFAULT_WAKE_WORDS
     wake_conversation_window_sec: float = 0.0
 
     # TTS ("kokoro", "auto", "woof", "kokoro_onnx", "macos_say", or "windows_sapi")
@@ -147,7 +149,7 @@ class DonaConfig:
             wake_word_enabled=_env_bool("WAKE_WORD_ENABLED", True),
             wake_words=tuple(
                 w.strip().lower()
-                for w in _env_str("WAKE_WORDS", "dona,donna,doña").split(",")
+                for w in _env_str("WAKE_WORDS", ",".join(DEFAULT_WAKE_WORDS)).split(",")
                 if w.strip()
             ),
             wake_conversation_window_sec=_env_float("WAKE_CONVERSATION_WINDOW_SEC", 0.0),
