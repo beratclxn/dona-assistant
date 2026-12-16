@@ -22,5 +22,9 @@
   <string>12.0</string>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Update Dona needs access to update the repository in your Desktop folder.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Update Dona needs access to update the repository in your Documents folder.</string>
 </dict>
 </plist>
