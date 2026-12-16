@@ -185,6 +185,7 @@ class ReachyMiniRobot(RobotInterface):
         self._owns_mini = external_mini is None
         self._mini = None
         self._motor_lock = threading.Lock()
+        self._audio_lock = threading.Lock()
         self._in_rate: int = 16000
         self._out_rate: int = 16000
         self._fallback_mic_stream = None
@@ -337,10 +338,11 @@ class ReachyMiniRobot(RobotInterface):
     def play_audio(self, samples: np.ndarray, sample_rate: int) -> None:
         if self._mini is None or len(samples) == 0:
             return
-        out = resample_audio(samples, sample_rate, self._out_rate)
-        self._mini.media.push_audio_sample(out)
-        # Sleep for chunk duration so VAD doesn't unmute prematurely
-        time.sleep(len(out) / float(self._out_rate))
+        with self._audio_lock:
+            out = resample_audio(samples, sample_rate, self._out_rate)
+            self._mini.media.push_audio_sample(out)
+            # Sleep for chunk duration so VAD doesn't unmute prematurely
+            time.sleep(len(out) / float(self._out_rate))
 
     def play_wav(self, wav_path: Path) -> None:
         if self._mini is None or not wav_path.exists():
@@ -512,6 +514,7 @@ class DesktopFallbackRobot(RobotInterface):
         self.blocksize = blocksize
         self._audio_q: queue.Queue[np.ndarray] = queue.Queue(maxsize=200)
         self._stream = None
+        self._play_lock = threading.Lock()
         self._out_rate: Optional[int] = None
         self._last_pose: dict[str, float] = {
             "pitch": 0.0,
@@ -568,7 +571,11 @@ class DesktopFallbackRobot(RobotInterface):
             return
         play_rate = self._out_rate if (self._out_rate and self._out_rate != sample_rate) else sample_rate
         audio = resample_audio(mono, sample_rate, play_rate) if play_rate != sample_rate else mono
-        sd.play(audio, samplerate=play_rate, blocking=True)
+        # Serialize host playback and use an isolated OutputStream instead of global sd.play();
+        # concurrent sd.play() calls from filler + TTS threads crash PortAudio on Windows (0xc0000005).
+        with self._play_lock:
+            with sd.OutputStream(samplerate=play_rate, channels=1, dtype="float32") as out:
+                out.write(np.ascontiguousarray(audio, dtype=np.float32))
 
     def play_wav(self, wav_path: Path) -> None:
         import soundfile as sf
