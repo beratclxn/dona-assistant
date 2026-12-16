@@ -90,6 +90,12 @@ class FillerManager:
             current_sig,
         )
 
-    def get_random_wav(self, tier: str) -> Path | None:
+    def get_random_wav(self, tier: str, *, exclude: Path | None = None) -> Path | None:
         choices = self._files.get(tier, [])
-        return random.choice(choices) if choices else None
+        if not choices:
+            return None
+        if exclude is not None and len(choices) > 1:
+            filtered = [p for p in choices if p != exclude]
+            if filtered:
+                choices = filtered
+        return random.choice(choices)

@@ -131,6 +131,9 @@ class IdleBreathingMove(_SDKMove):
         antenna_amp_deg: float = 6.5,
         phase_offset_sec: float = 0.0,
         gaze_provider: Optional[Callable[[], tuple[float, float, float]]] = None,
+        max_yaw_rate_deg_s: float = 25.0,
+        max_pitch_rate_deg_s: float = 18.0,
+        weight_slew_rate: float = 1.5,
     ) -> None:
         self._duration = max(0.5, float(duration_sec))
         self.breathing_period_sec = max(0.5, float(breathing_period_sec))
@@ -142,6 +145,13 @@ class IdleBreathingMove(_SDKMove):
         self.antenna_amp_deg = float(antenna_amp_deg)
         self.phase_offset_sec = float(phase_offset_sec)
         self._gaze_provider = gaze_provider
+        self.max_yaw_rate_deg_s = max(1.0, float(max_yaw_rate_deg_s))
+        self.max_pitch_rate_deg_s = max(1.0, float(max_pitch_rate_deg_s))
+        self.weight_slew_rate = max(0.1, float(weight_slew_rate))
+        self._prev_t: Optional[float] = None
+        self._smooth_yaw_deg: float = 0.0
+        self._smooth_pitch_deg: float = 0.0
+        self._smooth_weight: float = 0.0
         self.description = "idle_breathing"
 
     @property
@@ -175,9 +185,26 @@ class IdleBreathingMove(_SDKMove):
             except Exception:
                 weight = 0.0
 
-        yaw_deg = weight * float(gaze_yaw) + (1.0 - 0.85 * weight) * wander_yaw_deg
-        pitch_deg = weight * float(gaze_pitch) + breathing_pitch_deg
-        roll_deg = (1.0 - 0.5 * weight) * wander_roll_deg
+        t_val = max(0.0, float(t))
+        if self._prev_t is None or t_val < self._prev_t:
+            self._smooth_yaw_deg = float(gaze_yaw)
+            self._smooth_pitch_deg = float(gaze_pitch)
+            self._smooth_weight = float(weight)
+        else:
+            dt = min(0.25, t_val - self._prev_t)
+            if dt > 0.0:
+                dy = max(-self.max_yaw_rate_deg_s * dt, min(self.max_yaw_rate_deg_s * dt, float(gaze_yaw) - self._smooth_yaw_deg))
+                dp = max(-self.max_pitch_rate_deg_s * dt, min(self.max_pitch_rate_deg_s * dt, float(gaze_pitch) - self._smooth_pitch_deg))
+                dw = max(-self.weight_slew_rate * dt, min(self.weight_slew_rate * dt, float(weight) - self._smooth_weight))
+                self._smooth_yaw_deg += dy
+                self._smooth_pitch_deg += dp
+                self._smooth_weight += dw
+        self._prev_t = t_val
+
+        sw = max(0.0, min(1.0, self._smooth_weight))
+        yaw_deg = sw * self._smooth_yaw_deg + (1.0 - sw) * wander_yaw_deg
+        pitch_deg = sw * self._smooth_pitch_deg + breathing_pitch_deg
+        roll_deg = (1.0 - 0.5 * sw) * wander_roll_deg
 
         ant_common = self.antenna_amp_deg * math.sin(2.0 * math.pi * u / 5.8 + 0.3)
         ant_asym = (0.35 * self.antenna_amp_deg) * math.sin(2.0 * math.pi * u / 8.3 + 1.1)

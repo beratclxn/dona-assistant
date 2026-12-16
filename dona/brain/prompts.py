@@ -338,6 +338,7 @@ class PromptBuilder:
         now: Optional[datetime] = None,
         include_idiom: bool = True,
         force_idiom: bool = False,
+        target_mood: Optional[str] = None,
         rng: Optional[random.Random] = None,
     ) -> tuple[str, Optional[str]]:
         """Assemble an ACTIVE SITUATION DIRECTIVE block plus an optional contextual idiom."""
@@ -345,7 +346,12 @@ class PromptBuilder:
         resolved_key = situation_key if situation_key in self._situations else "general_chat"
         tier = patience_tier(int(state.patience))
 
-        default_mood = str(spec.get("default_mood") or state.current_mood or "calm")
+        if target_mood and target_mood.strip():
+            default_mood = target_mood.strip().lower()
+        elif resolved_key in ("morning_alarm", "punctuality") and state.current_mood:
+            default_mood = state.current_mood
+        else:
+            default_mood = str(spec.get("default_mood") or state.current_mood or "calm")
         objective = str(spec.get("objective") or "Respond naturally as Dona.")
         focus_rule = str(
             spec.get("focus_rule")
@@ -394,7 +400,10 @@ class PromptBuilder:
                 )
 
         if self._recent_replies:
-            lines.append("- AVOID REPEATING RECENT PHRASING (generate fresh wording unlike these recent lines):")
+            lines.append(
+                "- AVOID REPEATING RECENT PHRASING "
+                "(NEVER reuse the same opening 3-4 words or sentence structure as these recent lines):"
+            )
             for recent in list(self._recent_replies)[-4:]:
                 lines.append(f"  * \"{recent}\"")
 

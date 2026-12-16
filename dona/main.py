@@ -342,11 +342,16 @@ class DonaRuntime:
         )
 
         snooze_step = self.alarms.get_ringing_snooze_count()
+        escalation_step = min(4, max(snooze_step, max(0, alarm.ring_count - 1)))
+        if alarm.ring_count >= 2:
+            self.state.adjust_patience(-20)
+        is_timer = "timer" in alarm.label.lower()
+
         if not self.ui_only and self.llm is not None and self.tts is not None:
             chime, chime_sr = synthesize_alarm_chime(urgent=(alarm.ring_count >= 3 or snooze_step >= 3))
             self.vad.set_speaking(True)
             try:
-                self.expressions.play("morning_alarm", patience=self.state.patience, step=snooze_step)
+                self.expressions.play("morning_alarm", patience=self.state.patience, step=escalation_step)
                 if len(chime) > 0:
                     await asyncio.to_thread(self.robot.play_audio, chime, chime_sr)
 
@@ -357,8 +362,10 @@ class DonaRuntime:
                     reading=reading,
                     iaq=iaq,
                     weather=self.weather.latest,
+                    target_mood=mood,
                     context={
                         "alarm_label": alarm.label,
+                        "alarm_kind": "timer" if is_timer else "alarm",
                         "alarm_time": alarm.trigger_at.strftime("%H:%M"),
                         "ring_count": alarm.ring_count,
                         "snooze_count": snooze_step,
@@ -372,17 +379,30 @@ class DonaRuntime:
                     alarms=self.alarms,
                     situation_block=situation_block,
                 )
-                trigger_prompt = (
-                    f"[INTERNAL ALARM TRIGGER - DO NOT READ BRACKETS ALOUD] "
-                    f"Wake the user up now for their ringing {alarm.label} alarm at {alarm.trigger_at.strftime('%H:%M')}."
-                )
+                time_str = alarm.trigger_at.strftime("%H:%M")
+                if is_timer:
+                    trigger_prompt = (
+                        f"[INTERNAL TIMER TRIGGER - DO NOT READ BRACKETS ALOUD] "
+                        f"The countdown timer '{alarm.label}' ({time_str}) is STILL ringing "
+                        f"(ring #{alarm.ring_count}, snoozes={snooze_step}, required_mood={mood}, "
+                        f"patience={self.state.patience}/100). Do NOT say 'wake up'—urgently tell them "
+                        f"to check and turn off the timer right now with fresh wording."
+                    )
+                else:
+                    trigger_prompt = (
+                        f"[INTERNAL ALARM TRIGGER - DO NOT READ BRACKETS ALOUD] "
+                        f"Alert the user about their ringing '{alarm.label}' alarm ({time_str}) — "
+                        f"ring #{alarm.ring_count}, snoozes={snooze_step}, required_mood={mood}, "
+                        f"patience={self.state.patience}/100. Escalate urgency and avoid repeating earlier rings."
+                    )
                 await self._generate_and_speak(
                     sys_prompt,
                     trigger_prompt,
                     record_user_text=None,
                     expression_category="morning_alarm",
-                    expression_step=snooze_step,
+                    expression_step=escalation_step,
                     used_idiom=chosen_idiom,
+                    include_history=False,
                 )
             finally:
                 self.vad.set_speaking(False, tail_sec=0.35)
@@ -399,7 +419,7 @@ class DonaRuntime:
         chime, chime_sr = synthesize_alarm_chime(urgent=(alarm.ring_count >= 3 or snooze_step >= 3))
         self.vad.set_speaking(True)
         try:
-            self.expressions.play("morning_alarm", patience=self.state.patience, step=snooze_step)
+            self.expressions.play("morning_alarm", patience=self.state.patience, step=escalation_step)
             if len(chime) > 0:
                 await asyncio.to_thread(self.robot.play_audio, chime, chime_sr)
             audio, tts_sr = await asyncio.to_thread(self.tts.synthesize, line, mood)
@@ -719,16 +739,12 @@ class DonaRuntime:
             intent = "disagreeing"
 
         situation_key = self.prompt_builder.resolve_user_situation(user_text, intent=intent, cleared=cleared)
-        ctx: dict[str, Any] = {}
-        if situation_key == "weather_chat" and self.weather.latest is not None:
-            ctx["outdoor_weather"] = self.weather.latest.summary_text()
         situation_block, chosen_idiom = self.prompt_builder.build_situation_block(
             situation_key,
             state=self.state,
             reading=reading,
             iaq=iaq,
             weather=self.weather.latest,
-            context=ctx or None,
         )
         sys_prompt = build_system_prompt(
             self.state,
@@ -880,20 +896,7 @@ class DonaRuntime:
                 self.hub.add_event("wake", "Wake word heard — listening for your request.")
                 return
 
-            async def _filler_timer(delay_sec: float, tier: str) -> None:
-                await asyncio.sleep(delay_sec)
-                if first_real_audio.is_set() or self.fillers is None:
-                    return
-                wav = self.fillers.get_random_wav(tier)
-                if wav is not None:
-                    logger.debug("Playing %s filler: %s", tier, wav.name)
-                    await asyncio.to_thread(self.robot.play_wav, wav)
-
-            filler_tasks = [
-                asyncio.create_task(_filler_timer(self.config.filler_0s_delay_sec, "0s")),
-                asyncio.create_task(_filler_timer(self.config.filler_4s_delay_sec, "4s")),
-                asyncio.create_task(_filler_timer(self.config.filler_7s_delay_sec, "7s")),
-            ]
+            filler_tasks = [asyncio.create_task(self._run_waiting_filler_loop(first_real_audio))]
             # Mask STT/LLM latency with a thoughtful expression until the first TTS audio arrives.
             self.expressions.play("thinking", patience=self.state.patience)
 
@@ -1099,6 +1102,48 @@ class DonaRuntime:
         self.hub.add_event("llm", f"Switched LLM engine to {cls_name} ({clean_model})")
         return {"ok": True, "backend": clean_backend, "model": clean_model, "class": cls_name}
 
+    async def _run_waiting_filler_loop(
+        self,
+        first_real_audio: asyncio.Event,
+        *,
+        initial_delay_sec: Optional[float] = None,
+        repeat_interval_sec: Optional[float] = None,
+    ) -> None:
+        """Wait quietly during fast turns; play 4s filler, then repeat every 7s until audio starts."""
+        initial_delay = max(
+            0.0,
+            float(self.config.filler_initial_delay_sec if initial_delay_sec is None else initial_delay_sec),
+        )
+        repeat_interval = max(
+            0.05,
+            float(self.config.filler_repeat_interval_sec if repeat_interval_sec is None else repeat_interval_sec),
+        )
+        try:
+            await asyncio.wait_for(first_real_audio.wait(), timeout=initial_delay)
+            return
+        except asyncio.TimeoutError:
+            pass
+
+        last_wav: Optional[Path] = None
+        step_idx = 0
+        while not first_real_audio.is_set() and self.fillers is not None:
+            tier = "4s" if step_idx == 0 else "7s"
+            wav = self.fillers.get_random_wav(tier, exclude=last_wav)
+            if wav is None and tier == "7s":
+                wav = self.fillers.get_random_wav("4s", exclude=last_wav)
+            if wav is not None and not first_real_audio.is_set():
+                last_wav = wav
+                logger.debug("Playing %s waiting filler: %s", tier, wav.name)
+                await asyncio.to_thread(self.robot.play_wav, wav)
+            step_idx += 1
+            if first_real_audio.is_set():
+                break
+            try:
+                await asyncio.wait_for(first_real_audio.wait(), timeout=repeat_interval)
+                return
+            except asyncio.TimeoutError:
+                pass
+
     async def _generate_and_speak(
         self,
         system_prompt: str,
@@ -1109,11 +1154,12 @@ class DonaRuntime:
         expression_event_type: Optional[str] = None,
         expression_step: Optional[int] = None,
         used_idiom: Optional[str] = None,
+        include_history: bool = True,
     ) -> str:
         """Stream LLM tokens -> sentences -> TTS audio -> Reachy speaker."""
         assert self.llm is not None and self.tts is not None
         self._last_system_prompt = system_prompt
-        messages = self.llm.build_messages(system_prompt, user_prompt)
+        messages = self.llm.build_messages(system_prompt, user_prompt, include_history=include_history)
         active_mood = self.state.current_mood
         spoken_sentences: list[str] = []
         loop = asyncio.get_running_loop()

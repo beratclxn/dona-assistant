@@ -79,10 +79,13 @@ class DonaStateMachine:
             "humidity": 1800.0,
             "hydration": 900.0,
             "empty_room": 900.0,
-            "sees_you": 120.0,
+            "sees_you": 7200.0,
             "ignored_no_eye_contact": 600.0,
         }
     )
+
+    def __post_init__(self) -> None:
+        self.cooldowns["sees_you"] = float(self.config.sees_you_cooldown_sec)
 
     def adjust_patience(self, delta: int) -> int:
         """Adjust Dona's 0-100 patience level cleanly within bounds."""
@@ -477,8 +480,10 @@ class DonaStateMachine:
                     },
                 )
 
-        # 8. User walks back into the room (radar transition or camera face appearance)
-        if (returned_after_away or face_just_appeared) and self._can_trigger("sees_you", now_m):
+        # 8. User walks back into the room (first arrival or return after absence; 2-hour cooldown)
+        never_greeted = self.last_triggered.get("sees_you") is None
+        should_greet = returned_after_away or (never_greeted and face_just_appeared)
+        if should_greet and self._can_trigger("sees_you", now_m):
             lvl, mood = self._record_trigger("sees_you", now_m, base_mood_idx=0)
             self.adjust_patience(5)
             return ProactiveEvent(
@@ -487,8 +492,8 @@ class DonaStateMachine:
                 target_mood=mood,
                 escalation_level=lvl,
                 prompt_hint=(
-                    "The user just walked into view! Greet them warmly like an affectionate mom "
-                    "(e.g. 'There's my sweetheart!') and briefly ask how they are doing."
+                    "The user just walked into the room after being away. "
+                    "Greet them briefly and affectionately with fresh wording like a warm, caring mom."
                 ),
                 expression_category="sees_you",
                 context={

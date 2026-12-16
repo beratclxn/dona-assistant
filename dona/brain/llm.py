@@ -215,7 +215,15 @@ class LLMBackend(ABC):
     def get_history(self) -> list[dict[str, str]]:
         return [dict(item) for item in self.history]
 
-    def build_messages(self, system_prompt: str, user_prompt: str) -> list[dict[str, str]]:
+    def build_messages(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        include_history: bool = True,
+    ) -> list[dict[str, str]]:
+        if not include_history:
+            return [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}]
         return [{"role": "system", "content": system_prompt}, *self.history, {"role": "user", "content": user_prompt}]
 
     @abstractmethod
@@ -292,10 +300,10 @@ class MLXLocalLLM(LLMBackend):
 
         self._ensure_loaded_on_mlx_thread()
         prompt = self._format_prompt(messages)
-        sampler = make_sampler(temp=self.temperature, top_p=0.85)
+        sampler = make_sampler(temp=self.temperature, top_p=0.92)
         logits_processors = make_logits_processors(
-            repetition_penalty=1.08,
-            repetition_context_size=32,
+            repetition_penalty=1.12,
+            repetition_context_size=128,
         )
         for resp in stream_generate(
             model=self._model,

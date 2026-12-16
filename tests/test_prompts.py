@@ -85,14 +85,22 @@ class _FakeStreamingLLM:
         self.reply_chunks = reply_chunks
         self.captured_system_prompts: list[str] = []
         self.captured_user_prompts: list[str] = []
+        self.captured_include_history: list[bool] = []
         self.history: list[dict[str, str]] = []
 
     def warmup(self) -> None:
         return None
 
-    def build_messages(self, system_prompt: str, user_prompt: str) -> list[dict[str, str]]:
+    def build_messages(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        include_history: bool = True,
+    ) -> list[dict[str, str]]:
         self.captured_system_prompts.append(system_prompt)
         self.captured_user_prompts.append(user_prompt)
+        self.captured_include_history.append(include_history)
         return [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -360,6 +368,121 @@ class TestDynamicPromptsAndIdioms(unittest.TestCase):
             rc = demo_main(["--dry-run"])
         self.assertEqual(rc, 0)
         self.assertIn("Completed 26 expression step(s)", buf.getvalue())
+
+    def test_alarm_ring_escalation_timer_weather_dedup_and_filler_loop(self) -> None:
+        from dona.audio.fillers import FillerManager
+        from dona.brain.llm import MLXLocalLLM
+        import inspect
+
+        cfg_default = DonaConfig()
+        self.assertAlmostEqual(cfg_default.llm_temperature, 0.78)
+        self.assertAlmostEqual(cfg_default.sees_you_cooldown_sec, 7200.0)
+        self.assertAlmostEqual(cfg_default.filler_initial_delay_sec, 4.0)
+        self.assertAlmostEqual(cfg_default.filler_repeat_interval_sec, 7.0)
+
+        mlx_src = inspect.getsource(MLXLocalLLM._stream_tokens_impl)
+        self.assertIn("top_p=0.92", mlx_src)
+        self.assertIn("repetition_penalty=1.12", mlx_src)
+        self.assertIn("repetition_context_size=128", mlx_src)
+
+        async def _run() -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                cfg = DonaConfig(cache_dir=tmp_path)
+                sensors = MockSensorBridge(warmup_samples=2)
+                sensors._emit_once()
+                fake_llm = _FakeStreamingLLM(["[MOOD:scolding] Turn that timer off right now!"])
+                played_wavs: list[str] = []
+
+                class _SpyRobot(DesktopFallbackRobot):
+                    def play_wav(self, wav_path: Path) -> None:
+                        played_wavs.append(wav_path.name)
+
+                    def play_audio(self, samples: np.ndarray, sample_rate: int) -> None:
+                        return None
+
+                fillers = FillerManager(cache_dir=tmp_path, tts=_FakeTTSEngine())  # type: ignore[arg-type]
+                for tier, name in (("4s", "4s_a.wav"), ("7s", "7s_a.wav"), ("7s", "7s_b.wav")):
+                    p = fillers.filler_dir / name
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_bytes(b"RIFF")
+                    fillers._files[tier].append(p)
+
+                runtime = DonaRuntime(
+                    config=cfg,
+                    robot=_SpyRobot(),
+                    sensors=sensors,
+                    weather=WeatherFetcher(lat=cfg.weather_lat, lon=cfg.weather_lon, city="Nuremberg"),
+                    state=DonaStateMachine(config=cfg),
+                    llm=fake_llm,  # type: ignore[arg-type]
+                    tts=_FakeTTSEngine(),  # type: ignore[arg-type]
+                    stt=None,
+                    fillers=fillers,
+                    hub=TelemetryHub(),
+                    ui_only=False,
+                )
+                runtime.expressions.dry_run = True
+                runtime.weather._cached = WeatherSnapshot("Nuremberg", 5.6, 3.1, 80.0, 0.0, 8.0, "overcast", 0.0)
+
+                # Simulate 4 unanswered repeats of a countdown Timer with snooze_count == 0
+                recorded_moves: list[list[str]] = []
+                timer_alarm = AlarmItem(
+                    id="t1",
+                    label="Timer",
+                    trigger_at=datetime.now() - timedelta(seconds=5),
+                    ringing=True,
+                    ring_count=1,
+                    snooze_count=0,
+                )
+                for ring in (1, 2, 3, 4):
+                    timer_alarm.ring_count = ring
+                    await runtime._handle_ringing_alarm(timer_alarm)
+                    lp = runtime.expressions.get_status()["last_played"]
+                    recorded_moves.append(list(lp["moves"]))
+
+                # Ring 1..4 must escalate expressions even with snooze_count == 0
+                self.assertEqual(recorded_moves[0], ["cheerful1"])
+                self.assertIn(recorded_moves[1][0], ("impatient1", "impatient2"))
+                self.assertEqual(recorded_moves[2], ["irritated1"])
+                self.assertEqual(recorded_moves[3], ["frustrated1"])
+
+                # Patience must have dropped on repeated rings, and target mood escalated cleanly
+                self.assertLessEqual(runtime.state.patience, 40)
+                self.assertEqual(fake_llm.captured_include_history, [False, False, False, False])
+                self.assertIn("Target mood tag to emit first: [MOOD:calm]", fake_llm.captured_system_prompts[0])
+                self.assertIn("Target mood tag to emit first: [MOOD:worried]", fake_llm.captured_system_prompts[1])
+                self.assertIn("Target mood tag to emit first: [MOOD:anxious]", fake_llm.captured_system_prompts[2])
+                self.assertIn("Target mood tag to emit first: [MOOD:scolding]", fake_llm.captured_system_prompts[3])
+                for up in fake_llm.captured_user_prompts:
+                    self.assertIn("Do NOT say 'wake up'", up)
+
+                # Weather chat should inject Outdoor weather ONCE (no duplicate Verified situation facts entry)
+                r, iaq = runtime.get_effective_sensors()
+                weather_sys, _ = runtime._build_user_system_prompt("What is the weather outside?", r, iaq, None, None)
+                self.assertEqual(weather_sys.count("Nuremberg: overcast, 5.6°C"), 1)
+
+                # Waiting filler loop: silent during initial delay, plays 4s first, repeats 7s until cancelled
+                done_fast = asyncio.Event()
+                fast_task = asyncio.create_task(
+                    runtime._run_waiting_filler_loop(done_fast, initial_delay_sec=0.06, repeat_interval_sec=0.06)
+                )
+                await asyncio.sleep(0.02)
+                done_fast.set()
+                await fast_task
+                self.assertEqual(played_wavs, [])
+
+                done_slow = asyncio.Event()
+                slow_task = asyncio.create_task(
+                    runtime._run_waiting_filler_loop(done_slow, initial_delay_sec=0.03, repeat_interval_sec=0.05)
+                )
+                await asyncio.sleep(0.11)
+                done_slow.set()
+                await slow_task
+                self.assertGreaterEqual(len(played_wavs), 2)
+                self.assertEqual(played_wavs[0], "4s_a.wav")
+                self.assertTrue(all(w.startswith("7s_") for w in played_wavs[1:]))
+
+        asyncio.run(_run())
 
 
 if __name__ == "__main__":

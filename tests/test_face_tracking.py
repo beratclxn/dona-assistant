@@ -99,6 +99,59 @@ class TestFaceTracker(unittest.TestCase):
         self.assertEqual(antennas.shape, (2,))
         self.assertEqual(body_yaw, 0.0)
 
+    def test_eye_in_head_holds_angle_when_centered_and_slew_smooths(self) -> None:
+        det_holder: list[FaceDetection | None] = [FaceDetection(0.6, 0.4, 0.2, 0.2)]
+        tracker = FaceTracker(
+            enabled=True,
+            max_yaw_deg=28.0,
+            max_pitch_deg=15.0,
+            ema_alpha=0.5,
+            deadzone_norm=0.12,
+            yaw_gain_deg=10.0,
+            pitch_gain_deg=6.0,
+            max_step_yaw_deg=6.0,
+            max_step_pitch_deg=4.0,
+            detector=lambda _frame: det_holder[0],
+        )
+        dummy_frame = np.zeros((120, 160, 3), dtype=np.uint8)
+
+        # Turn right/down toward an off-center face across two frames
+        tracker.process_frame(dummy_frame, now_mono=10.0)
+        tracker.process_frame(dummy_frame, now_mono=10.2)
+        turned_yaw, turned_pitch, turned_w = tracker.get_gaze_target(now_mono=10.2)
+        self.assertLess(turned_yaw, -5.0)
+        self.assertGreater(turned_pitch, 2.0)
+        self.assertEqual(turned_w, 1.0)
+
+        # Once the head turns, the face centers inside the deadzone: angle MUST hold steady (no snap-back to 0!)
+        det_holder[0] = FaceDetection(0.04, -0.03, 0.2, 0.2)
+        tracker.process_frame(dummy_frame, now_mono=10.4)
+        held_yaw, held_pitch, _ = tracker.get_gaze_target(now_mono=10.4)
+        self.assertAlmostEqual(held_yaw, turned_yaw, places=5)
+        self.assertAlmostEqual(held_pitch, turned_pitch, places=5)
+
+        # IdleBreathingMove 50Hz slew-rate limiter caps sudden target jumps per 20ms frame
+        gaze = [0.0, 0.0, 1.0]
+        move = IdleBreathingMove(
+            duration_sec=10.0,
+            yaw_amp_deg=8.0,
+            pitch_amp_deg=0.0,
+            roll_amp_deg=0.0,
+            max_yaw_rate_deg_s=25.0,
+            gaze_provider=lambda: (gaze[0], gaze[1], gaze[2]),
+        )
+        move.evaluate(0.0)
+        gaze[0] = 25.0  # Instant 25 deg step request
+        move.evaluate(0.02)  # 20ms later -> max 25 * 0.02 = 0.5 deg change allowed
+        self.assertLessEqual(abs(move._smooth_yaw_deg), 0.51)
+
+        # When locked (weight == 1.0), horizontal wander wobble is completely disabled
+        gaze[0] = 0.0
+        move._smooth_yaw_deg = 0.0
+        head1, _, _ = move.evaluate(0.04)
+        head2, _, _ = move.evaluate(0.50)
+        self.assertTrue(np.allclose(head1[:3, :3], head2[:3, :3], atol=1e-6))
+
 
 class TestFaceStateAndAdminAPI(unittest.TestCase):
     def test_state_triggers_sees_you_and_ignored_no_eye_contact(self) -> None:
@@ -142,6 +195,38 @@ class TestFaceStateAndAdminAPI(unittest.TestCase):
         prompt = build_system_prompt(state, reading, iaq, None)
         self.assertNotIn("NO camera", prompt)
         self.assertIn("camera ONLY detects whether a single face", prompt)
+
+    def test_sees_you_cooldown_2h_and_no_glance_spam(self) -> None:
+        cfg = DonaConfig()
+        state = DonaStateMachine(config=cfg)
+        self.assertEqual(state.cooldowns["sees_you"], 7200.0)
+        present_r = make_reading(22.0, 45.0, 1013.0, 190_000.0, present=True)
+        away_r = make_reading(22.0, 45.0, 1013.0, 190_000.0, present=False)
+        iaq = IAQAssessment(95.0, "excellent", 190_000.0, False, True)
+
+        # Initial sighting triggers sees_you once
+        ev1 = state.evaluate(present_r, iaq, now_mono=100.0, face_just_appeared=True, seconds_since_face=0.0)
+        self.assertIsNotNone(ev1)
+        assert ev1 is not None
+        self.assertEqual(ev1.kind, "sees_you")
+        self.assertNotIn("There's my sweetheart!", ev1.prompt_hint)
+
+        # Leaving and returning within 2 hours (< 7200s since t=100) must be blocked by 2h cooldown
+        self.assertIsNone(state.evaluate(present_r, iaq, now_mono=3495.0))
+        self.assertIsNone(state.evaluate(away_r, iaq, now_mono=3500.0))
+        self.assertIsNone(state.evaluate(away_r, iaq, now_mono=3515.0))
+        self.assertIsNone(state.evaluate(present_r, iaq, now_mono=3520.0))
+
+        # Even glancing away and back later while remaining in room must NOT trigger camera sees_you
+        self.assertIsNone(state.evaluate(present_r, iaq, now_mono=8000.0, face_just_appeared=True, seconds_since_face=0.0))
+
+        # Leaving and returning after >= 7200s triggers sees_you again
+        self.assertIsNone(state.evaluate(away_r, iaq, now_mono=8010.0))
+        self.assertIsNone(state.evaluate(away_r, iaq, now_mono=8025.0))
+        ev2 = state.evaluate(present_r, iaq, now_mono=8030.0)
+        self.assertIsNotNone(ev2)
+        assert ev2 is not None
+        self.assertEqual(ev2.kind, "sees_you")
 
     def test_admin_face_tracking_endpoint_snapshot_and_ui(self) -> None:
         from starlette.testclient import TestClient

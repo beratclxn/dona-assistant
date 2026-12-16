@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
+import math
 import threading
 import time
 from typing import Any, Callable, Optional
@@ -85,14 +86,14 @@ class _OpenCVFaceDetector:
         faces = self._frontal.detectMultiScale(
             gray,
             scaleFactor=1.15,
-            minNeighbors=4,
+            minNeighbors=5,
             minSize=(36, 36),
         )
         if (faces is None or len(faces) == 0) and self._profile is not None:
             faces = self._profile.detectMultiScale(
                 gray,
                 scaleFactor=1.15,
-                minNeighbors=4,
+                minNeighbors=5,
                 minSize=(36, 36),
             )
         if faces is None or len(faces) == 0:
@@ -112,8 +113,17 @@ class _OpenCVFaceDetector:
         )
 
 
+def _soft_deadzone(val: float, dz: float) -> float:
+    """Apply continuous soft deadzone in [-1, 1] so center jitter outputs 0.0 without edge jumps."""
+    av = abs(val)
+    if av <= dz:
+        return 0.0
+    denom = max(1e-6, 1.0 - dz)
+    return math.copysign((av - dz) / denom, val)
+
+
 class FaceTracker:
-    """Polls Reachy Mini camera at low Hz and exposes smoothed gaze targets and appearance cues."""
+    """Polls Reachy Mini camera at low Hz and exposes eye-in-head smoothed gaze targets."""
 
     def __init__(
         self,
@@ -124,7 +134,11 @@ class FaceTracker:
         max_yaw_deg: float = 28.0,
         max_pitch_deg: float = 15.0,
         ema_alpha: float = 0.35,
-        deadzone_norm: float = 0.06,
+        deadzone_norm: float = 0.12,
+        yaw_gain_deg: float = 9.0,
+        pitch_gain_deg: float = 5.5,
+        max_step_yaw_deg: float = 6.0,
+        max_step_pitch_deg: float = 4.0,
         hold_sec: float = 2.0,
         decay_sec: float = 3.0,
         reappear_sec: float = 15.0,
@@ -135,7 +149,11 @@ class FaceTracker:
         self.max_yaw_deg = float(max_yaw_deg)
         self.max_pitch_deg = float(max_pitch_deg)
         self.ema_alpha = max(0.05, min(1.0, float(ema_alpha)))
-        self.deadzone_norm = max(0.0, float(deadzone_norm))
+        self.deadzone_norm = max(0.0, min(0.9, float(deadzone_norm)))
+        self.yaw_gain_deg = max(0.5, float(yaw_gain_deg))
+        self.pitch_gain_deg = max(0.5, float(pitch_gain_deg))
+        self.max_step_yaw_deg = max(0.5, float(max_step_yaw_deg))
+        self.max_step_pitch_deg = max(0.5, float(max_step_pitch_deg))
         self.hold_sec = max(0.0, float(hold_sec))
         self.decay_sec = max(0.1, float(decay_sec))
         self.reappear_sec = max(0.0, float(reappear_sec))
@@ -159,6 +177,8 @@ class FaceTracker:
         self._started_mono: Optional[float] = None
         self._last_seen_mono: Optional[float] = None
 
+        self._err_x_ema = 0.0
+        self._err_y_ema = 0.0
         self._target_yaw_deg = 0.0
         self._target_pitch_deg = 0.0
         self._tracking_weight = 0.0
@@ -198,6 +218,8 @@ class FaceTracker:
             if not self._enabled:
                 self._face_visible = False
                 self._tracking_weight = 0.0
+                self._err_x_ema = 0.0
+                self._err_y_ema = 0.0
                 self._target_yaw_deg = 0.0
                 self._target_pitch_deg = 0.0
                 self._face_appeared_pending = False
@@ -210,6 +232,8 @@ class FaceTracker:
             return
         if self._last_seen_mono is None:
             self._tracking_weight = 0.0
+            self._err_x_ema = 0.0
+            self._err_y_ema = 0.0
             self._target_yaw_deg = 0.0
             self._target_pitch_deg = 0.0
             return
@@ -222,6 +246,8 @@ class FaceTracker:
         decay_progress = (lost_for - self.hold_sec) / self.decay_sec
         if decay_progress >= 1.0:
             self._tracking_weight = 0.0
+            self._err_x_ema = 0.0
+            self._err_y_ema = 0.0
             self._target_yaw_deg = 0.0
             self._target_pitch_deg = 0.0
         else:
@@ -262,20 +288,29 @@ class FaceTracker:
                 if not was_visible and (absent_long_enough or first_sight_after_empty):
                     self._face_appeared_pending = True
 
-                cx = 0.0 if abs(detection.cx_norm) < self.deadzone_norm else detection.cx_norm
-                cy = 0.0 if abs(detection.cy_norm) < self.deadzone_norm else detection.cy_norm
+                err_x = _soft_deadzone(float(detection.cx_norm), self.deadzone_norm)
+                err_y = _soft_deadzone(float(detection.cy_norm), self.deadzone_norm)
 
-                # Image right (cx > 0) corresponds to negative yaw (turn right); image down (cy > 0) tilts down (+pitch).
-                raw_yaw = max(-self.max_yaw_deg, min(self.max_yaw_deg, -cx * self.max_yaw_deg))
-                raw_pitch = max(-self.max_pitch_deg, min(self.max_pitch_deg, cy * self.max_pitch_deg))
-
-                if self._tracking_weight <= 0.05 and self._last_seen_mono is None:
-                    self._target_yaw_deg = raw_yaw
-                    self._target_pitch_deg = raw_pitch
+                if not was_visible or self._tracking_weight <= 0.05 or self._last_seen_mono is None:
+                    self._err_x_ema = err_x
+                    self._err_y_ema = err_y
                 else:
                     a = self.ema_alpha
-                    self._target_yaw_deg = a * raw_yaw + (1.0 - a) * self._target_yaw_deg
-                    self._target_pitch_deg = a * raw_pitch + (1.0 - a) * self._target_pitch_deg
+                    self._err_x_ema = a * err_x + (1.0 - a) * self._err_x_ema
+                    self._err_y_ema = a * err_y + (1.0 - a) * self._err_y_ema
+
+                # Eye-in-head incremental update: hold current angle when centered in soft deadzone.
+                if err_x == 0.0:
+                    delta_yaw = 0.0
+                else:
+                    delta_yaw = max(-self.max_step_yaw_deg, min(self.max_step_yaw_deg, -self._err_x_ema * self.yaw_gain_deg))
+                if err_y == 0.0:
+                    delta_pitch = 0.0
+                else:
+                    delta_pitch = max(-self.max_step_pitch_deg, min(self.max_step_pitch_deg, self._err_y_ema * self.pitch_gain_deg))
+
+                self._target_yaw_deg = max(-self.max_yaw_deg, min(self.max_yaw_deg, self._target_yaw_deg + delta_yaw))
+                self._target_pitch_deg = max(-self.max_pitch_deg, min(self.max_pitch_deg, self._target_pitch_deg + delta_pitch))
 
                 self._face_visible = True
                 self._tracking_weight = 1.0

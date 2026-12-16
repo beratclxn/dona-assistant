@@ -56,7 +56,7 @@ class DonaConfig:
     openai_api_key: str = "local"
     openai_model: str = "qwen3:8b"
     llm_max_tokens: int = 90
-    llm_temperature: float = 0.52
+    llm_temperature: float = 0.78
     llm_max_sentences: int = 2
     extra_instructions: str = ""
 
@@ -109,10 +109,13 @@ class DonaConfig:
     iaq_warn_threshold: float = 35.0
     alert_persist_sec: float = 30.0
     global_alert_cooldown_sec: float = 120.0
+    sees_you_cooldown_sec: float = 7200.0
     alarm_repeat_sec: float = 18.0
     ics_folder: str = ""
 
-    # Latency-masking fillers
+    # Latency-masking fillers (wait quietly for initial delay, then repeat periodically)
+    filler_initial_delay_sec: float = 4.0
+    filler_repeat_interval_sec: float = 7.0
     filler_0s_delay_sec: float = 0.25
     filler_4s_delay_sec: float = 4.0
     filler_7s_delay_sec: float = 7.0
@@ -139,7 +142,7 @@ class DonaConfig:
             openai_api_key=_env_str("OPENAI_API_KEY", "local"),
             openai_model=_env_str("OPENAI_MODEL", "qwen3:8b"),
             llm_max_tokens=_env_int("LLM_MAX_TOKENS", 90),
-            llm_temperature=_env_float("LLM_TEMPERATURE", 0.52),
+            llm_temperature=_env_float("LLM_TEMPERATURE", 0.78),
             llm_max_sentences=_env_int("LLM_MAX_SENTENCES", 2),
             stt_backend=_env_str("STT_BACKEND", "auto"),
             stt_model=_env_str("STT_MODEL", "mlx-community/whisper-large-v3-turbo"),
@@ -181,8 +184,11 @@ class DonaConfig:
             iaq_warn_threshold=_env_float("IAQ_WARN_THRESHOLD", 35.0),
             alert_persist_sec=_env_float("ALERT_PERSIST_SEC", 30.0),
             global_alert_cooldown_sec=_env_float("GLOBAL_ALERT_COOLDOWN_SEC", 120.0),
+            sees_you_cooldown_sec=_env_float("SEES_YOU_COOLDOWN_SEC", 7200.0),
             alarm_repeat_sec=_env_float("ALARM_REPEAT_SEC", 18.0),
             ics_folder=_env_str("ICS_FOLDER", ""),
+            filler_initial_delay_sec=_env_float("FILLER_INITIAL_DELAY_SEC", 4.0),
+            filler_repeat_interval_sec=_env_float("FILLER_REPEAT_INTERVAL_SEC", 7.0),
             filler_0s_delay_sec=_env_float("FILLER_0S_DELAY_SEC", 0.25),
             filler_4s_delay_sec=_env_float("FILLER_4S_DELAY_SEC", 4.0),
             filler_7s_delay_sec=_env_float("FILLER_7S_DELAY_SEC", 7.0),
