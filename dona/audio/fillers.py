@@ -50,14 +50,26 @@ class FillerManager:
         self.tts = tts
         self._files: dict[str, list[Path]] = {tier: [] for tier in FILLER_SCRIPTS}
 
+    def _tts_signature(self) -> str:
+        cls_name = type(self.tts).__name__
+        voice = str(getattr(self.tts, "voice", "default")).strip().lower()
+        return f"{cls_name}:{voice}"
+
     def prepare(self) -> None:
         """Synthesize any missing filler clips once and store under cache/fillers/."""
         self.filler_dir.mkdir(parents=True, exist_ok=True)
+        sig_path = self.filler_dir / ".tts_signature"
+        current_sig = self._tts_signature()
+        prev_sig = sig_path.read_text(encoding="utf-8").strip() if sig_path.exists() else ""
+        force_regen = prev_sig != current_sig
+        if force_regen and prev_sig:
+            logger.info("TTS voice/backend changed (%s -> %s); regenerating filler cache...", prev_sig, current_sig)
+
         for tier, entries in FILLER_SCRIPTS.items():
             paths: list[Path] = []
             for clip_id, text in entries:
                 wav_path = self.filler_dir / f"{clip_id}.wav"
-                if not wav_path.exists():
+                if force_regen or not wav_path.exists():
                     try:
                         audio, sr = self.tts.synthesize(text, mood="calm")
                         if len(audio) > 0:
@@ -67,9 +79,15 @@ class FillerManager:
                 if wav_path.exists():
                     paths.append(wav_path)
             self._files[tier] = paths
+
+        try:
+            sig_path.write_text(current_sig, encoding="utf-8")
+        except Exception:
+            pass
         logger.info(
-            "Pre-generated filler cache ready (%s).",
+            "Pre-generated filler cache ready (%s) [%s].",
             ", ".join(f"{k}:{len(v)}" for k, v in self._files.items()),
+            current_sig,
         )
 
     def get_random_wav(self, tier: str) -> Path | None:
