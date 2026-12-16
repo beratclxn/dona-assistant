@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import redirect_stdout
 from datetime import datetime, timedelta
+import io
 from pathlib import Path
 import random
 import sys
@@ -27,6 +29,7 @@ from dona.brain.state import DonaStateMachine, ProactiveEvent
 from dona.config import DonaConfig
 from dona.main import DonaRuntime
 from dona.robot.controller import DesktopFallbackRobot
+from dona.robot.expression_manager import ExpressionManager
 from dona.sensors.iaq import IAQAssessment, make_reading
 from dona.sensors.serial_bridge import MockSensorBridge
 from dona.sensors.weather import WeatherFetcher, WeatherSnapshot
@@ -325,6 +328,38 @@ class TestDynamicPromptsAndIdioms(unittest.TestCase):
                 self.assertEqual(len(fake_llm.captured_system_prompts), 2)
 
         asyncio.run(_run())
+
+    def test_demo_expressions_aligned_with_situations_and_fillers(self) -> None:
+        from scripts.demo_expressions import DEMO_STEPS, main as demo_main
+
+        builder = PromptBuilder()
+        valid_situations = set(builder.list_situations())
+        mgr = ExpressionManager(robot=None, dry_run=True)
+        try:
+            valid_categories = set(mgr.list_categories()) | {"idle"}
+        finally:
+            mgr.close()
+
+        self.assertGreaterEqual(len(DEMO_STEPS), 20)
+        for step in DEMO_STEPS:
+            self.assertNotIn("line", step, f"Demo step '{step.get('category')}' still hardcodes spoken 'line'")
+            label = str(step.get("label", "")).lower()
+            self.assertNotIn("pir", label)
+            self.assertNotIn("light on at night", label)
+            self.assertIn(step["category"], valid_categories)
+
+            mode = step.get("mode")
+            self.assertIn(mode, ("silent", "filler", "llm"))
+            if mode == "filler":
+                self.assertIn(step.get("filler_tier"), FILLER_SCRIPTS)
+            elif mode == "llm":
+                self.assertIn(step.get("situation"), valid_situations)
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = demo_main(["--dry-run"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Completed 26 expression step(s)", buf.getvalue())
 
 
 if __name__ == "__main__":
