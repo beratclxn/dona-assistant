@@ -12,7 +12,18 @@ from starlette.testclient import TestClient
 
 from dona.audio.fillers import FILLER_SCRIPTS
 from dona.audio.stt import FasterWhisperSTT, MLXWhisperSTT, build_stt_engine
-from dona.audio.tts import KokoroMLXTTS, KokoroOnnxTTS, MacOSSayTTS, WindowsSAPITTS, WoofTTS, _kokoro_lang_code, build_tts_engine
+from dona.audio.tts import (
+    ChatterboxMLXTTS,
+    KokoroMLXTTS,
+    KokoroOnnxTTS,
+    MacOSSayTTS,
+    WindowsSAPITTS,
+    WoofTTS,
+    _kokoro_lang_code,
+    build_tts_engine,
+    chatterbox_exaggeration_for_mood,
+    chatterbox_temperature_for_mood,
+)
 from dona.audio.wakeword import WakeWordGate
 from dona.brain.llm import MLXLocalLLM, OpenAICompatLLM, build_llm_backend
 from dona.brain.persona import DONA_CORE_PROMPT
@@ -836,6 +847,136 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         setup_text = setup_bat.read_text(encoding="utf-8")
         self.assertIn("dona.apply_rtx2050_profile", setup_text)
         self.assertIn("dona.register_reachy_app", setup_text)
+
+    def test_chatterbox_mlx_tts_engine_and_routing(self) -> None:
+        import tempfile
+        from types import SimpleNamespace
+        import numpy as np
+
+        from dona.main import discover_local_llm_models
+        from dona.mlx_worker import is_mlx_thread
+
+        # 1. Config defaults point to Chatterbox Turbo 4-bit
+        cfg = DonaConfig()
+        self.assertEqual(cfg.tts_backend, "chatterbox")
+        self.assertEqual(cfg.tts_model, "mlx-community/chatterbox-turbo-4bit")
+        self.assertEqual(cfg.tts_voice, "turbo-4bit")
+        self.assertEqual(cfg.tts_ref_audio, "")
+
+        # 2. Factory routing on Apple Silicon vs missing mlx_audio / Windows
+        with (
+            patch("dona.audio.tts.sys.platform", "darwin"),
+            patch("platform.machine", return_value="arm64"),
+            patch("dona.audio.tts.importlib.util.find_spec", return_value=object()),
+        ):
+            cb = build_tts_engine("chatterbox", "", "turbo-4bit")
+            self.assertIsInstance(cb, ChatterboxMLXTTS)
+            self.assertEqual(cb.model_repo, "mlx-community/chatterbox-turbo-4bit")
+
+            cb_auto = build_tts_engine("auto", "", "turbo-4bit")
+            self.assertIsInstance(cb_auto, ChatterboxMLXTTS)
+
+            cb_std = build_tts_engine("chatterbox", "", "standard-4bit")
+            self.assertIsInstance(cb_std, ChatterboxMLXTTS)
+            self.assertEqual(cb_std.model_repo, "mlx-community/chatterbox-4bit")
+
+        with (
+            patch("dona.audio.tts.sys.platform", "darwin"),
+            patch("platform.machine", return_value="arm64"),
+            patch("dona.audio.tts.importlib.util.find_spec", return_value=None),
+        ):
+            fb = build_tts_engine("chatterbox", "", "turbo-4bit")
+            self.assertIsInstance(fb, (KokoroOnnxTTS, WoofTTS))
+
+        with patch("dona.audio.tts.sys.platform", "win32"):
+            fb_win = build_tts_engine("chatterbox", "", "turbo-4bit")
+            self.assertIsInstance(fb_win, (KokoroOnnxTTS, WoofTTS))
+
+        # 3. Synthesize behavior: MLX thread, Turbo vs standard kwargs, ref_audio prepared once
+        class _FakeChatterboxTurboModel:
+            sample_rate = 24000
+
+            def __init__(self) -> None:
+                self.prep_calls: list[str] = []
+                self.gen_calls: list[tuple[str, dict, bool]] = []
+
+            def prepare_conditionals(self, path: str) -> None:
+                self.prep_calls.append(path)
+
+            def generate(self, text: str, **kwargs):
+                self.gen_calls.append((text, dict(kwargs), is_mlx_thread()))
+                yield SimpleNamespace(audio=np.full(120, 0.2, dtype=np.float32), sample_rate=24000)
+
+        class _FakeChatterboxStandardModel(_FakeChatterboxTurboModel):
+            pass
+
+        with tempfile.NamedTemporaryFile(suffix=".wav") as tmp_ref:
+            fake_turbo = _FakeChatterboxTurboModel()
+            turbo_tts = ChatterboxMLXTTS(
+                model_repo="mlx-community/chatterbox-turbo-4bit",
+                voice="turbo-4bit",
+                ref_audio=tmp_ref.name,
+            )
+            turbo_tts._model = fake_turbo
+            a1, sr1 = turbo_tts.synthesize("Hello honey.", mood="calm")
+            a2, sr2 = turbo_tts.synthesize("Are you smoking?", mood="scolding")
+            self.assertEqual(sr1, 24000)
+            self.assertEqual(sr2, 24000)
+            self.assertEqual(a1.dtype, np.float32)
+            self.assertEqual(len(a1), 120)
+            self.assertEqual(len(a2), 120)
+            self.assertEqual(fake_turbo.prep_calls, [tmp_ref.name])
+            self.assertTrue(all(on_mlx for _, _, on_mlx in fake_turbo.gen_calls))
+            kw_calm = fake_turbo.gen_calls[0][1]
+            kw_scold = fake_turbo.gen_calls[1][1]
+            self.assertEqual(kw_calm["temperature"], chatterbox_temperature_for_mood("calm"))
+            self.assertEqual(kw_scold["temperature"], chatterbox_temperature_for_mood("scolding"))
+            self.assertNotIn("exaggeration", kw_calm)
+            self.assertNotIn("cfg_weight", kw_calm)
+
+        fake_std = _FakeChatterboxStandardModel()
+        std_tts = ChatterboxMLXTTS(model_repo="mlx-community/chatterbox-4bit", voice="standard-4bit")
+        std_tts._model = fake_std
+        std_audio, std_sr = std_tts.synthesize("Put on a sweater!", mood="worried")
+        self.assertEqual(std_sr, 24000)
+        self.assertEqual(len(std_audio), 120)
+        std_kw = fake_std.gen_calls[0][1]
+        self.assertTrue(fake_std.gen_calls[0][2])
+        self.assertEqual(std_kw["exaggeration"], chatterbox_exaggeration_for_mood("worried"))
+        self.assertEqual(std_kw["cfg_weight"], 0.5)
+        self.assertEqual(std_kw["lang_code"], "en")
+
+        # 4. discover_local_llm_models excludes chatterbox and S3TokenizerV2
+        with tempfile.TemporaryDirectory() as tmp_home:
+            hub = Path(tmp_home) / ".cache" / "huggingface" / "hub"
+            for name in (
+                "models--mlx-community--chatterbox-turbo-4bit",
+                "models--mlx-community--S3TokenizerV2",
+                "models--mlx-community--Qwen2.5-3B-Instruct-4bit",
+            ):
+                (hub / name / "snapshots" / "abc").mkdir(parents=True)
+            with patch("pathlib.Path.home", return_value=Path(tmp_home)):
+                discovered = discover_local_llm_models(cfg)
+            model_ids = [m["model"] for m in discovered]
+            self.assertNotIn("mlx-community/chatterbox-turbo-4bit", model_ids)
+            self.assertNotIn("mlx-community/S3TokenizerV2", model_ids)
+            self.assertIn("mlx-community/Qwen2.5-3B-Instruct-4bit", model_ids)
+
+        # 5. Admin API /api/tts/switch supports Chatterbox Turbo 4-bit & FP16 presets
+        runtime, hub = self._make_runtime()
+        app = create_admin_app(runtime, hub)
+        client = TestClient(app)
+
+        res1 = client.post("/api/tts/switch", json={"backend": "chatterbox", "voice": "turbo-4bit"})
+        self.assertEqual(res1.status_code, 200)
+        self.assertEqual(runtime.config.tts_backend, "chatterbox")
+        self.assertEqual(runtime.config.tts_model, "mlx-community/chatterbox-turbo-4bit")
+        self.assertEqual(runtime.config.tts_voice, "turbo-4bit")
+
+        res2 = client.post("/api/tts/switch", json={"backend": "chatterbox", "voice": "turbo-fp16"})
+        self.assertEqual(res2.status_code, 200)
+        self.assertEqual(runtime.config.tts_model, "mlx-community/chatterbox-turbo-fp16")
+        self.assertEqual(runtime.config.tts_voice, "turbo-fp16")
 
 
 if __name__ == "__main__":

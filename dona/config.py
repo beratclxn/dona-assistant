@@ -72,10 +72,11 @@ class DonaConfig:
     wake_words: tuple[str, ...] = DEFAULT_WAKE_WORDS
     wake_conversation_window_sec: float = 0.0
 
-    # TTS ("kokoro", "auto", "woof", "kokoro_onnx", "macos_say", or "windows_sapi")
-    tts_backend: str = "kokoro"
-    tts_model: str = "mlx-community/Kokoro-82M-bf16"
-    tts_voice: str = "bf_isabella"
+    # TTS ("chatterbox", "kokoro", "auto", "woof", "kokoro_onnx", "macos_say", or "windows_sapi")
+    tts_backend: str = "chatterbox"
+    tts_model: str = "mlx-community/chatterbox-turbo-4bit"
+    tts_voice: str = "turbo-4bit"
+    tts_ref_audio: str = ""
 
     # Web Admin Panel
     web_host: str = "127.0.0.1"
@@ -156,9 +157,10 @@ class DonaConfig:
                 if w.strip()
             ),
             wake_conversation_window_sec=_env_float("WAKE_CONVERSATION_WINDOW_SEC", 0.0),
-            tts_backend=_env_str("TTS_BACKEND", "kokoro"),
-            tts_model=_env_str("TTS_MODEL", "mlx-community/Kokoro-82M-bf16"),
-            tts_voice=_env_str("TTS_VOICE", "bf_isabella"),
+            tts_backend=_env_str("TTS_BACKEND", "chatterbox"),
+            tts_model=_env_str("TTS_MODEL", "mlx-community/chatterbox-turbo-4bit"),
+            tts_voice=_env_str("TTS_VOICE", "turbo-4bit"),
+            tts_ref_audio=_env_str("TTS_REF_AUDIO", ""),
             web_host=_env_str("WEB_HOST", "127.0.0.1"),
             web_port=_env_int("WEB_PORT", 8765),
             enable_web_ui=_env_bool("ENABLE_WEB_UI", True),

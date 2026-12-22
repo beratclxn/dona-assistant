@@ -3,6 +3,7 @@
 from dona.audio.fillers import FillerManager
 from dona.audio.stt import FasterWhisperSTT, MLXWhisperSTT, STTEngine, build_stt_engine
 from dona.audio.tts import (
+    ChatterboxMLXTTS,
     KokoroMLXTTS,
     KokoroOnnxTTS,
     MacOSSayTTS,
@@ -15,6 +16,7 @@ from dona.audio.vad import EnergyVAD
 from dona.audio.wakeword import WakeDecision, WakeWordGate, is_sleep_phrase
 
 __all__ = [
+    "ChatterboxMLXTTS",
     "EnergyVAD",
     "FasterWhisperSTT",
     "FillerManager",

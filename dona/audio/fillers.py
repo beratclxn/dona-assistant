@@ -53,7 +53,11 @@ class FillerManager:
     def _tts_signature(self) -> str:
         cls_name = type(self.tts).__name__
         voice = str(getattr(self.tts, "voice", "default")).strip().lower()
-        return f"{cls_name}:{voice}"
+        sig = f"{cls_name}:{voice}"
+        ref = getattr(self.tts, "ref_audio", None)
+        if ref:
+            sig = f"{sig}:{Path(str(ref)).name.lower()}"
+        return sig
 
     def prepare(self) -> None:
         """Synthesize any missing filler clips once and store under cache/fillers/."""

@@ -30,7 +30,7 @@ except Exception:  # pragma: no cover - fallback when reachy_mini is absent
 
 from dona.audio.fillers import FillerManager
 from dona.audio.stt import STTEngine, build_stt_engine
-from dona.audio.tts import TTSEngine, build_tts_engine
+from dona.audio.tts import CHATTERBOX_DEFAULT_MODEL, TTSEngine, build_tts_engine, resolve_chatterbox_model
 from dona.audio.vad import EnergyVAD
 from dona.audio.wakeword import WakeWordGate, is_sleep_phrase
 from dona.brain.alarms import AlarmItem, AlarmManager, motherly_wakeup_line, parse_alarm_command, synthesize_alarm_chime
@@ -91,7 +91,20 @@ def discover_local_llm_models(config: DonaConfig) -> list[dict[str, Any]]:
     """List completely cached HuggingFace MLX/chat LLMs plus preset local/Ollama choices."""
     hub_dir = Path.home() / ".cache" / "huggingface" / "hub"
     cached_repos: set[str] = set()
-    skip_tokens = ("whisper", "kokoro", "tts", "woof", "gestures", "moonshine", "sentence-transformers", "cactus", "needle", "whistle")
+    skip_tokens = (
+        "whisper",
+        "kokoro",
+        "chatterbox",
+        "s3tokenizer",
+        "tts",
+        "woof",
+        "gestures",
+        "moonshine",
+        "sentence-transformers",
+        "cactus",
+        "needle",
+        "whistle",
+    )
     if hub_dir.is_dir():
         for entry in hub_dir.iterdir():
             if not entry.is_dir() or not entry.name.startswith("models--"):
@@ -1021,13 +1034,16 @@ class DonaRuntime:
     async def switch_tts(self, backend: str, voice: str) -> dict[str, Any]:
         clean_backend = backend.strip().lower() or self.config.tts_backend
         clean_voice = voice.strip() or self.config.tts_voice
-        target_model = (
-            "LoyalAI/Underdog-Woof"
-            if clean_backend == "woof"
-            else "mlx-community/Kokoro-82M-bf16"
-            if clean_backend in ("kokoro", "auto")
-            else self.config.tts_model
-        )
+        if clean_backend in ("chatterbox", "chatterbox_turbo", "chatterbox_mlx"):
+            target_model = resolve_chatterbox_model("", clean_voice)
+        elif clean_backend == "woof":
+            target_model = "LoyalAI/Underdog-Woof"
+        elif clean_backend == "kokoro":
+            target_model = "mlx-community/Kokoro-82M-bf16"
+        elif clean_backend == "auto":
+            target_model = CHATTERBOX_DEFAULT_MODEL
+        else:
+            target_model = self.config.tts_model
 
         if self.ui_only or self.tts is None:
             self.config.tts_backend = clean_backend
@@ -1038,7 +1054,12 @@ class DonaRuntime:
             return {"ok": True, "backend": clean_backend, "voice": clean_voice, "model": target_model}
 
         try:
-            new_tts = build_tts_engine(clean_backend, target_model, clean_voice)
+            new_tts = build_tts_engine(
+                clean_backend,
+                target_model,
+                clean_voice,
+                ref_audio=self.config.tts_ref_audio,
+            )
             await asyncio.to_thread(new_tts.warmup)
         except Exception as exc:
             logger.exception("Failed switching TTS to %s/%s: %s", clean_backend, clean_voice, exc)
@@ -1047,6 +1068,8 @@ class DonaRuntime:
 
         async with self.speech_lock:
             self.tts = new_tts
+            if self.fillers is not None:
+                self.fillers.tts = new_tts
             self.config.tts_backend = clean_backend
             self.config.tts_model = target_model
             self.config.tts_voice = clean_voice
@@ -1431,7 +1454,12 @@ def build_runtime(
             max_tokens=config.llm_max_tokens,
             temperature=config.llm_temperature,
         )
-        tts = build_tts_engine(backend=config.tts_backend, model_repo=config.tts_model, voice=config.tts_voice)
+        tts = build_tts_engine(
+            backend=config.tts_backend,
+            model_repo=config.tts_model,
+            voice=config.tts_voice,
+            ref_audio=config.tts_ref_audio,
+        )
         stt = (
             None
             if text_only

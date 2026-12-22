@@ -1,4 +1,4 @@
-"""Cross-platform TTS engines: Kokoro-82M (default on Apple Silicon/ONNX), LoyalAI Underdog-Woof, macOS say, Windows SAPI."""
+"""Cross-platform TTS engines: Chatterbox Turbo (default on Apple Silicon), Kokoro-82M, LoyalAI Underdog-Woof, macOS say, Windows SAPI."""
 
 from __future__ import annotations
 
@@ -26,6 +26,49 @@ MOOD_SPEED_MAP: dict[str, float] = {
     "scolding": 1.15,
     "smoke": 1.18,
 }
+
+
+CHATTERBOX_DEFAULT_MODEL = "mlx-community/chatterbox-turbo-4bit"
+
+CHATTERBOX_VOICE_MODELS: dict[str, str] = {
+    "default": "mlx-community/chatterbox-turbo-4bit",
+    "turbo": "mlx-community/chatterbox-turbo-4bit",
+    "turbo-4bit": "mlx-community/chatterbox-turbo-4bit",
+    "turbo-fp16": "mlx-community/chatterbox-turbo-fp16",
+    "standard-4bit": "mlx-community/chatterbox-4bit",
+    "standard-fp16": "mlx-community/chatterbox-fp16",
+}
+
+CHATTERBOX_MOOD_TEMP_MAP: dict[str, float] = {
+    "calm": 0.72,
+    "worried": 0.78,
+    "anxious": 0.84,
+    "scolding": 0.90,
+    "smoke": 0.92,
+}
+
+CHATTERBOX_MOOD_EXAGGERATION_MAP: dict[str, float] = {
+    "calm": 0.35,
+    "worried": 0.55,
+    "anxious": 0.70,
+    "scolding": 0.85,
+    "smoke": 0.95,
+}
+
+
+def chatterbox_temperature_for_mood(mood: str) -> float:
+    return CHATTERBOX_MOOD_TEMP_MAP.get(mood.lower(), 0.76)
+
+
+def chatterbox_exaggeration_for_mood(mood: str) -> float:
+    return CHATTERBOX_MOOD_EXAGGERATION_MAP.get(mood.lower(), 0.45)
+
+
+def resolve_chatterbox_model(model_repo: str, voice: str) -> str:
+    """Resolve a Chatterbox MLX Hugging Face repo from an explicit repo or voice preset."""
+    if model_repo and "chatterbox" in model_repo.lower():
+        return model_repo.strip()
+    return CHATTERBOX_VOICE_MODELS.get(voice.strip().lower(), CHATTERBOX_DEFAULT_MODEL)
 
 
 def speed_for_mood(mood: str) -> float:
@@ -113,6 +156,91 @@ class WoofTTS(TTSEngine):
             assert self._woof is not None
             audio = self._woof(clean, seed=self.seed)
             return np.asarray(audio, dtype=np.float32).reshape(-1), int(getattr(self._woof, "sr", 24000))
+
+
+class ChatterboxMLXTTS(TTSEngine):
+    """Apple Silicon Chatterbox / Chatterbox Turbo TTS via mlx-audio."""
+
+    def __init__(
+        self,
+        model_repo: str = CHATTERBOX_DEFAULT_MODEL,
+        voice: str = "turbo-4bit",
+        ref_audio: str | Path | None = None,
+    ) -> None:
+        self.model_repo = model_repo.strip() or CHATTERBOX_DEFAULT_MODEL
+        self.voice = (voice or "turbo-4bit").strip() or "turbo-4bit"
+        ref = str(ref_audio).strip() if ref_audio is not None else ""
+        if not ref and Path(self.voice).is_file():
+            ref = self.voice
+        self.ref_audio: str | None = ref or None
+        self._model = None
+        self._conditionals_prepared = False
+
+    def _is_turbo(self) -> bool:
+        if "turbo" in self.model_repo.lower():
+            return True
+        return self._model is not None and "turbo" in type(self._model).__name__.lower()
+
+    def _ensure_loaded_on_mlx_thread(self) -> None:
+        if self._model is None:
+            from mlx_audio.tts.utils import load_model
+
+            logger.info("Loading Chatterbox MLX model (%s)...", self.model_repo)
+            self._model = load_model(self.model_repo)
+
+        if self.ref_audio and not self._conditionals_prepared:
+            if Path(self.ref_audio).is_file() and hasattr(self._model, "prepare_conditionals"):
+                logger.info("Preparing Chatterbox reference voice conditionals from %s...", self.ref_audio)
+                self._model.prepare_conditionals(self.ref_audio)
+            else:
+                logger.warning(
+                    "Chatterbox ref_audio '%s' not found (or unsupported); using built-in conditionals.",
+                    self.ref_audio,
+                )
+            self._conditionals_prepared = True
+
+    def _ensure_loaded(self) -> None:
+        run_in_mlx_thread(self._ensure_loaded_on_mlx_thread)
+
+    def _warmup_impl(self) -> None:
+        self._ensure_loaded_on_mlx_thread()
+        _ = self._synthesize_impl("Hello honey.", mood="calm")
+        logger.info("Chatterbox MLX TTS ready (model=%s, voice=%s).", self.model_repo, self.voice)
+
+    def warmup(self) -> None:
+        run_in_mlx_thread(self._warmup_impl)
+
+    def _synthesize_impl(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+        clean = text.strip()
+        if not clean:
+            return np.empty(0, dtype=np.float32), 24000
+
+        self._ensure_loaded_on_mlx_thread()
+        assert self._model is not None
+        gen_kwargs: dict[str, object] = {
+            "temperature": chatterbox_temperature_for_mood(mood),
+        }
+        if not self._is_turbo():
+            gen_kwargs["exaggeration"] = chatterbox_exaggeration_for_mood(mood)
+            gen_kwargs["cfg_weight"] = 0.5
+            gen_kwargs["lang_code"] = "en"
+
+        chunks: list[np.ndarray] = []
+        sample_rate = int(getattr(self._model, "sample_rate", 24000) or 24000)
+
+        for result in self._model.generate(clean, **gen_kwargs):
+            audio = np.array(result.audio, dtype=np.float32, copy=True).reshape(-1)
+            if len(audio) > 0:
+                chunks.append(audio)
+            if getattr(result, "sample_rate", None):
+                sample_rate = int(result.sample_rate)
+
+        if not chunks:
+            return np.empty(0, dtype=np.float32), sample_rate
+        return np.concatenate(chunks), sample_rate
+
+    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+        return run_in_mlx_thread(self._synthesize_impl, text, mood)
 
 
 class KokoroMLXTTS(TTSEngine):
@@ -312,8 +440,10 @@ class WindowsSAPITTS(TTSEngine):
                 pass
 
 
-def build_tts_engine(backend: str, model_repo: str, voice: str) -> TTSEngine:
-    """Create the requested TTS engine (defaults to Kokoro on Apple Silicon / ONNX or Woof cross-platform)."""
+def build_tts_engine(backend: str, model_repo: str, voice: str, ref_audio: str = "") -> TTSEngine:
+    """Create the requested TTS engine (defaults to Chatterbox Turbo on Apple Silicon, with cross-platform fallbacks)."""
+    import platform
+
     selected = backend.strip().lower()
     if selected == "woof":
         repo = model_repo if "woof" in model_repo.lower() else "LoyalAI/Underdog-Woof"
@@ -331,11 +461,29 @@ def build_tts_engine(backend: str, model_repo: str, voice: str) -> TTSEngine:
             logger.warning("kokoro-onnx not installed; falling back to Windows SAPI / macOS say.")
             return WindowsSAPITTS() if sys.platform == "win32" else MacOSSayTTS()
 
-    # "auto" or "kokoro": prefer KokoroMLXTTS on Apple Silicon, KokoroOnnxTTS if weights exist, else WoofTTS
-    import platform
+    is_apple_silicon = sys.platform == "darwin" and platform.machine() == "arm64"
+    has_mlx_audio = importlib.util.find_spec("mlx_audio") is not None
 
-    if sys.platform == "darwin" and platform.machine() == "arm64":
-        if importlib.util.find_spec("mlx_audio") is not None:
+    if selected in ("chatterbox", "chatterbox_turbo", "chatterbox_mlx"):
+        if is_apple_silicon and has_mlx_audio:
+            resolved_repo = resolve_chatterbox_model(model_repo, voice)
+            return ChatterboxMLXTTS(
+                model_repo=resolved_repo,
+                voice=voice or "turbo-4bit",
+                ref_audio=ref_audio or None,
+            )
+        logger.warning("Chatterbox MLX requires Apple Silicon and mlx-audio; falling back to Kokoro ONNX / Underdog-Woof.")
+    elif is_apple_silicon:
+        if has_mlx_audio:
+            if selected == "auto" and "kokoro" not in model_repo.lower() and (
+                "chatterbox" in model_repo.lower() or not model_repo.strip()
+            ):
+                resolved_repo = resolve_chatterbox_model(model_repo, voice)
+                return ChatterboxMLXTTS(
+                    model_repo=resolved_repo,
+                    voice=voice or "turbo-4bit",
+                    ref_audio=ref_audio or None,
+                )
             kokoro_repo = model_repo if "kokoro" in model_repo.lower() else "mlx-community/Kokoro-82M-bf16"
             return KokoroMLXTTS(model_repo=kokoro_repo, voice=voice)
         logger.warning("mlx-audio not installed; falling back to Underdog-Woof TTS.")
