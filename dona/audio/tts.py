@@ -56,12 +56,22 @@ CHATTERBOX_MOOD_EXAGGERATION_MAP: dict[str, float] = {
 }
 
 
-def chatterbox_temperature_for_mood(mood: str) -> float:
-    return CHATTERBOX_MOOD_TEMP_MAP.get(mood.lower(), 0.76)
+def _impatience_factor(patience: int | None) -> float:
+    """Convert 0-100 patience into a 0.0 (calm) .. 1.0 (exhausted) scaling factor."""
+    if patience is None:
+        return 0.0
+    p = max(0, min(100, int(patience)))
+    return (100 - p) / 100.0
 
 
-def chatterbox_exaggeration_for_mood(mood: str) -> float:
-    return CHATTERBOX_MOOD_EXAGGERATION_MAP.get(mood.lower(), 0.45)
+def chatterbox_temperature_for_mood(mood: str, patience: int | None = None) -> float:
+    base = CHATTERBOX_MOOD_TEMP_MAP.get(mood.lower(), 0.76)
+    return round(min(1.05, base + 0.18 * _impatience_factor(patience)), 3)
+
+
+def chatterbox_exaggeration_for_mood(mood: str, patience: int | None = None) -> float:
+    base = CHATTERBOX_MOOD_EXAGGERATION_MAP.get(mood.lower(), 0.45)
+    return round(min(1.0, base + 0.30 * _impatience_factor(patience)), 3)
 
 
 def resolve_chatterbox_model(model_repo: str, voice: str) -> str:
@@ -71,8 +81,9 @@ def resolve_chatterbox_model(model_repo: str, voice: str) -> str:
     return CHATTERBOX_VOICE_MODELS.get(voice.strip().lower(), CHATTERBOX_DEFAULT_MODEL)
 
 
-def speed_for_mood(mood: str) -> float:
-    return MOOD_SPEED_MAP.get(mood.lower(), 0.92)
+def speed_for_mood(mood: str, patience: int | None = None) -> float:
+    base = MOOD_SPEED_MAP.get(mood.lower(), 0.92)
+    return round(min(1.25, base + 0.10 * _impatience_factor(patience)), 3)
 
 
 def _kokoro_lang_code(voice: str) -> str:
@@ -89,7 +100,7 @@ class TTSEngine(ABC):
         """Pre-load TTS weights if applicable."""
 
     @abstractmethod
-    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+    def synthesize(self, text: str, mood: str = "calm", patience: int | None = None) -> tuple[np.ndarray, int]:
         """Synthesize text into (float32 mono waveform, sample_rate)."""
 
 
@@ -146,7 +157,7 @@ class WoofTTS(TTSEngine):
         _ = self.synthesize("Hello honey.", mood="calm")
         logger.info("Underdog-Woof TTS ready (voice=%s).", self.voice)
 
-    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:  # noqa: ARG002
+    def synthesize(self, text: str, mood: str = "calm", patience: int | None = None) -> tuple[np.ndarray, int]:  # noqa: ARG002
         clean = text.strip()
         if not clean:
             return np.empty(0, dtype=np.float32), 24000
@@ -210,7 +221,12 @@ class ChatterboxMLXTTS(TTSEngine):
     def warmup(self) -> None:
         run_in_mlx_thread(self._warmup_impl)
 
-    def _synthesize_impl(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+    def _synthesize_impl(
+        self,
+        text: str,
+        mood: str = "calm",
+        patience: int | None = None,
+    ) -> tuple[np.ndarray, int]:
         clean = text.strip()
         if not clean:
             return np.empty(0, dtype=np.float32), 24000
@@ -218,10 +234,10 @@ class ChatterboxMLXTTS(TTSEngine):
         self._ensure_loaded_on_mlx_thread()
         assert self._model is not None
         gen_kwargs: dict[str, object] = {
-            "temperature": chatterbox_temperature_for_mood(mood),
+            "temperature": chatterbox_temperature_for_mood(mood, patience),
         }
         if not self._is_turbo():
-            gen_kwargs["exaggeration"] = chatterbox_exaggeration_for_mood(mood)
+            gen_kwargs["exaggeration"] = chatterbox_exaggeration_for_mood(mood, patience)
             gen_kwargs["cfg_weight"] = 0.5
             gen_kwargs["lang_code"] = "en"
 
@@ -239,8 +255,8 @@ class ChatterboxMLXTTS(TTSEngine):
             return np.empty(0, dtype=np.float32), sample_rate
         return np.concatenate(chunks), sample_rate
 
-    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
-        return run_in_mlx_thread(self._synthesize_impl, text, mood)
+    def synthesize(self, text: str, mood: str = "calm", patience: int | None = None) -> tuple[np.ndarray, int]:
+        return run_in_mlx_thread(self._synthesize_impl, text, mood, patience)
 
 
 class KokoroMLXTTS(TTSEngine):
@@ -273,13 +289,18 @@ class KokoroMLXTTS(TTSEngine):
     def warmup(self) -> None:
         run_in_mlx_thread(self._warmup_impl)
 
-    def _synthesize_impl(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+    def _synthesize_impl(
+        self,
+        text: str,
+        mood: str = "calm",
+        patience: int | None = None,
+    ) -> tuple[np.ndarray, int]:
         clean = text.strip()
         if not clean:
             return np.empty(0, dtype=np.float32), 24000
 
         self._ensure_loaded_on_mlx_thread()
-        speed = speed_for_mood(mood)
+        speed = speed_for_mood(mood, patience)
         lang_code = _kokoro_lang_code(self.voice)
         chunks: list[np.ndarray] = []
         sample_rate = 24000
@@ -295,8 +316,8 @@ class KokoroMLXTTS(TTSEngine):
             return np.empty(0, dtype=np.float32), sample_rate
         return np.concatenate(chunks), sample_rate
 
-    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
-        return run_in_mlx_thread(self._synthesize_impl, text, mood)
+    def synthesize(self, text: str, mood: str = "calm", patience: int | None = None) -> tuple[np.ndarray, int]:
+        return run_in_mlx_thread(self._synthesize_impl, text, mood, patience)
 
 
 def _resolve_kokoro_onnx_paths(
@@ -340,13 +361,13 @@ class KokoroOnnxTTS(TTSEngine):
         _ = self.synthesize("Hello honey.", mood="calm")
         logger.info("Kokoro ONNX TTS ready (voice=%s).", self.voice)
 
-    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+    def synthesize(self, text: str, mood: str = "calm", patience: int | None = None) -> tuple[np.ndarray, int]:
         clean = text.strip()
         if not clean:
             return np.empty(0, dtype=np.float32), 24000
         self._ensure_loaded()
         onnx_lang = "en-gb" if _kokoro_lang_code(self.voice) == "b" else "en-us"
-        samples, sr = self._kokoro.create(clean, voice=self.voice, speed=speed_for_mood(mood), lang=onnx_lang)
+        samples, sr = self._kokoro.create(clean, voice=self.voice, speed=speed_for_mood(mood, patience), lang=onnx_lang)
         return np.asarray(samples, dtype=np.float32).reshape(-1), int(sr)
 
 
@@ -359,12 +380,12 @@ class MacOSSayTTS(TTSEngine):
     def warmup(self) -> None:
         logger.info("Using macOS built-in `say` TTS (voice=%s).", self.voice)
 
-    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+    def synthesize(self, text: str, mood: str = "calm", patience: int | None = None) -> tuple[np.ndarray, int]:
         clean = text.strip()
         if not clean:
             return np.empty(0, dtype=np.float32), 24000
 
-        wpm = int(175 * speed_for_mood(mood))
+        wpm = int(175 * speed_for_mood(mood, patience))
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             tmp_path = Path(tmp.name)
 
@@ -402,12 +423,12 @@ class WindowsSAPITTS(TTSEngine):
     def warmup(self) -> None:
         logger.info("Using Windows built-in SAPI SpeechSynthesizer TTS.")
 
-    def synthesize(self, text: str, mood: str = "calm") -> tuple[np.ndarray, int]:
+    def synthesize(self, text: str, mood: str = "calm", patience: int | None = None) -> tuple[np.ndarray, int]:
         clean = text.strip()
         if not clean:
             return np.empty(0, dtype=np.float32), 24000
 
-        speed = speed_for_mood(mood)
+        speed = speed_for_mood(mood, patience)
         sapi_rate = max(-10, min(10, int(round((speed - 1.0) * 10)) + self.rate_offset))
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             tmp_path = Path(tmp.name)

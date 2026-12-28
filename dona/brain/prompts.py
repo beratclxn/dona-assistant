@@ -56,6 +56,12 @@ _SCREEN_KEYWORDS = (
 )
 
 
+MOOD_ORDER: tuple[str, ...] = ("calm", "worried", "anxious", "scolding")
+_SOFTENING_SITUATIONS: frozenset[str] = frozenset(
+    {"calming_down", "user_obeyed", "false_alarm", "alarm_stopped"}
+)
+
+
 def patience_tier(patience: int) -> str:
     """Bucket 0-100 patience level into 'high', 'medium', or 'low'."""
     if patience >= 70:
@@ -63,6 +69,27 @@ def patience_tier(patience: int) -> str:
     if patience >= 35:
         return "medium"
     return "low"
+
+
+def mood_for_patience(base_mood: str, patience: int, situation_key: str = "") -> str:
+    """Escalate target mood tag based on Dona's remaining patience (0-100)."""
+    clean = (base_mood or "calm").strip().lower()
+    if clean not in MOOD_ORDER:
+        clean = "calm"
+    if situation_key in _SOFTENING_SITUATIONS:
+        return clean
+
+    p = max(0, min(100, int(patience)))
+    if p >= 70:
+        shift = 0
+    elif p >= 35:
+        shift = 1
+    elif p > 15:
+        shift = 2
+    else:
+        shift = 3
+    idx = min(len(MOOD_ORDER) - 1, MOOD_ORDER.index(clean) + shift)
+    return MOOD_ORDER[idx]
 
 
 def classify_weather_idiom_category(weather: Optional[WeatherSnapshot]) -> Optional[str]:
@@ -348,10 +375,19 @@ class PromptBuilder:
 
         if target_mood and target_mood.strip():
             default_mood = target_mood.strip().lower()
-        elif resolved_key in ("morning_alarm", "punctuality") and state.current_mood:
-            default_mood = state.current_mood
         else:
-            default_mood = str(spec.get("default_mood") or state.current_mood or "calm")
+            spec_mood = str(spec.get("default_mood") or state.current_mood or "calm").strip().lower()
+            shifted = mood_for_patience(spec_mood, int(state.patience), resolved_key)
+            if (
+                resolved_key in ("morning_alarm", "punctuality")
+                and state.current_mood in MOOD_ORDER
+                and shifted in MOOD_ORDER
+            ):
+                default_mood = MOOD_ORDER[
+                    max(MOOD_ORDER.index(state.current_mood), MOOD_ORDER.index(shifted))
+                ]
+            else:
+                default_mood = shifted
         objective = str(spec.get("objective") or "Respond naturally as Dona.")
         focus_rule = str(
             spec.get("focus_rule")

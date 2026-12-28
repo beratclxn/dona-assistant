@@ -949,6 +949,16 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
             self.assertNotIn("exaggeration", kw_calm)
             self.assertNotIn("cfg_weight", kw_calm)
 
+            # Low patience raises Turbo temperature directly
+            self.assertGreater(
+                chatterbox_temperature_for_mood("calm", patience=10),
+                chatterbox_temperature_for_mood("calm", patience=100),
+            )
+            turbo_tts.synthesize("Listen to me.", mood="calm", patience=15)
+            kw_low_pat = fake_turbo.gen_calls[2][1]
+            self.assertEqual(kw_low_pat["temperature"], chatterbox_temperature_for_mood("calm", patience=15))
+            self.assertNotIn("exaggeration", kw_low_pat)
+
         fake_std = _FakeChatterboxStandardModel()
         std_tts = ChatterboxMLXTTS(model_repo="mlx-community/chatterbox-4bit", voice="standard-4bit")
         std_tts._model = fake_std
@@ -960,6 +970,16 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         self.assertEqual(std_kw["exaggeration"], chatterbox_exaggeration_for_mood("worried"))
         self.assertEqual(std_kw["cfg_weight"], 0.5)
         self.assertEqual(std_kw["lang_code"], "en")
+
+        # Low patience raises Standard exaggeration and temperature directly
+        self.assertGreater(
+            chatterbox_exaggeration_for_mood("worried", patience=10),
+            chatterbox_exaggeration_for_mood("worried", patience=100),
+        )
+        std_tts.synthesize("Put on a sweater right now!", mood="calm", patience=15)
+        std_kw_low = fake_std.gen_calls[1][1]
+        self.assertEqual(std_kw_low["exaggeration"], chatterbox_exaggeration_for_mood("calm", patience=15))
+        self.assertEqual(std_kw_low["temperature"], chatterbox_temperature_for_mood("calm", patience=15))
 
         # 4. discover_local_llm_models excludes chatterbox and S3TokenizerV2
         with tempfile.TemporaryDirectory() as tmp_home:

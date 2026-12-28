@@ -23,6 +23,7 @@ from dona.brain.prompts import (
     IdiomSelector,
     PromptBuilder,
     classify_weather_idiom_category,
+    mood_for_patience,
     patience_tier,
 )
 from dona.brain.state import DonaStateMachine, ProactiveEvent
@@ -124,10 +125,14 @@ class _FakeStreamingLLM:
 class _FakeTTSEngine:
     voice = "fake_voice"
 
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, int | None]] = []
+
     def warmup(self) -> None:
         return None
 
-    def synthesize(self, _text: str, _mood: str = "calm") -> tuple[np.ndarray, int]:
+    def synthesize(self, text: str, mood: str = "calm", patience: int | None = None) -> tuple[np.ndarray, int]:
+        self.calls.append((text, mood, patience))
         return np.zeros(400, dtype=np.float32), 24000
 
 
@@ -481,6 +486,62 @@ class TestDynamicPromptsAndIdioms(unittest.TestCase):
                 self.assertGreaterEqual(len(played_wavs), 2)
                 self.assertEqual(played_wavs[0], "4s_a.wav")
                 self.assertTrue(all(w.startswith("7s_") for w in played_wavs[1:]))
+
+        asyncio.run(_run())
+
+    def test_patience_drives_target_mood_and_forwards_to_tts(self) -> None:
+        self.assertEqual(mood_for_patience("calm", 90, "general_chat"), "calm")
+        self.assertEqual(mood_for_patience("calm", 50, "general_chat"), "worried")
+        self.assertEqual(mood_for_patience("calm", 25, "general_chat"), "anxious")
+        self.assertEqual(mood_for_patience("calm", 10, "general_chat"), "scolding")
+
+        self.assertEqual(mood_for_patience("worried", 90, "air_quality_poor"), "worried")
+        self.assertEqual(mood_for_patience("worried", 50, "air_quality_poor"), "anxious")
+        self.assertEqual(mood_for_patience("worried", 20, "air_quality_poor"), "scolding")
+
+        # Softening situations remain calm even when patience is exhausted.
+        for sit in ("calming_down", "user_obeyed", "false_alarm"):
+            self.assertEqual(mood_for_patience("calm", 10, sit), "calm")
+
+        builder = PromptBuilder()
+        cfg = DonaConfig()
+        state = DonaStateMachine(config=cfg, patience=10)
+        b_gen, _ = builder.build_situation_block("general_chat", state=state, include_idiom=False)
+        self.assertIn("Target mood tag to emit first: [MOOD:scolding]", b_gen)
+
+        state.patience = 50
+        b_air, _ = builder.build_situation_block("air_quality_poor", state=state, include_idiom=False)
+        self.assertIn("Target mood tag to emit first: [MOOD:anxious]", b_air)
+
+        state.patience = 10
+        b_calm, _ = builder.build_situation_block("calming_down", state=state, include_idiom=False)
+        self.assertIn("Target mood tag to emit first: [MOOD:calm]", b_calm)
+
+        async def _run() -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                sensors = MockSensorBridge(warmup_samples=2)
+                sensors._emit_once()
+                fake_tts = _FakeTTSEngine()
+                fake_llm = _FakeStreamingLLM(["[MOOD:worried] What do you need?"])
+                low_state = DonaStateMachine(config=DonaConfig(cache_dir=Path(tmp)), patience=22)
+                runtime = DonaRuntime(
+                    config=low_state.config,
+                    robot=DesktopFallbackRobot(),
+                    sensors=sensors,
+                    weather=WeatherFetcher(lat=cfg.weather_lat, lon=cfg.weather_lon, city="Istanbul"),
+                    state=low_state,
+                    llm=fake_llm,  # type: ignore[arg-type]
+                    tts=fake_tts,  # type: ignore[arg-type]
+                    stt=None,
+                    fillers=None,
+                    hub=TelemetryHub(),
+                    ui_only=False,
+                )
+                runtime.expressions.dry_run = True
+                await runtime.handle_web_chat("Hello mom")
+                self.assertIn("Target mood tag to emit first: [MOOD:anxious]", fake_llm.captured_system_prompts[0])
+                self.assertTrue(fake_tts.calls)
+                self.assertEqual(fake_tts.calls[0][2], 22)
 
         asyncio.run(_run())
 

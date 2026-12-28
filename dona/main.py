@@ -435,7 +435,12 @@ class DonaRuntime:
             self.expressions.play("morning_alarm", patience=self.state.patience, step=escalation_step)
             if len(chime) > 0:
                 await asyncio.to_thread(self.robot.play_audio, chime, chime_sr)
-            audio, tts_sr = await asyncio.to_thread(self.tts.synthesize, line, mood)
+            audio, tts_sr = await asyncio.to_thread(
+                self.tts.synthesize,
+                line,
+                mood,
+                patience=self.state.patience,
+            )
             if len(audio) > 0:
                 await asyncio.to_thread(self.robot.play_audio, audio, tts_sr)
         finally:
@@ -574,7 +579,12 @@ class DonaRuntime:
                 on_first_audio()
             self.vad.set_speaking(True)
             try:
-                audio, sr = await asyncio.to_thread(self.tts.synthesize, reply, str(alarm_res.get("mood") or "calm"))
+                audio, sr = await asyncio.to_thread(
+                    self.tts.synthesize,
+                    reply,
+                    str(alarm_res.get("mood") or "calm"),
+                    patience=self.state.patience,
+                )
                 if len(audio) > 0:
                     await asyncio.to_thread(self.robot.play_audio, audio, sr)
             finally:
@@ -904,7 +914,12 @@ class DonaRuntime:
                 if wake_wav is not None:
                     await asyncio.to_thread(self.robot.play_wav, wake_wav)
                 elif self.tts is not None:
-                    audio, sr = await asyncio.to_thread(self.tts.synthesize, "Yes, honey? Dona is right here, listening!", "calm")
+                    audio, sr = await asyncio.to_thread(
+                        self.tts.synthesize,
+                        "Yes, honey? Dona is right here, listening!",
+                        "calm",
+                        patience=self.state.patience,
+                    )
                     if len(audio) > 0:
                         await asyncio.to_thread(self.robot.play_audio, audio, sr)
                 self.hub.add_chat("dona", "Yes, honey? Dona is right here, listening!", mood="calm")
@@ -1027,7 +1042,12 @@ class DonaRuntime:
             self.vad.set_speaking(True)
             try:
                 await asyncio.to_thread(self.robot.gesture, chosen_gesture)
-                audio, sr = await asyncio.to_thread(self.tts.synthesize, clean, mood_clean)
+                audio, sr = await asyncio.to_thread(
+                    self.tts.synthesize,
+                    clean,
+                    mood_clean,
+                    patience=self.state.patience,
+                )
                 if len(audio) > 0:
                     await asyncio.to_thread(self.robot.play_audio, audio, sr)
             finally:
@@ -1248,7 +1268,12 @@ class DonaRuntime:
                 spoken_sentences.append(sentence)
                 t_tts = time.monotonic()
                 try:
-                    audio, sr = await asyncio.to_thread(self.tts.synthesize, sentence, active_mood)
+                    audio, sr = await asyncio.to_thread(
+                        self.tts.synthesize,
+                        sentence,
+                        active_mood,
+                        patience=self.state.patience,
+                    )
                 except Exception as exc:
                     logger.warning("TTS synthesis failed: %s", exc)
                     self.hub.add_event("tts", f"TTS synthesis failed: {exc}", level="danger")
