@@ -27,7 +27,7 @@ class EnergyVAD:
         end_silence_sec: float = 0.85,
         max_utterance_sec: float = 15.0,
         min_utterance_sec: float = 0.35,
-        pre_roll_sec: float = 0.30,
+        pre_roll_sec: float = 0.60,
         base_threshold: float = 0.014,
         snr_multiplier: float = 2.6,
     ) -> None:

@@ -13,6 +13,9 @@ from dona.mlx_worker import run_in_mlx_thread
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_STT_INITIAL_PROMPT = "Dona, Donna."
+NO_SPEECH_PROB_THRESHOLD = 0.65
+
 
 class STTEngine(ABC):
     """Abstract speech-to-text interface."""
@@ -33,9 +36,11 @@ class MLXWhisperSTT(STTEngine):
         self,
         model_repo: str = "mlx-community/whisper-large-v3-turbo",
         language: str = "en",
+        initial_prompt: str = DEFAULT_STT_INITIAL_PROMPT,
     ) -> None:
         self.model_repo = model_repo
         self.language = language
+        self.initial_prompt = initial_prompt.strip()
 
     def _warmup_impl(self) -> None:
         silence = np.zeros(8000, dtype=np.float32)
@@ -54,12 +59,38 @@ class MLXWhisperSTT(STTEngine):
         audio = np.asarray(audio_16k, dtype=np.float32)
         if len(audio) == 0:
             return ""
-        result = mlx_whisper.transcribe(
-            audio,
-            path_or_hf_repo=self.model_repo,
-            language=self.language,
-            condition_on_previous_text=False,
-        )
+        kwargs: dict[str, object] = {
+            "path_or_hf_repo": self.model_repo,
+            "language": self.language,
+            "condition_on_previous_text": False,
+        }
+        if self.initial_prompt:
+            kwargs["initial_prompt"] = self.initial_prompt
+        result = mlx_whisper.transcribe(audio, **kwargs)
+
+        segments = result.get("segments")
+        if isinstance(segments, list) and segments:
+            kept: list[str] = []
+            probs: list[float] = []
+            for seg in segments:
+                nsp = float(seg.get("no_speech_prob", 0.0) or 0.0)
+                probs.append(nsp)
+                if nsp < NO_SPEECH_PROB_THRESHOLD:
+                    txt = str(seg.get("text", "")).strip()
+                    if txt:
+                        kept.append(txt)
+            if not kept:
+                return ""
+            text = " ".join(kept).strip()
+            mean_nsp = sum(probs) / len(probs)
+            if (
+                self.initial_prompt
+                and text.lower() == self.initial_prompt.lower()
+                and mean_nsp >= 0.35
+            ):
+                return ""
+            return text
+
         return str(result.get("text", "")).strip()
 
     def transcribe(self, audio_16k: np.ndarray) -> str:
@@ -75,6 +106,7 @@ class FasterWhisperSTT(STTEngine):
         language: str = "en",
         device: str = "auto",
         compute_type: str = "auto",
+        initial_prompt: str = DEFAULT_STT_INITIAL_PROMPT,
     ) -> None:
         # Map MLX repo names to faster-whisper model names if passed via default .env
         if "/" in model_size and "mlx-community" in model_size:
@@ -83,6 +115,7 @@ class FasterWhisperSTT(STTEngine):
         self.language = language
         self.device = device.strip().lower() or "auto"
         self.compute_type = compute_type.strip().lower() or "auto"
+        self.initial_prompt = initial_prompt.strip()
         self._model = None
 
     def _ensure_loaded(self) -> None:
@@ -118,14 +151,35 @@ class FasterWhisperSTT(STTEngine):
         audio = np.asarray(audio_16k, dtype=np.float32)
         if len(audio) == 0:
             return ""
-        segments, _ = self._model.transcribe(
-            audio,
-            language=self.language,
-            beam_size=1,
-            condition_on_previous_text=False,
-            without_timestamps=True,
-        )
-        return " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
+        kwargs: dict[str, object] = {
+            "language": self.language,
+            "beam_size": 1,
+            "condition_on_previous_text": False,
+            "without_timestamps": True,
+        }
+        if self.initial_prompt:
+            kwargs["initial_prompt"] = self.initial_prompt
+        segments, _ = self._model.transcribe(audio, **kwargs)
+        kept: list[str] = []
+        probs: list[float] = []
+        for seg in segments:
+            nsp = float(getattr(seg, "no_speech_prob", 0.0) or 0.0)
+            probs.append(nsp)
+            if nsp < NO_SPEECH_PROB_THRESHOLD:
+                txt = seg.text.strip()
+                if txt:
+                    kept.append(txt)
+        if not kept:
+            return ""
+        text = " ".join(kept).strip()
+        mean_nsp = sum(probs) / len(probs)
+        if (
+            self.initial_prompt
+            and text.lower() == self.initial_prompt.lower()
+            and mean_nsp >= 0.35
+        ):
+            return ""
+        return text
 
 
 def build_stt_engine(

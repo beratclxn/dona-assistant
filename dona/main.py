@@ -850,7 +850,7 @@ class DonaRuntime:
         self.vad.set_speaking(True)
         first_real_audio = asyncio.Event()
         filler_tasks: list[asyncio.Task[None]] = []
-        audio_duration_sec = len(audio_16k) / 16000.0 if audio_16k is not None else 0.0
+        did_speak = False
 
         try:
             user_text = await asyncio.to_thread(self.stt.transcribe, audio_16k)
@@ -858,13 +858,14 @@ class DonaRuntime:
             self.hub.update_metrics(stt_ms=stt_ms)
             logger.info("Heard (STT %.0f ms): %s", stt_ms, user_text)
             if not user_text:
-                # Avoid spamming fallback audio on brief background clicks when wake-word gate is idle.
-                if (not self.wake_gate.enabled or self.wake_gate.is_awake()) or audio_duration_sec >= 0.8:
+                # Only play fallback when wake-word gate is off or already listening (never on background noise).
+                if not self.wake_gate.enabled or self.wake_gate.is_awake():
                     self.last_stt_info = {
                         "text": "",
                         "decision": "empty_transcript",
                         "time": datetime.now().strftime("%H:%M:%S"),
                     }
+                    did_speak = True
                     await self._play_failure_fallback("stt_failure")
                 return
 
@@ -877,6 +878,7 @@ class DonaRuntime:
                         "time": datetime.now().strftime("%H:%M:%S"),
                     }
                     self.hub.add_chat("user", user_text)
+                    did_speak = True
                     await self._reply_alarm_command(ring_res, user_text, on_first_audio=first_real_audio.set)
                     return
 
@@ -892,6 +894,7 @@ class DonaRuntime:
                 return
 
             self.state.note_user_attention()
+            did_speak = True
 
             if decision.wake_only:
                 self.sensors.send_mood("listening")
@@ -949,6 +952,7 @@ class DonaRuntime:
             logger.exception("Voice turn failed: %s", exc)
             self.hub.add_event("error", f"Voice turn failed: {exc}", level="danger")
             first_real_audio.set()
+            did_speak = True
             await self._play_failure_fallback("stt_failure")
         finally:
             first_real_audio.set()
@@ -956,7 +960,7 @@ class DonaRuntime:
                 ft.cancel()
             if filler_tasks:
                 await asyncio.gather(*filler_tasks, return_exceptions=True)
-            self.vad.set_speaking(False, tail_sec=0.35)
+            self.vad.set_speaking(False, tail_sec=0.35 if did_speak else 0.0)
 
     def get_llm_inspection(self) -> dict[str, Any]:
         reading, iaq = self.get_effective_sensors()

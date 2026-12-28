@@ -315,8 +315,23 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         self.assertTrue(d_dola.accepted)
         self.assertTrue(d_dola.wake_only)
 
+        # Accepts real-world Whisper mishearings and flexible greeting/trailing punctuation
+        for phrase, expected_clean, expected_wake_only in (
+            ("Lona, what's the weather right now?", "what's the weather right now?", False),
+            ("Hey. Dona, what time is it?", "what time is it?", False),
+            ("Oh, Dona!", "", True),
+            ("...Dona", "", True),
+            ("What's the weather Dona?", "What's the weather Dona?", False),
+            ("Donor, set a timer", "set a timer", False),
+        ):
+            res = strict_gate.check(phrase, now_mono=104.3)
+            self.assertTrue(res.accepted, f"Expected wake phrase to be accepted: {phrase}")
+            self.assertEqual(res.wake_only, expected_wake_only, f"Unexpected wake_only for: {phrase}")
+            self.assertEqual(res.cleaned_text, expected_clean, f"Unexpected cleaned_text for: {phrase}")
+
         # Rejects mid-sentence wake words, phonetic lookalikes, and trailing non-canonical aliases
         for ignored in (
+            "I saw Lona yesterday",
             "I ate a dona kebab today",
             "Tell Donna I will call later",
             "That was a bona fide deal",
@@ -977,6 +992,59 @@ class TestWebAdminAndCrossPlatform(unittest.TestCase):
         self.assertEqual(res2.status_code, 200)
         self.assertEqual(runtime.config.tts_model, "mlx-community/chatterbox-turbo-fp16")
         self.assertEqual(runtime.config.tts_voice, "turbo-fp16")
+
+    def test_stt_prompt_no_speech_filter_vad_preroll_and_ignore_unmute(self) -> None:
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        import numpy as np
+
+        from dona.audio.vad import EnergyVAD
+
+        # 1. VAD pre-roll is 0.60s so soft leading "Dona" is not clipped
+        vad = EnergyVAD()
+        self.assertEqual(vad.pre_roll_samples, int(0.60 * 16000))
+
+        # 2. MLXWhisperSTT passes initial_prompt and filters high no_speech_prob hallucinations
+        captured_calls: list[dict[str, object]] = []
+        fake_outputs = [
+            {"text": "Thank you.", "segments": [{"text": "Thank you.", "no_speech_prob": 0.90}]},
+            {"text": "Dona, Donna.", "segments": [{"text": "Dona, Donna.", "no_speech_prob": 0.50}]},
+            {"text": "Dona, what time is it?", "segments": [{"text": "Dona, what time is it?", "no_speech_prob": 0.12}]},
+        ]
+
+        def _fake_transcribe(audio, **kwargs):
+            captured_calls.append(dict(kwargs))
+            return fake_outputs[len(captured_calls) - 1]
+
+        fake_mlx_whisper = SimpleNamespace(transcribe=_fake_transcribe)
+        stt = MLXWhisperSTT(model_repo="mlx-community/whisper-large-v3-turbo", language="en")
+        with patch.dict(sys.modules, {"mlx_whisper": fake_mlx_whisper}):
+            out_hallucination = stt.transcribe(np.ones(1600, dtype=np.float32) * 0.01)
+            out_prompt_echo = stt.transcribe(np.ones(1600, dtype=np.float32) * 0.01)
+            out_real = stt.transcribe(np.ones(1600, dtype=np.float32) * 0.05)
+
+        self.assertEqual(out_hallucination, "")
+        self.assertEqual(out_prompt_echo, "")
+        self.assertEqual(out_real, "Dona, what time is it?")
+        self.assertTrue(all(c.get("initial_prompt") == "Dona, Donna." for c in captured_calls))
+
+        # 3. Ignored speech releases VAD immediately with tail_sec=0.0; sleeping empty transcript skips fallback
+        runtime, _ = self._make_runtime()
+        runtime.stt = SimpleNamespace(transcribe=lambda _a: "Some background chatter")
+        runtime.vad.set_speaking = MagicMock()
+        runtime._play_failure_fallback = MagicMock()
+
+        asyncio.run(runtime._handle_user_audio(np.ones(16000, dtype=np.float32) * 0.05))
+        runtime.vad.set_speaking.assert_any_call(False, tail_sec=0.0)
+        runtime._play_failure_fallback.assert_not_called()
+
+        runtime.stt = SimpleNamespace(transcribe=lambda _a: "")
+        runtime.vad.set_speaking.reset_mock()
+        runtime._play_failure_fallback.reset_mock()
+        asyncio.run(runtime._handle_user_audio(np.ones(16000, dtype=np.float32) * 0.05))
+        runtime._play_failure_fallback.assert_not_called()
+        runtime.vad.set_speaking.assert_any_call(False, tail_sec=0.0)
 
 
 if __name__ == "__main__":

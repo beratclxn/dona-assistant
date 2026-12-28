@@ -15,6 +15,13 @@ DEFAULT_WAKE_WORDS: tuple[str, ...] = (
     "doña",
     "donah",
     "donnah",
+    "lona",
+    "nona",
+    "dora",
+    "dana",
+    "duna",
+    "donor",
+    "donner",
     "bona",
     "bola",
     "dola",
@@ -23,7 +30,7 @@ DEFAULT_WAKE_WORDS: tuple[str, ...] = (
     "dono",
 )
 
-_GREETING_PREFIX = r"(?:(?:hey|hi|hello|ok|okay|yo|excuse\s+me|um|uh)[\s,]+)*"
+_GREETING_PREFIX = r"(?:(?:hey|hi|hello|ok|okay|yo|oh|well|excuse\s+me|um|uh)[\s,.!?…-]+)*"
 _SLEEP_PHRASES = (
     "go to sleep",
     "stop listening",
@@ -71,13 +78,13 @@ class WakeWordGate:
 
         escaped = "|".join(re.escape(w) for w in self.wake_words)
         self._leading_re = re.compile(
-            rf"^\s*{_GREETING_PREFIX}(?:{escaped})(?=$|[\s,!?.:;—-])[\s,!?.:;—-]*",
+            rf"^\s*[\"'“”‘’.,…-]*\s*{_GREETING_PREFIX}(?:{escaped})(?=$|[\s,!?.:;—\"'”’-])[\s,!?.:;—\"'”’-]*",
             re.IGNORECASE,
         )
         canonical_active = [w for w in CANONICAL_WAKE_WORDS if w in self.wake_words]
         self._trailing_re = (
             re.compile(
-                rf",\s*(?:{'|'.join(re.escape(w) for w in canonical_active)})\s*[.!?]*\s*$",
+                rf"(?:,\s*|\s+)(?:{'|'.join(re.escape(w) for w in canonical_active)})\s*[.!?\"'”’]*\s*$",
                 re.IGNORECASE,
             )
             if canonical_active
